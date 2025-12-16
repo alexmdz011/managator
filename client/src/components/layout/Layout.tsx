@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
-  Bot,
+  Sparkles,
   Calendar,
   Building2,
   DoorOpen,
@@ -61,7 +61,7 @@ const navItems = [
     title: "Home",
     items: [
       { title: "Dashboard", href: "/", icon: LayoutDashboard },
-      { title: "AI Assistant", href: "/ai", icon: Bot },
+      { title: "AI Assistant", href: "/ai", icon: Sparkles },
       { title: "Calendar", href: "/calendar", icon: Calendar },
     ],
   },
@@ -168,6 +168,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </ScrollArea>
         {/* Removed user profile from bottom */}
       </aside>
+
       {/* Main Content - Adjusted margin left to match new sidebar width */}
       <main className="flex-1 md:ml-[200px] flex flex-col min-h-screen">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-6 shadow-sm">
