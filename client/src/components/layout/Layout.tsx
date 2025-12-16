@@ -144,18 +144,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   {group.items.map((item) => {
                     const isActive = location === item.href;
                     return (
-                      <Link key={item.href} href={item.href}>
-                        <a
-                          className={cn(
-                            "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
-                            isActive
-                              ? "bg-primary/10 text-primary"
-                              : "text-sidebar-foreground hover:bg-white/10 hover:text-white"
-                          )}
-                        >
-                          <item.icon className="h-4 w-4 shrink-0" />
-                          <span className="truncate">{item.title}</span>
-                        </a>
+                      <Link 
+                        key={item.href} 
+                        href={item.href}
+                        className={cn(
+                          "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
+                          isActive
+                            ? "bg-primary/10 text-primary"
+                            : "text-sidebar-foreground hover:bg-white/10 hover:text-white"
+                        )}
+                      >
+                        <item.icon className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{item.title}</span>
                       </Link>
                     );
                   })}
@@ -179,20 +179,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             />
           </div>
           <div className="ml-auto flex items-center gap-4">
-            <Link href="/inbox">
-              <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
+            <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
+              <Link href="/inbox">
                 <Inbox className="h-5 w-5" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
               <Bell className="h-5 w-5" />
               <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />
             </Button>
-            <Link href="/settings">
-              <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
+            <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
+              <Link href="/settings">
                 <Settings className="h-5 w-5" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             
             {/* User Dropdown moved to Header */}
             <DropdownMenu>
