@@ -1,9 +1,43 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, real } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, boolean, timestamp, primaryKey } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// User Roles Enum
+export const UserRole = {
+  SUPERADMIN: "superadmin",
+  MANAGER: "manager",
+  OWNER: "owner",
+  VENDOR: "vendor",
+  TENANT: "tenant",
+} as const;
+
+export type UserRoleType = typeof UserRole[keyof typeof UserRole];
+
+// Users table
+export const users = pgTable("users", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  email: text("email").notNull().unique(),
+  password: text("password").notNull(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  phone: text("phone"),
+  role: text("role").notNull().default("tenant"),
+  status: text("status").notNull().default("active"),
+  avatarUrl: text("avatar_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type User = typeof users.$inferSelect;
+
+// Properties table
 export const properties = pgTable("properties", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   name: text("name").notNull(),
@@ -16,6 +50,8 @@ export const properties = pgTable("properties", {
   status: text("status").notNull().default("Active"),
   internalCode: text("internal_code"),
   manager: text("manager"),
+  managerId: integer("manager_id").references(() => users.id),
+  ownerId: integer("owner_id").references(() => users.id),
   yearBuilt: text("year_built"),
   units: integer("units").default(0),
   notes: text("notes"),
@@ -35,6 +71,7 @@ export const insertPropertySchema = createInsertSchema(properties).omit({
 export type InsertProperty = z.infer<typeof insertPropertySchema>;
 export type Property = typeof properties.$inferSelect;
 
+// Units table
 export const units = pgTable("units", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   propertyId: integer("property_id").notNull().references(() => properties.id),
@@ -47,6 +84,7 @@ export const units = pgTable("units", {
   rent: integer("rent"),
   rentDueDay: text("rent_due_day").default("1st"),
   tenant: text("tenant"),
+  tenantId: integer("tenant_id").references(() => users.id),
   featuredImage: text("featured_image"),
   images: text("images").array(),
 });
@@ -58,8 +96,10 @@ export const insertUnitSchema = createInsertSchema(units).omit({
 export type InsertUnit = z.infer<typeof insertUnitSchema>;
 export type Unit = typeof units.$inferSelect;
 
+// Tenants table (for tenant profiles/lease info)
 export const tenants = pgTable("tenants", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  userId: integer("user_id").references(() => users.id),
   name: text("name").notNull(),
   email: text("email").notNull(),
   property: text("property").notNull(),
@@ -77,16 +117,42 @@ export const insertTenantSchema = createInsertSchema(tenants).omit({
 export type InsertTenant = z.infer<typeof insertTenantSchema>;
 export type Tenant = typeof tenants.$inferSelect;
 
+// Vendors table
+export const vendors = pgTable("vendors", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  userId: integer("user_id").references(() => users.id),
+  companyName: text("company_name").notNull(),
+  serviceTypes: text("service_types").array(),
+  hourlyRate: integer("hourly_rate"),
+  status: text("status").notNull().default("Active"),
+  notes: text("notes"),
+});
+
+export const insertVendorSchema = createInsertSchema(vendors).omit({
+  id: true,
+});
+
+export type InsertVendor = z.infer<typeof insertVendorSchema>;
+export type Vendor = typeof vendors.$inferSelect;
+
+// Maintenance Requests table
 export const maintenanceRequests = pgTable("maintenance_requests", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   requestId: text("request_id").notNull().unique(),
   title: text("title").notNull(),
+  description: text("description"),
   property: text("property").notNull(),
+  propertyId: integer("property_id").references(() => properties.id),
   unit: text("unit").notNull(),
+  unitId: integer("unit_id").references(() => units.id),
   priority: text("priority").notNull().default("Medium"),
   status: text("status").notNull().default("Pending"),
   requestedBy: text("requested_by").notNull(),
+  requestedById: integer("requested_by_id").references(() => users.id),
+  assignedVendorId: integer("assigned_vendor_id").references(() => vendors.id),
   date: text("date").notNull(),
+  completedDate: text("completed_date"),
+  cost: integer("cost"),
 });
 
 export const insertMaintenanceRequestSchema = createInsertSchema(maintenanceRequests).omit({
@@ -97,7 +163,22 @@ export type InsertMaintenanceRequest = z.infer<typeof insertMaintenanceRequestSc
 export type MaintenanceRequest = typeof maintenanceRequests.$inferSelect;
 
 // Relations
-export const propertiesRelations = relations(properties, ({ many }) => ({
+export const usersRelations = relations(users, ({ many }) => ({
+  managedProperties: many(properties, { relationName: "managedProperties" }),
+  ownedProperties: many(properties, { relationName: "ownedProperties" }),
+}));
+
+export const propertiesRelations = relations(properties, ({ one, many }) => ({
+  manager: one(users, {
+    fields: [properties.managerId],
+    references: [users.id],
+    relationName: "managedProperties",
+  }),
+  owner: one(users, {
+    fields: [properties.ownerId],
+    references: [users.id],
+    relationName: "ownedProperties",
+  }),
   units: many(units),
 }));
 
@@ -105,5 +186,36 @@ export const unitsRelations = relations(units, ({ one }) => ({
   property: one(properties, {
     fields: [units.propertyId],
     references: [properties.id],
+  }),
+  tenantUser: one(users, {
+    fields: [units.tenantId],
+    references: [users.id],
+  }),
+}));
+
+export const vendorsRelations = relations(vendors, ({ one, many }) => ({
+  user: one(users, {
+    fields: [vendors.userId],
+    references: [users.id],
+  }),
+  maintenanceRequests: many(maintenanceRequests),
+}));
+
+export const maintenanceRequestsRelations = relations(maintenanceRequests, ({ one }) => ({
+  property: one(properties, {
+    fields: [maintenanceRequests.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [maintenanceRequests.unitId],
+    references: [units.id],
+  }),
+  requestedByUser: one(users, {
+    fields: [maintenanceRequests.requestedById],
+    references: [users.id],
+  }),
+  assignedVendor: one(vendors, {
+    fields: [maintenanceRequests.assignedVendorId],
+    references: [vendors.id],
   }),
 }));
