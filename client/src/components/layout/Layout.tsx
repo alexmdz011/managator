@@ -54,6 +54,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+import logo_website from "@assets/logo-website.png";
+
 const navItems = [
   {
     title: "Home",
@@ -131,7 +133,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Sidebar - Reduced width by ~20% (w-64 is 16rem/256px -> w-[200px]) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar md:flex">
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
-          <img src="/attached_assets/logo-website_1765843241842.png" alt="Managator" className="h-7 w-auto mr-2" />
+          <img src={logo_website} alt="Managator" className="h-7 w-auto mr-2 pt-[7px] pb-[7px] pl-[7px] pr-[7px]" />
         </div>
         <ScrollArea className="flex-1 py-4">
           <nav className="space-y-6 px-3">
@@ -166,7 +168,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </ScrollArea>
         {/* Removed user profile from bottom */}
       </aside>
-
       {/* Main Content - Adjusted margin left to match new sidebar width */}
       <main className="flex-1 md:ml-[200px] flex flex-col min-h-screen">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-6 shadow-sm">
