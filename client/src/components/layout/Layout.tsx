@@ -33,7 +33,9 @@ import {
   User,
   LogOut,
   HelpCircle,
-  Video
+  Video,
+  Moon,
+  Sun
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import {
@@ -53,6 +55,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useTheme } from "@/components/theme-provider";
 
 import logo_website from "@assets/logo-website.png";
 
@@ -127,11 +130,13 @@ const navItems = [
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
+  const { theme, setTheme } = useTheme();
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
       {/* Sidebar - Reduced width by ~20% (w-64 is 16rem/256px -> w-[200px]) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar md:flex">
+      {/* Sidebar - Dark Gradient Background */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar-gradient md:flex text-sidebar-foreground">
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
           <img src={logo_website} alt="Managator" className="h-7 w-auto mr-2 pt-[6px] pb-[6px] pl-[6px] pr-[6px]" />
         </div>
@@ -152,7 +157,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                             "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
                             isActive
                               ? "bg-primary/10 text-primary"
-                              : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                              : "text-sidebar-foreground hover:bg-white/10 hover:text-white"
                           )}
                         >
                           <item.icon className="h-4 w-4 shrink-0" />
@@ -217,6 +222,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <DropdownMenuItem>
                   <HelpCircle className="mr-2 h-4 w-4" />
                   <span>Support Central</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
+                  {theme === "light" ? <Moon className="mr-2 h-4 w-4" /> : <Sun className="mr-2 h-4 w-4" />}
+                  <span>{theme === "light" ? "Dark Mode" : "Light Mode"}</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-red-500 focus:text-red-500">
