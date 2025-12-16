@@ -65,7 +65,6 @@ const navItems = [
     items: [
       { title: "Dashboard", href: "/", icon: LayoutDashboard },
       { title: "AI Assistant", href: "/ai", icon: Sparkles },
-      { title: "Calendar", href: "/calendar", icon: Calendar },
     ],
   },
   {

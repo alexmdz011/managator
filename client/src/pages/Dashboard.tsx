@@ -28,6 +28,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { Calendar } from "@/components/ui/calendar";
+import { useState } from "react";
 
 const data = [
   { name: "Jan", revenue: 45000, expense: 24000 },
@@ -83,18 +85,64 @@ const recentActivities = [
 ];
 
 export default function Dashboard() {
+  const [date, setDate] = useState<Date | undefined>(new Date());
+
   return (
     <Layout>
       <div className="space-y-8">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground mt-2">
-            Welcome back, John. Here's what's happening across your portfolio today.
-          </p>
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+            <p className="text-muted-foreground mt-2">
+              Welcome back, John. Here's what's happening across your portfolio today.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" className="h-9">
+              <CalendarIcon className="mr-2 h-4 w-4" />
+              {date?.toLocaleDateString()}
+            </Button>
+          </div>
         </div>
 
-        {/* Stats Grid */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {/* Calendar and Stats Grid */}
+        <div className="grid gap-6 md:grid-cols-12">
+          {/* Calendar Widget */}
+          <Card className="md:col-span-4 lg:col-span-3 border-sidebar-border/50 h-fit bg-card/50 backdrop-blur">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <CalendarIcon className="h-4 w-4 text-primary" />
+                Calendar
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Calendar
+                mode="single"
+                selected={date}
+                onSelect={setDate}
+                className="rounded-md border border-sidebar-border p-0 w-full flex justify-center"
+              />
+              <div className="mt-4 space-y-3">
+                 <div className="flex items-center gap-3 text-sm">
+                   <div className="w-1 h-8 bg-primary rounded-full" />
+                   <div>
+                     <p className="font-medium">Lease Renewal</p>
+                     <p className="text-xs text-muted-foreground">Unit 4B • 2:00 PM</p>
+                   </div>
+                 </div>
+                 <div className="flex items-center gap-3 text-sm">
+                   <div className="w-1 h-8 bg-orange-500 rounded-full" />
+                   <div>
+                     <p className="font-medium">HVAC Inspection</p>
+                     <p className="text-xs text-muted-foreground">Building A • 4:30 PM</p>
+                   </div>
+                 </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Stats Grid - Moved here */}
+          <div className="md:col-span-8 lg:col-span-9 grid gap-4 md:grid-cols-2 lg:grid-cols-4 content-start">
           <Card className="bg-gradient-to-br from-card to-card/50 border-sidebar-border/50">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
@@ -155,17 +203,15 @@ export default function Dashboard() {
               </p>
             </CardContent>
           </Card>
-        </div>
-
-        {/* Charts Row */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-          <Card className="col-span-4 border-sidebar-border/50">
+          
+           {/* Charts Row - Moved inside grid to flow naturally */}
+           <Card className="col-span-full lg:col-span-4 border-sidebar-border/50">
             <CardHeader>
               <CardTitle>Financial Overview</CardTitle>
-              <CardDescription>Revenue vs Expenses for the last 6 months</CardDescription>
+              <CardDescription>Revenue vs Expenses</CardDescription>
             </CardHeader>
             <CardContent className="pl-2">
-              <ResponsiveContainer width="100%" height={350}>
+              <ResponsiveContainer width="100%" height={250}>
                 <BarChart data={data}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
                   <XAxis 
@@ -192,29 +238,7 @@ export default function Dashboard() {
               </ResponsiveContainer>
             </CardContent>
           </Card>
-          <Card className="col-span-3 border-sidebar-border/50">
-            <CardHeader>
-              <CardTitle>Occupancy Trend</CardTitle>
-              <CardDescription>Percentage of occupied units</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={350}>
-                <AreaChart data={occupancyData}>
-                  <defs>
-                    <linearGradient id="colorRate" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} domain={[80, 100]} />
-                  <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px' }} />
-                  <Area type="monotone" dataKey="rate" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#colorRate)" strokeWidth={2} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
+        </div>
         </div>
 
         {/* Recent Activity */}
