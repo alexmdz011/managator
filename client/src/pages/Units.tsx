@@ -16,7 +16,7 @@ import {
   Plus, Archive, Edit2, Search, Filter, FolderOpen, 
   DoorOpen, Key, Users, ClipboardCheck, AlertTriangle, 
   FileText, ChevronRight, ArrowLeft, CheckCircle2, Save,
-  Box, Wrench
+  Box, Wrench, Upload, Image as ImageIcon, Star
 } from "lucide-react";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -46,76 +46,98 @@ const MOCK_PROPERTIES = [
   { id: 5, name: "Riverside Condos" },
 ];
 
+const UNIT_TYPES = [
+  "Studio",
+  "1 Bedroom",
+  "2 Bedroom",
+  "3 Bedroom",
+  "4+ Bedroom",
+  "Other"
+];
+
 const initialUnits = [
   { 
     id: 101, 
     propertyId: 1, 
     propertyName: "Sunset Apartments",
     number: "101", 
-    type: "1B/1B", 
+    type: "1 Bedroom", 
     sqft: 750, 
     rent: 2200, 
     status: "Occupied", 
     tenant: "Alice Cooper",
     floor: "1",
     notes: "Corner unit with garden view",
-    rentDueDay: "1st"
+    rentDueDay: "1st",
+    featuredImage: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
+    images: [
+      "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
+      "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
+    ]
   },
   { 
     id: 102, 
     propertyId: 1, 
     propertyName: "Sunset Apartments",
     number: "102", 
-    type: "2B/2B", 
+    type: "2 Bedroom", 
     sqft: 1100, 
     rent: 3100, 
     status: "Occupied", 
     tenant: "Bob Smith",
     floor: "1",
     notes: "",
-    rentDueDay: "1st"
+    rentDueDay: "1st",
+    featuredImage: null,
+    images: []
   },
   { 
     id: 103, 
     propertyId: 1, 
     propertyName: "Sunset Apartments",
     number: "103", 
-    type: "1B/1B", 
+    type: "1 Bedroom", 
     sqft: 750, 
     rent: 2250, 
     status: "Vacant", 
     tenant: "-",
     floor: "1",
     notes: "Needs painting",
-    rentDueDay: "1st"
+    rentDueDay: "1st",
+    featuredImage: null,
+    images: []
   },
   { 
     id: 201, 
     propertyId: 2, 
     propertyName: "Highland Towers",
     number: "201", 
-    type: "Office", 
+    type: "Other", 
     sqft: 2000, 
     rent: 5000, 
     status: "Occupied", 
     tenant: "TechCorp Inc.",
     floor: "2",
     notes: "Commercial lease",
-    rentDueDay: "5th"
+    rentDueDay: "5th",
+    featuredImage: null,
+    images: []
   },
   {
     id: 301,
     propertyId: 3,
     propertyName: "Downtown Lofts",
     number: "3A",
-    type: "Loft",
+    type: "Other",
     sqft: 1500,
     rent: 4200,
-    status: "Offline",
+    status: "Maintenance",
     tenant: "-",
     floor: "3",
     notes: "Under renovation",
-    rentDueDay: "1st"
+    rentDueDay: "1st",
+    featuredImage: null,
+    images: []
   }
 ];
 
@@ -162,6 +184,8 @@ export default function Units() {
     rent: "",
     rentDueDay: "1st",
     tenant: "",
+    images: [] as string[],
+    featuredImage: null as string | null
   });
 
   const filteredUnits = units.filter(u => {
@@ -184,6 +208,8 @@ export default function Units() {
       rent: "",
       rentDueDay: "1st",
       tenant: "",
+      images: [],
+      featuredImage: null
     });
     setEditingUnitId(null);
     setViewMode('create');
@@ -201,6 +227,8 @@ export default function Units() {
       rent: unit.rent?.toString() || "",
       rentDueDay: unit.rentDueDay || "1st",
       tenant: unit.tenant === "-" ? "" : unit.tenant,
+      images: unit.images || [],
+      featuredImage: unit.featuredImage || null
     });
     setEditingUnitId(unit.id);
     setViewMode('edit');
@@ -242,7 +270,9 @@ export default function Units() {
         tenant: formData.tenant || "-",
         floor: formData.floor,
         notes: formData.notes,
-        rentDueDay: formData.rentDueDay
+        rentDueDay: formData.rentDueDay,
+        images: formData.images,
+        featuredImage: formData.featuredImage
       }]);
       setViewMode('list');
     }
@@ -254,6 +284,35 @@ export default function Units() {
     } else {
       setViewMode('list');
     }
+  };
+
+  const handleAddImage = () => {
+    // Mock image upload by adding a placeholder
+    const newImage = "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3";
+    setFormData(prev => ({
+      ...prev,
+      images: [...prev.images, newImage],
+      featuredImage: prev.featuredImage || newImage // Set as featured if first image
+    }));
+  };
+
+  const handleSetFeatured = (img: string) => {
+    setFormData(prev => ({
+      ...prev,
+      featuredImage: img
+    }));
+  };
+
+  const handleRemoveImage = (indexToRemove: number) => {
+    setFormData(prev => {
+      const newImages = prev.images.filter((_, idx) => idx !== indexToRemove);
+      const wasFeatured = prev.images[indexToRemove] === prev.featuredImage;
+      return {
+        ...prev,
+        images: newImages,
+        featuredImage: wasFeatured ? (newImages[0] || null) : prev.featuredImage
+      };
+    });
   };
 
   if (viewMode === 'create' || viewMode === 'edit') {
@@ -320,7 +379,7 @@ export default function Units() {
                       <SelectContent>
                         <SelectItem value="Vacant">Vacant</SelectItem>
                         <SelectItem value="Occupied">Occupied</SelectItem>
-                        <SelectItem value="Offline">Offline</SelectItem>
+                        <SelectItem value="Maintenance">Maintenance</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -342,12 +401,19 @@ export default function Units() {
                    <CardContent className="space-y-4">
                       <div className="space-y-2">
                         <Label htmlFor="type">Unit Type</Label>
-                        <Input 
-                          id="type" 
+                        <Select 
                           value={formData.type} 
-                          onChange={(e) => setFormData({...formData, type: e.target.value})}
-                          placeholder="e.g. 1B/1B, Studio" 
-                        />
+                          onValueChange={(value) => setFormData({...formData, type: value})}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {UNIT_TYPES.map(type => (
+                              <SelectItem key={type} value={type}>{type}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
@@ -432,6 +498,47 @@ export default function Units() {
                  </Card>
                </div>
 
+               {/* Photos */}
+               <Card>
+                 <CardHeader className="flex flex-row items-center justify-between">
+                   <CardTitle className="text-base">Photos</CardTitle>
+                   <Button size="sm" variant="outline" onClick={handleAddImage}>
+                     <Upload className="mr-2 h-4 w-4" /> Upload Photo
+                   </Button>
+                 </CardHeader>
+                 <CardContent>
+                    {formData.images.length > 0 ? (
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        {formData.images.map((img, idx) => (
+                          <div key={idx} className="relative aspect-square group rounded-lg overflow-hidden border border-border">
+                            <img src={img} alt={`Unit photo ${idx + 1}`} className="w-full h-full object-cover" />
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
+                              {formData.featuredImage !== img && (
+                                <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => handleSetFeatured(img)}>
+                                  Set Featured
+                                </Button>
+                              )}
+                              <Button size="sm" variant="destructive" className="h-7 w-7 p-0" onClick={() => handleRemoveImage(idx)}>
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
+                            {formData.featuredImage === img && (
+                              <div className="absolute top-2 left-2 bg-primary text-primary-foreground text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1">
+                                <Star className="h-3 w-3 fill-current" /> Featured
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground border-2 border-dashed rounded-lg">
+                        <ImageIcon className="h-8 w-8 mb-2 opacity-20" />
+                        <p className="text-sm">No photos added yet.</p>
+                      </div>
+                    )}
+                 </CardContent>
+               </Card>
+
                <Card>
                  <CardHeader>
                    <CardTitle className="text-base">Notes</CardTitle>
@@ -486,11 +593,22 @@ export default function Units() {
           <div className="grid gap-6 md:grid-cols-12">
             {/* Unit Info Sidebar */}
             <Card className="md:col-span-4 lg:col-span-3 h-fit border-sidebar-border/50">
-               <CardHeader className="bg-muted/50 pb-4">
+               {selectedUnit.featuredImage && (
+                 <div className="aspect-video w-full overflow-hidden rounded-t-lg bg-muted">
+                   <img src={selectedUnit.featuredImage} alt="Unit" className="h-full w-full object-cover" />
+                 </div>
+               )}
+               <CardHeader className={`bg-muted/50 pb-4 ${selectedUnit.featuredImage ? 'border-t' : ''}`}>
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-lg">Unit Summary</CardTitle>
                     <Badge variant={selectedUnit.status === "Occupied" ? "default" : selectedUnit.status === "Vacant" ? "outline" : "secondary"} 
-                      className={selectedUnit.status === "Occupied" ? "bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border-emerald-500/20" : ""}
+                      className={
+                        selectedUnit.status === "Occupied" 
+                          ? "bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border-emerald-500/20" 
+                          : selectedUnit.status === "Vacant"
+                            ? "bg-orange-500/10 text-orange-500 hover:bg-orange-500/20 border-orange-500/20"
+                            : ""
+                      }
                     >
                       {selectedUnit.status}
                     </Badge>
@@ -715,7 +833,7 @@ export default function Units() {
                 <SelectItem value="All">All Statuses</SelectItem>
                 <SelectItem value="Vacant">Vacant</SelectItem>
                 <SelectItem value="Occupied">Occupied</SelectItem>
-                <SelectItem value="Offline">Offline</SelectItem>
+                <SelectItem value="Maintenance">Maintenance</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -754,7 +872,20 @@ export default function Units() {
                       setViewMode('details');
                     }}
                   >
-                    <TableCell className="font-medium">{unit.number}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-3">
+                        {unit.featuredImage ? (
+                          <div className="h-8 w-8 rounded overflow-hidden flex-shrink-0">
+                             <img src={unit.featuredImage} alt="" className="h-full w-full object-cover" />
+                          </div>
+                        ) : (
+                          <div className="h-8 w-8 rounded bg-muted flex items-center justify-center flex-shrink-0">
+                             <Box className="h-4 w-4 text-muted-foreground opacity-50" />
+                          </div>
+                        )}
+                        {unit.number}
+                      </div>
+                    </TableCell>
                     <TableCell>{unit.propertyName}</TableCell>
                     <TableCell>{unit.type}</TableCell>
                     <TableCell>{unit.tenant}</TableCell>
