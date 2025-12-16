@@ -42,6 +42,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
+import logo_website from "@assets/logo-website.png";
+
 const navItems = [
   {
     title: "Home",
@@ -119,7 +121,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar md:flex">
         <div className="flex h-16 items-center px-6 border-b border-sidebar-border">
-          <img src="/attached_assets/logo-website_1765843241842.png" alt="Managator" className="h-8 w-auto mr-2" />
+          <img src={logo_website} alt="Managator" className="h-8 w-auto mr-2 mt-[0px] mb-[0px] pt-[8px] pb-[8px] pl-[8px] pr-[8px]" />
         </div>
         <ScrollArea className="flex-1 py-4">
           <nav className="space-y-6 px-4">
@@ -165,7 +167,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </aside>
-
       {/* Main Content */}
       <main className="flex-1 md:ml-64 flex flex-col min-h-screen">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-6 shadow-sm">
