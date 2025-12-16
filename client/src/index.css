@@ -151,7 +151,8 @@
 /* Custom Sidebar Gradient Utility */
 @layer utilities {
   .bg-sidebar-gradient {
-    /* "very dark" (approx #020617 / slate-950) to "lighter dark" (approx #334155 / slate-700) */
-    background: linear-gradient(to right, #020617, #334155);
+    /* Left: Slate-900 (#0f172a) - Darker than Slate-800 but lighter than right side */
+    /* Right: Slate-950 (#020617) - Very dark */
+    background: linear-gradient(to right, #0f172a, #020617);
   }
 }

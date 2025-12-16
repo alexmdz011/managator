@@ -11,6 +11,7 @@ import Maintenance from "@/pages/Maintenance";
 import CalendarPage from "@/pages/Calendar";
 import Inbox from "@/pages/Inbox";
 import Settings from "@/pages/Settings";
+import AIAssistant from "@/pages/AI";
 
 function Router() {
   return (
@@ -22,6 +23,7 @@ function Router() {
       <Route path="/calendar" component={CalendarPage} />
       <Route path="/inbox" component={Inbox} />
       <Route path="/settings" component={Settings} />
+      <Route path="/ai" component={AIAssistant} />
       {/* Fallback to 404 */}
       <Route component={NotFound} />
     </Switch>
