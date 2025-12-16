@@ -3,11 +3,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Separator } from "@/components/ui/separator";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { 
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue, 
+} from "@/components/ui/select";
 import { 
   Plus, Archive, Edit2, Search, Filter, FolderOpen, 
   Building2, Car, Box, ClipboardCheck, AlertTriangle, 
   FileText, ChevronRight, ArrowLeft, CheckCircle2, Save,
-  MoreHorizontal
+  MoreHorizontal, Upload, X
 } from "lucide-react";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -19,14 +30,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   Table,
   TableBody,
   TableCell,
@@ -37,61 +40,119 @@ import {
 
 // --- Mock Data ---
 
+const PROPERTY_TYPES = [
+  "Apartment Building",
+  "Multi-Family",
+  "Single-Family Home",
+  "Duplex / Triplex",
+  "Townhouse",
+  "Condominium",
+  "Mixed-Use",
+  "Student Housing",
+  "Senior Housing",
+  "Commercial"
+];
+
 const initialProperties = [
   {
     id: 1,
     name: "Sunset Apartments",
-    address: "123 Sunset Blvd, Los Angeles, CA",
+    address: "123 Sunset Blvd",
+    city: "Los Angeles",
+    state: "CA",
+    zip: "90001",
+    country: "USA",
     units: 24,
     occupancy: 96,
     status: "Active",
-    group: "Residential",
-    subgroup: "Luxury",
-    image: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
+    type: "Apartment Building",
+    image: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
+    yearBuilt: "2010",
+    manager: "John Doe",
+    internalCode: "SA-001",
+    rentDueDay: "1st",
+    allowOnlinePayments: true,
+    allowMaintenanceRequests: true
   },
   {
     id: 2,
     name: "Highland Towers",
-    address: "456 Highland Ave, Seattle, WA",
+    address: "456 Highland Ave",
+    city: "Seattle",
+    state: "WA",
+    zip: "98101",
+    country: "USA",
     units: 48,
     occupancy: 92,
     status: "Active",
-    group: "Commercial",
-    subgroup: "Office",
-    image: "https://images.unsplash.com/photo-1493809842364-78817add7ffb?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
+    type: "Commercial",
+    image: "https://images.unsplash.com/photo-1493809842364-78817add7ffb?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
+    yearBuilt: "2015",
+    manager: "Jane Smith",
+    internalCode: "HT-002",
+    rentDueDay: "5th",
+    allowOnlinePayments: true,
+    allowMaintenanceRequests: true
   },
   {
     id: 3,
     name: "Downtown Lofts",
-    address: "789 Main St, New York, NY",
+    address: "789 Main St",
+    city: "New York",
+    state: "NY",
+    zip: "10001",
+    country: "USA",
     units: 12,
     occupancy: 100,
     status: "Active",
-    group: "Residential",
-    subgroup: "Urban",
-    image: "https://images.unsplash.com/photo-1460317442991-0ec209397118?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
+    type: "Multi-Family",
+    image: "https://images.unsplash.com/photo-1460317442991-0ec209397118?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
+    yearBuilt: "1998",
+    manager: "Mike Johnson",
+    internalCode: "DL-003",
+    rentDueDay: "1st",
+    allowOnlinePayments: true,
+    allowMaintenanceRequests: false
   },
   {
     id: 4,
     name: "The Garden Complex",
-    address: "321 Garden Ln, Austin, TX",
+    address: "321 Garden Ln",
+    city: "Austin",
+    state: "TX",
+    zip: "73301",
+    country: "USA",
     units: 36,
     occupancy: 88,
     status: "Archived",
-    group: "Residential",
-    subgroup: "Suburban",
-    image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
+    type: "Townhouse",
+    image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
+    yearBuilt: "2005",
+    manager: "Sarah Williams",
+    internalCode: "GC-004",
+    rentDueDay: "1st",
+    allowOnlinePayments: false,
+    allowMaintenanceRequests: true
   },
   {
     id: 5,
     name: "Riverside Condos",
-    address: "555 River Rd, Chicago, IL",
+    address: "555 River Rd",
+    city: "Chicago",
+    state: "IL",
+    zip: "60601",
+    country: "USA",
     units: 60,
     occupancy: 95,
     status: "Active",
-    group: "Residential",
-    subgroup: "Waterfront",
-    image: "https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
+    type: "Condominium",
+    image: "https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
+    yearBuilt: "2018",
+    manager: "David Brown",
+    internalCode: "RC-005",
+    rentDueDay: "1st",
+    allowOnlinePayments: true,
+    allowMaintenanceRequests: true
   }
 ];
 
@@ -133,25 +194,42 @@ const mockDocuments = [
   { id: 2, propertyId: 1, name: "Insurance Policy 2024.pdf", type: "Insurance", date: "2024-01-01", size: "1.1 MB" },
 ];
 
+type ViewMode = 'list' | 'details' | 'create' | 'edit';
+
 export default function Properties() {
   const [properties, setProperties] = useState(initialProperties);
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [selectedPropertyId, setSelectedPropertyId] = useState<number | null>(null);
+  const [editingPropertyId, setEditingPropertyId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | "Active" | "Archived">("All");
-  
-  // Dialog States
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingProperty, setEditingProperty] = useState<any>(null);
+
+  // Form State
   const [formData, setFormData] = useState({
     name: "",
+    type: "",
     address: "",
-    group: "",
-    subgroup: ""
+    city: "",
+    state: "",
+    zip: "",
+    country: "",
+    status: "Active",
+    // Optional
+    internalCode: "",
+    manager: "",
+    yearBuilt: "",
+    units: "",
+    notes: "",
+    rentDueDay: "1st",
+    lateFeeRule: "",
+    allowOnlinePayments: false,
+    allowMaintenanceRequests: false
   });
 
   const filteredProperties = properties.filter(p => {
+    const fullAddress = `${p.address} ${p.city} ${p.state}`.toLowerCase();
     const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          p.address.toLowerCase().includes(searchQuery.toLowerCase());
+                          fullAddress.includes(searchQuery.toLowerCase());
     const matchesStatus = statusFilter === "All" || p.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -167,45 +245,367 @@ export default function Properties() {
     }));
   };
 
-  const handleOpenAdd = () => {
-    setEditingProperty(null);
-    setFormData({ name: "", address: "", group: "", subgroup: "" });
-    setIsDialogOpen(true);
+  const handleCreateNew = () => {
+    setFormData({
+      name: "",
+      type: "",
+      address: "",
+      city: "",
+      state: "",
+      zip: "",
+      country: "",
+      status: "Active",
+      internalCode: "",
+      manager: "",
+      yearBuilt: "",
+      units: "",
+      notes: "",
+      rentDueDay: "1st",
+      lateFeeRule: "",
+      allowOnlinePayments: false,
+      allowMaintenanceRequests: false
+    });
+    setEditingPropertyId(null);
+    setViewMode('create');
   };
 
-  const handleOpenEdit = (property: any) => {
-    setEditingProperty(property);
+  const handleEdit = (property: any) => {
     setFormData({
       name: property.name,
+      type: property.type,
       address: property.address,
-      group: property.group,
-      subgroup: property.subgroup
+      city: property.city,
+      state: property.state,
+      zip: property.zip,
+      country: property.country,
+      status: property.status,
+      internalCode: property.internalCode || "",
+      manager: property.manager || "",
+      yearBuilt: property.yearBuilt || "",
+      units: property.units.toString() || "",
+      notes: property.notes || "",
+      rentDueDay: property.rentDueDay || "1st",
+      lateFeeRule: property.lateFeeRule || "",
+      allowOnlinePayments: property.allowOnlinePayments || false,
+      allowMaintenanceRequests: property.allowMaintenanceRequests || false
     });
-    setIsDialogOpen(true);
+    setEditingPropertyId(property.id);
+    setViewMode('edit');
   };
 
   const handleSave = () => {
-    if (editingProperty) {
-      // Update existing
+    if (viewMode === 'edit' && editingPropertyId) {
       setProperties(properties.map(p => 
-        p.id === editingProperty.id 
-          ? { ...p, ...formData } 
+        p.id === editingPropertyId 
+          ? { 
+              ...p, 
+              ...formData,
+              units: parseInt(formData.units) || 0 // Ensure units is a number
+            } 
           : p
       ));
+      if (selectedPropertyId === editingPropertyId) {
+        setViewMode('details');
+      } else {
+        setViewMode('list');
+      }
     } else {
-      // Add new
       const newId = Math.max(...properties.map(p => p.id)) + 1;
       setProperties([...properties, {
         id: newId,
         ...formData,
-        units: 0,
+        units: parseInt(formData.units) || 0,
         occupancy: 0,
-        status: "Active",
         image: "https://images.unsplash.com/photo-1460317442991-0ec209397118?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3" // Placeholder
       }]);
+      setViewMode('list');
     }
-    setIsDialogOpen(false);
   };
+
+  const handleCancel = () => {
+    if (viewMode === 'edit' && selectedPropertyId) {
+      setViewMode('details');
+    } else {
+      setViewMode('list');
+    }
+  };
+
+  // Render Content based on View Mode
+  if (viewMode === 'create' || viewMode === 'edit') {
+    return (
+      <Layout>
+        <div className="max-w-4xl mx-auto space-y-6 pb-10">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" onClick={handleCancel}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">
+                {viewMode === 'create' ? "Add New Property" : "Edit Property"}
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                {viewMode === 'create' ? "Enter the details for your new property." : "Update property information."}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-8">
+            {/* Required Details */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Core Details</CardTitle>
+                <CardDescription>These fields are required to save the property.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Property Name *</Label>
+                    <Input 
+                      id="name" 
+                      value={formData.name} 
+                      onChange={(e) => setFormData({...formData, name: e.target.value})}
+                      placeholder="e.g. Sunset Apartments" 
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="type">Property Type *</Label>
+                    <Select 
+                      value={formData.type} 
+                      onValueChange={(value) => setFormData({...formData, type: value})}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PROPERTY_TYPES.map(type => (
+                          <SelectItem key={type} value={type}>{type}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="address">Street Address *</Label>
+                    <Input 
+                      id="address" 
+                      value={formData.address} 
+                      onChange={(e) => setFormData({...formData, address: e.target.value})}
+                      placeholder="123 Main St" 
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="city">City *</Label>
+                    <Input 
+                      id="city" 
+                      value={formData.city} 
+                      onChange={(e) => setFormData({...formData, city: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="state">State / Province *</Label>
+                    <Input 
+                      id="state" 
+                      value={formData.state} 
+                      onChange={(e) => setFormData({...formData, state: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="zip">Postal / ZIP Code *</Label>
+                    <Input 
+                      id="zip" 
+                      value={formData.zip} 
+                      onChange={(e) => setFormData({...formData, zip: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="country">Country *</Label>
+                    <Input 
+                      id="country" 
+                      value={formData.country} 
+                      onChange={(e) => setFormData({...formData, country: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="status">Status *</Label>
+                    <Select 
+                      value={formData.status} 
+                      onValueChange={(value) => setFormData({...formData, status: value})}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Active">Active</SelectItem>
+                        <SelectItem value="Archived">Archived</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Optional Details */}
+            <div className="space-y-4">
+               <h3 className="text-lg font-medium">Optional Details</h3>
+               <Separator />
+               
+               <div className="grid gap-6 md:grid-cols-2">
+                 {/* Ownership & Management */}
+                 <Card>
+                   <CardHeader>
+                     <CardTitle className="text-base">Ownership & Management</CardTitle>
+                   </CardHeader>
+                   <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="internalCode">Internal Code / Ref ID</Label>
+                        <Input 
+                          id="internalCode" 
+                          value={formData.internalCode} 
+                          onChange={(e) => setFormData({...formData, internalCode: e.target.value})}
+                          placeholder="e.g. PROP-001" 
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="manager">Assigned Manager</Label>
+                        <Input 
+                          id="manager" 
+                          value={formData.manager} 
+                          onChange={(e) => setFormData({...formData, manager: e.target.value})}
+                          placeholder="Manager Name" 
+                        />
+                      </div>
+                   </CardContent>
+                 </Card>
+
+                 {/* Property Info */}
+                 <Card>
+                   <CardHeader>
+                     <CardTitle className="text-base">Property Info</CardTitle>
+                   </CardHeader>
+                   <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="yearBuilt">Year Built</Label>
+                        <Input 
+                          id="yearBuilt" 
+                          type="number"
+                          value={formData.yearBuilt} 
+                          onChange={(e) => setFormData({...formData, yearBuilt: e.target.value})}
+                          placeholder="YYYY" 
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="units">Number of Units</Label>
+                        <div className="flex gap-2">
+                          <Input 
+                            id="units" 
+                            type="number"
+                            value={formData.units} 
+                            onChange={(e) => setFormData({...formData, units: e.target.value})}
+                            placeholder="0" 
+                          />
+                          <Button variant="outline" size="icon" title="Import Units from CSV">
+                            <Upload className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground">You can auto-calculate this later.</p>
+                      </div>
+                   </CardContent>
+                 </Card>
+
+                 {/* Financial Defaults */}
+                 <Card>
+                   <CardHeader>
+                     <CardTitle className="text-base">Financial Defaults</CardTitle>
+                   </CardHeader>
+                   <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="rentDueDay">Default Rent Due Day</Label>
+                        <Select 
+                          value={formData.rentDueDay} 
+                          onValueChange={(value) => setFormData({...formData, rentDueDay: value})}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="1st">1st of the month</SelectItem>
+                            <SelectItem value="5th">5th of the month</SelectItem>
+                            <SelectItem value="10th">10th of the month</SelectItem>
+                            <SelectItem value="Custom">Custom day</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="lateFeeRule">Default Late Fee Rule</Label>
+                        <Input 
+                          id="lateFeeRule" 
+                          value={formData.lateFeeRule} 
+                          onChange={(e) => setFormData({...formData, lateFeeRule: e.target.value})}
+                          placeholder="e.g. 5% after 5 days" 
+                        />
+                      </div>
+                   </CardContent>
+                 </Card>
+
+                 {/* Operational Settings */}
+                 <Card>
+                   <CardHeader>
+                     <CardTitle className="text-base">Operational Settings</CardTitle>
+                   </CardHeader>
+                   <CardContent className="space-y-6">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="onlinePayments">Allow Online Payments</Label>
+                          <p className="text-xs text-muted-foreground">Tenants can pay rent via portal</p>
+                        </div>
+                        <Switch 
+                          id="onlinePayments" 
+                          checked={formData.allowOnlinePayments}
+                          onCheckedChange={(checked) => setFormData({...formData, allowOnlinePayments: checked})}
+                        />
+                      </div>
+                      <Separator />
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="maintenanceRequests">Allow Maintenance Requests</Label>
+                          <p className="text-xs text-muted-foreground">Tenants can submit issues</p>
+                        </div>
+                        <Switch 
+                          id="maintenanceRequests" 
+                          checked={formData.allowMaintenanceRequests}
+                          onCheckedChange={(checked) => setFormData({...formData, allowMaintenanceRequests: checked})}
+                        />
+                      </div>
+                   </CardContent>
+                 </Card>
+               </div>
+
+               <Card>
+                 <CardHeader>
+                   <CardTitle className="text-base">Notes</CardTitle>
+                 </CardHeader>
+                 <CardContent>
+                   <Textarea 
+                      value={formData.notes}
+                      onChange={(e) => setFormData({...formData, notes: e.target.value})}
+                      placeholder="Add any internal notes about this property..."
+                      className="min-h-[100px]"
+                   />
+                 </CardContent>
+               </Card>
+            </div>
+            
+            <div className="flex items-center justify-end gap-4 pt-4">
+              <Button variant="outline" onClick={handleCancel}>Cancel</Button>
+              <Button onClick={handleSave} className="min-w-[120px]">
+                <Save className="mr-2 h-4 w-4" /> 
+                {viewMode === 'create' ? "Create Property" : "Save Changes"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
 
   // Filter linked data
   const propertyUnits = mockUnits.filter(u => u.propertyId === selectedPropertyId);
@@ -216,24 +616,27 @@ export default function Properties() {
   const propertyViolations = mockViolations.filter(v => v.propertyId === selectedPropertyId);
   const propertyDocuments = mockDocuments.filter(d => d.propertyId === selectedPropertyId);
 
-  if (selectedProperty) {
+  if (viewMode === 'details' && selectedProperty) {
     return (
       <Layout>
         <div className="space-y-6">
           <div className="flex items-center gap-4">
-            <Button variant="outline" size="icon" onClick={() => setSelectedPropertyId(null)}>
+            <Button variant="outline" size="icon" onClick={() => {
+              setSelectedPropertyId(null);
+              setViewMode('list');
+            }}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">{selectedProperty.name}</h1>
-              <p className="text-muted-foreground text-sm">{selectedProperty.address}</p>
+              <p className="text-muted-foreground text-sm">{selectedProperty.address}, {selectedProperty.city}</p>
             </div>
             <div className="ml-auto flex gap-2">
                <Button variant="outline" onClick={() => toggleArchive(selectedProperty.id)}>
                  <Archive className="mr-2 h-4 w-4" />
                  {selectedProperty.status === "Active" ? "Archive" : "Unarchive"}
                </Button>
-               <Button onClick={() => handleOpenEdit(selectedProperty)}>
+               <Button onClick={() => handleEdit(selectedProperty)}>
                  <Edit2 className="mr-2 h-4 w-4" />
                  Edit Property
                </Button>
@@ -260,8 +663,12 @@ export default function Properties() {
                    </div>
                  </div>
                  <div>
-                   <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Group</span>
-                   <p className="font-medium mt-1">{selectedProperty.group} / {selectedProperty.subgroup}</p>
+                   <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Type</span>
+                   <p className="font-medium mt-1">{selectedProperty.type}</p>
+                 </div>
+                 <div>
+                   <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Location</span>
+                   <p className="font-medium mt-1 text-sm">{selectedProperty.city}, {selectedProperty.state}</p>
                  </div>
                  <div>
                    <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Stats</span>
@@ -583,20 +990,12 @@ export default function Properties() {
               </Tabs>
             </div>
           </div>
-          
-          <PropertyDialog 
-            isOpen={isDialogOpen} 
-            onClose={() => setIsDialogOpen(false)} 
-            onSave={handleSave} 
-            data={formData} 
-            setData={setFormData}
-            isEditing={!!editingProperty}
-          />
         </div>
       </Layout>
     );
   }
 
+  // Default List View
   return (
     <Layout>
       <div className="space-y-6">
@@ -632,7 +1031,7 @@ export default function Properties() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <Button onClick={handleOpenAdd} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+          <Button onClick={handleCreateNew} className="bg-primary hover:bg-primary/90 text-primary-foreground">
             <Plus className="mr-2 h-4 w-4" /> Add Property
           </Button>
         </div>
@@ -642,7 +1041,8 @@ export default function Properties() {
             <TableHeader>
               <TableRow className="border-sidebar-border hover:bg-transparent">
                 <TableHead>Property</TableHead>
-                <TableHead>Group</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Location</TableHead>
                 <TableHead className="text-right">Units</TableHead>
                 <TableHead className="text-right">Occupancy</TableHead>
                 <TableHead>Status</TableHead>
@@ -652,7 +1052,7 @@ export default function Properties() {
             <TableBody>
               {filteredProperties.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
+                  <TableCell colSpan={7} className="h-24 text-center">
                     No properties found.
                   </TableCell>
                 </TableRow>
@@ -661,7 +1061,10 @@ export default function Properties() {
                   <TableRow 
                     key={property.id} 
                     className="border-sidebar-border hover:bg-accent/50 cursor-pointer group"
-                    onClick={() => setSelectedPropertyId(property.id)}
+                    onClick={() => {
+                      setSelectedPropertyId(property.id);
+                      setViewMode('details');
+                    }}
                   >
                     <TableCell>
                       <div className="flex items-center gap-4">
@@ -679,8 +1082,10 @@ export default function Properties() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="text-sm">{property.group}</div>
-                      <div className="text-xs text-muted-foreground">{property.subgroup}</div>
+                      <Badge variant="outline">{property.type}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm">{property.city}, {property.state}</div>
                     </TableCell>
                     <TableCell className="text-right">{property.units}</TableCell>
                     <TableCell className="text-right">
@@ -714,82 +1119,7 @@ export default function Properties() {
             </TableBody>
           </Table>
         </div>
-        
-        <PropertyDialog 
-          isOpen={isDialogOpen} 
-          onClose={() => setIsDialogOpen(false)} 
-          onSave={handleSave} 
-          data={formData} 
-          setData={setFormData}
-          isEditing={!!editingProperty}
-        />
       </div>
     </Layout>
-    );
-  }
-
-function PropertyDialog({ isOpen, onClose, onSave, data, setData, isEditing }: any) {
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>{isEditing ? "Edit Property" : "Add Property"}</DialogTitle>
-          <DialogDescription>
-            {isEditing ? "Update property details and grouping." : "Add a new property to your portfolio."}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="name" className="text-right">
-              Name
-            </Label>
-            <Input
-              id="name"
-              value={data.name}
-              onChange={(e) => setData({...data, name: e.target.value})}
-              className="col-span-3"
-            />
-          </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="address" className="text-right">
-              Address
-            </Label>
-            <Input
-              id="address"
-              value={data.address}
-              onChange={(e) => setData({...data, address: e.target.value})}
-              className="col-span-3"
-            />
-          </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="group" className="text-right">
-              Group
-            </Label>
-            <Input
-              id="group"
-              value={data.group}
-              onChange={(e) => setData({...data, group: e.target.value})}
-              className="col-span-3"
-              placeholder="e.g. Residential"
-            />
-          </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="subgroup" className="text-right">
-              Subgroup
-            </Label>
-            <Input
-              id="subgroup"
-              value={data.subgroup}
-              onChange={(e) => setData({...data, subgroup: e.target.value})}
-              className="col-span-3"
-              placeholder="e.g. Luxury"
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button type="submit" onClick={onSave}><Save className="mr-2 h-4 w-4" /> Save changes</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
+  );
 }
