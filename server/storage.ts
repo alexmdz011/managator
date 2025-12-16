@@ -1,17 +1,30 @@
 import { 
-  properties, units, tenants, maintenanceRequests,
+  users, properties, units, tenants, maintenanceRequests, vendors,
+  type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
   type Tenant, type InsertTenant,
-  type MaintenanceRequest, type InsertMaintenanceRequest
+  type MaintenanceRequest, type InsertMaintenanceRequest,
+  type Vendor, type InsertVendor
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import bcrypt from "bcrypt";
 
 export interface IStorage {
+  // Users
+  getUser(id: number): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  updateUser(id: number, user: Partial<InsertUser>): Promise<User | undefined>;
+  getUsersByRole(role: string): Promise<User[]>;
+  validatePassword(user: User, password: string): Promise<boolean>;
+
   // Properties
   getProperties(): Promise<Property[]>;
   getProperty(id: number): Promise<Property | undefined>;
+  getPropertiesByManager(managerId: number): Promise<Property[]>;
+  getPropertiesByOwner(ownerId: number): Promise<Property[]>;
   createProperty(property: InsertProperty): Promise<Property>;
   updateProperty(id: number, property: Partial<InsertProperty>): Promise<Property | undefined>;
   deleteProperty(id: number): Promise<void>;
@@ -20,6 +33,7 @@ export interface IStorage {
   getUnits(): Promise<Unit[]>;
   getUnit(id: number): Promise<Unit | undefined>;
   getUnitsByProperty(propertyId: number): Promise<Unit[]>;
+  getUnitsByTenant(tenantId: number): Promise<Unit[]>;
   createUnit(unit: InsertUnit): Promise<Unit>;
   updateUnit(id: number, unit: Partial<InsertUnit>): Promise<Unit | undefined>;
   deleteUnit(id: number): Promise<void>;
@@ -31,15 +45,67 @@ export interface IStorage {
   updateTenant(id: number, tenant: Partial<InsertTenant>): Promise<Tenant | undefined>;
   deleteTenant(id: number): Promise<void>;
 
+  // Vendors
+  getVendors(): Promise<Vendor[]>;
+  getVendor(id: number): Promise<Vendor | undefined>;
+  getVendorByUserId(userId: number): Promise<Vendor | undefined>;
+  createVendor(vendor: InsertVendor): Promise<Vendor>;
+  updateVendor(id: number, vendor: Partial<InsertVendor>): Promise<Vendor | undefined>;
+  deleteVendor(id: number): Promise<void>;
+
   // Maintenance Requests
   getMaintenanceRequests(): Promise<MaintenanceRequest[]>;
   getMaintenanceRequest(id: number): Promise<MaintenanceRequest | undefined>;
+  getMaintenanceRequestsByVendor(vendorId: number): Promise<MaintenanceRequest[]>;
+  getMaintenanceRequestsByProperty(propertyId: number): Promise<MaintenanceRequest[]>;
   createMaintenanceRequest(request: InsertMaintenanceRequest): Promise<MaintenanceRequest>;
   updateMaintenanceRequest(id: number, request: Partial<InsertMaintenanceRequest>): Promise<MaintenanceRequest | undefined>;
   deleteMaintenanceRequest(id: number): Promise<void>;
 }
 
+const SALT_ROUNDS = 10;
+
 export class DatabaseStorage implements IStorage {
+  // Users
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const hashedPassword = await bcrypt.hash(insertUser.password, SALT_ROUNDS);
+    const [user] = await db
+      .insert(users)
+      .values({ ...insertUser, password: hashedPassword })
+      .returning();
+    return user;
+  }
+
+  async updateUser(id: number, updateData: Partial<InsertUser>): Promise<User | undefined> {
+    if (updateData.password) {
+      updateData.password = await bcrypt.hash(updateData.password, SALT_ROUNDS);
+    }
+    const [user] = await db
+      .update(users)
+      .set(updateData)
+      .where(eq(users.id, id))
+      .returning();
+    return user || undefined;
+  }
+
+  async getUsersByRole(role: string): Promise<User[]> {
+    return await db.select().from(users).where(eq(users.role, role));
+  }
+
+  async validatePassword(user: User, password: string): Promise<boolean> {
+    return await bcrypt.compare(password, user.password);
+  }
+
   // Properties
   async getProperties(): Promise<Property[]> {
     return await db.select().from(properties);
@@ -48,6 +114,14 @@ export class DatabaseStorage implements IStorage {
   async getProperty(id: number): Promise<Property | undefined> {
     const [property] = await db.select().from(properties).where(eq(properties.id, id));
     return property || undefined;
+  }
+
+  async getPropertiesByManager(managerId: number): Promise<Property[]> {
+    return await db.select().from(properties).where(eq(properties.managerId, managerId));
+  }
+
+  async getPropertiesByOwner(ownerId: number): Promise<Property[]> {
+    return await db.select().from(properties).where(eq(properties.ownerId, ownerId));
   }
 
   async createProperty(insertProperty: InsertProperty): Promise<Property> {
@@ -83,6 +157,10 @@ export class DatabaseStorage implements IStorage {
 
   async getUnitsByProperty(propertyId: number): Promise<Unit[]> {
     return await db.select().from(units).where(eq(units.propertyId, propertyId));
+  }
+
+  async getUnitsByTenant(tenantId: number): Promise<Unit[]> {
+    return await db.select().from(units).where(eq(units.tenantId, tenantId));
   }
 
   async createUnit(insertUnit: InsertUnit): Promise<Unit> {
@@ -137,6 +215,42 @@ export class DatabaseStorage implements IStorage {
     await db.delete(tenants).where(eq(tenants.id, id));
   }
 
+  // Vendors
+  async getVendors(): Promise<Vendor[]> {
+    return await db.select().from(vendors);
+  }
+
+  async getVendor(id: number): Promise<Vendor | undefined> {
+    const [vendor] = await db.select().from(vendors).where(eq(vendors.id, id));
+    return vendor || undefined;
+  }
+
+  async getVendorByUserId(userId: number): Promise<Vendor | undefined> {
+    const [vendor] = await db.select().from(vendors).where(eq(vendors.userId, userId));
+    return vendor || undefined;
+  }
+
+  async createVendor(insertVendor: InsertVendor): Promise<Vendor> {
+    const [vendor] = await db
+      .insert(vendors)
+      .values(insertVendor)
+      .returning();
+    return vendor;
+  }
+
+  async updateVendor(id: number, updateData: Partial<InsertVendor>): Promise<Vendor | undefined> {
+    const [vendor] = await db
+      .update(vendors)
+      .set(updateData)
+      .where(eq(vendors.id, id))
+      .returning();
+    return vendor || undefined;
+  }
+
+  async deleteVendor(id: number): Promise<void> {
+    await db.delete(vendors).where(eq(vendors.id, id));
+  }
+
   // Maintenance Requests
   async getMaintenanceRequests(): Promise<MaintenanceRequest[]> {
     return await db.select().from(maintenanceRequests);
@@ -145,6 +259,14 @@ export class DatabaseStorage implements IStorage {
   async getMaintenanceRequest(id: number): Promise<MaintenanceRequest | undefined> {
     const [request] = await db.select().from(maintenanceRequests).where(eq(maintenanceRequests.id, id));
     return request || undefined;
+  }
+
+  async getMaintenanceRequestsByVendor(vendorId: number): Promise<MaintenanceRequest[]> {
+    return await db.select().from(maintenanceRequests).where(eq(maintenanceRequests.assignedVendorId, vendorId));
+  }
+
+  async getMaintenanceRequestsByProperty(propertyId: number): Promise<MaintenanceRequest[]> {
+    return await db.select().from(maintenanceRequests).where(eq(maintenanceRequests.propertyId, propertyId));
   }
 
   async createMaintenanceRequest(insertRequest: InsertMaintenanceRequest): Promise<MaintenanceRequest> {

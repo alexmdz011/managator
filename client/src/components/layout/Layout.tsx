@@ -56,6 +56,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useTheme } from "@/components/theme-provider";
+import { useAuth } from "@/lib/auth";
 
 import logo_website from "@assets/logo-website.png";
 
@@ -63,60 +64,60 @@ const navItems = [
   {
     title: "Home",
     items: [
-      { title: "Dashboard", href: "/", icon: LayoutDashboard },
-      { title: "AI Assistant", href: "/ai", icon: Sparkles },
+      { title: "Dashboard", href: "/manager", icon: LayoutDashboard },
+      { title: "AI Assistant", href: "/manager/ai", icon: Sparkles },
     ],
   },
   {
     title: "Portfolio",
     items: [
-      { title: "Properties", href: "/properties", icon: Building2 },
-      { title: "Units", href: "/units", icon: DoorOpen },
-      { title: "Amenities", href: "/amenities", icon: Waves },
-      { title: "Parking", href: "/parking", icon: Car },
-      { title: "Assets", href: "/assets", icon: Box },
-      { title: "Inspections", href: "/inspections", icon: ClipboardCheck },
-      { title: "Violations", href: "/violations", icon: AlertTriangle },
+      { title: "Properties", href: "/manager/properties", icon: Building2 },
+      { title: "Units", href: "/manager/units", icon: DoorOpen },
+      { title: "Amenities", href: "/manager/amenities", icon: Waves },
+      { title: "Parking", href: "/manager/parking", icon: Car },
+      { title: "Assets", href: "/manager/assets", icon: Box },
+      { title: "Inspections", href: "/manager/inspections", icon: ClipboardCheck },
+      { title: "Violations", href: "/manager/violations", icon: AlertTriangle },
     ],
   },
   {
     title: "Leasing",
     items: [
-      { title: "Applications", href: "/applications", icon: FileText },
-      { title: "Showings", href: "/showings", icon: Users },
-      { title: "Leases", href: "/leases", icon: Key },
-      { title: "Terminations", href: "/terminations", icon: FileX },
-      { title: "Rent Roll", href: "/rent-roll", icon: ScrollText },
+      { title: "Applications", href: "/manager/applications", icon: FileText },
+      { title: "Showings", href: "/manager/showings", icon: Users },
+      { title: "Leases", href: "/manager/leases", icon: Key },
+      { title: "Terminations", href: "/manager/terminations", icon: FileX },
+      { title: "Rent Roll", href: "/manager/rent-roll", icon: ScrollText },
     ],
   },
   {
     title: "Maintenance",
     items: [
-      { title: "Requests", href: "/maintenance", icon: Wrench },
-      { title: "Vendors", href: "/vendors", icon: HardHat },
+      { title: "Requests", href: "/manager/maintenance", icon: Wrench },
+      { title: "Vendors", href: "/manager/vendors", icon: HardHat },
     ],
   },
   {
     title: "Community",
     items: [
-      { title: "Tenants", href: "/tenants", icon: Users },
-      { title: "Tasks", href: "/tasks", icon: CheckSquare },
-      { title: "Inbox", href: "/inbox", icon: Inbox },
-      { title: "Announcements", href: "/announcements", icon: Megaphone },
+      { title: "Tenants", href: "/manager/tenants", icon: Users },
+      { title: "Tasks", href: "/manager/tasks", icon: CheckSquare },
+      { title: "Inbox", href: "/manager/inbox", icon: Inbox },
+      { title: "Announcements", href: "/manager/announcements", icon: Megaphone },
     ],
   },
   {
     title: "Financials",
     items: [
-      { title: "Payments", href: "/payments", icon: CreditCard },
-      { title: "Expenses", href: "/expenses", icon: Receipt },
+      { title: "Payments", href: "/manager/payments", icon: CreditCard },
+      { title: "Expenses", href: "/manager/expenses", icon: Receipt },
     ],
   },
   {
     title: "Data",
     items: [
-      { title: "Files", href: "/files", icon: FolderOpen },
-      { title: "Reports", href: "/reports", icon: PieChart },
+      { title: "Files", href: "/manager/files", icon: FolderOpen },
+      { title: "Reports", href: "/manager/reports", icon: PieChart },
     ],
   }
 ];
@@ -124,6 +125,12 @@ const navItems = [
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { theme, setTheme } = useTheme();
+  const { user, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    window.location.href = "/login";
+  };
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
@@ -180,7 +187,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
           <div className="ml-auto flex items-center gap-4">
             <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
-              <Link href="/inbox">
+              <Link href="/manager/inbox">
                 <Inbox className="h-5 w-5" />
               </Link>
             </Button>
@@ -189,7 +196,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />
             </Button>
             <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
-              <Link href="/settings">
+              <Link href="/manager/settings">
                 <Settings className="h-5 w-5" />
               </Link>
             </Button>
@@ -199,17 +206,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                   <Avatar className="h-9 w-9 border border-sidebar-border hover:border-primary/50 transition-colors">
-                    <AvatarImage src="https://github.com/shadcn.png" />
-                    <AvatarFallback>JD</AvatarFallback>
+                    <AvatarImage src={user?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.firstName}`} />
+                    <AvatarFallback>{user?.firstName?.charAt(0) || "U"}</AvatarFallback>
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">John Doe</p>
+                    <p className="text-sm font-medium leading-none">{user?.firstName} {user?.lastName}</p>
                     <p className="text-xs leading-none text-muted-foreground">
-                      john@example.com
+                      {user?.email}
                     </p>
                   </div>
                 </DropdownMenuLabel>
@@ -232,7 +239,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   <span>{theme === "light" ? "Dark Mode" : "Light Mode"}</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-red-500 focus:text-red-500">
+                <DropdownMenuItem onClick={handleLogout} className="text-red-500 focus:text-red-500">
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
                 </DropdownMenuItem>

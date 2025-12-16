@@ -1,9 +1,15 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import NotFound from "@/pages/not-found";
+
+// Auth Pages
+import Login from "@/pages/Login";
+
+// Manager Portal Pages
 import Dashboard from "@/pages/Dashboard";
 import Properties from "@/pages/Properties";
 import Units from "@/pages/Units";
@@ -14,18 +20,207 @@ import Inbox from "@/pages/Inbox";
 import Settings from "@/pages/Settings";
 import AIAssistant from "@/pages/AI";
 
+// Portal Dashboards
+import OwnerDashboard from "@/pages/portals/OwnerDashboard";
+import TenantDashboard from "@/pages/portals/TenantDashboard";
+import VendorDashboard from "@/pages/portals/VendorDashboard";
+import SuperAdminDashboard from "@/pages/portals/SuperAdminDashboard";
+
+function ProtectedRoute({ 
+  children, 
+  allowedRoles 
+}: { 
+  children: React.ReactNode; 
+  allowedRoles?: string[];
+}) {
+  const { user, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Redirect to="/login" />;
+  }
+
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    // Redirect to user's appropriate portal
+    switch (user.role) {
+      case "superadmin":
+        return <Redirect to="/superadmin" />;
+      case "manager":
+        return <Redirect to="/manager" />;
+      case "owner":
+        return <Redirect to="/owner" />;
+      case "vendor":
+        return <Redirect to="/vendor" />;
+      case "tenant":
+        return <Redirect to="/tenant" />;
+      default:
+        return <Redirect to="/login" />;
+    }
+  }
+
+  return <>{children}</>;
+}
+
+function AuthRedirect() {
+  const { user, isLoading } = useAuth();
+  
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Redirect to="/login" />;
+  }
+
+  // Redirect to user's portal
+  switch (user.role) {
+    case "superadmin":
+      return <Redirect to="/superadmin" />;
+    case "manager":
+      return <Redirect to="/manager" />;
+    case "owner":
+      return <Redirect to="/owner" />;
+    case "vendor":
+      return <Redirect to="/vendor" />;
+    case "tenant":
+      return <Redirect to="/tenant" />;
+    default:
+      return <Redirect to="/login" />;
+  }
+}
+
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Dashboard} />
-      <Route path="/properties" component={Properties} />
-      <Route path="/units" component={Units} />
-      <Route path="/tenants" component={Tenants} />
-      <Route path="/maintenance" component={Maintenance} />
-      <Route path="/calendar" component={CalendarPage} />
-      <Route path="/inbox" component={Inbox} />
-      <Route path="/settings" component={Settings} />
-      <Route path="/ai" component={AIAssistant} />
+      {/* Public Routes */}
+      <Route path="/login" component={Login} />
+      
+      {/* Root redirect based on auth */}
+      <Route path="/">
+        <AuthRedirect />
+      </Route>
+
+      {/* Manager Portal */}
+      <Route path="/manager">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Dashboard />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/properties">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Properties />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/units">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Units />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/tenants">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Tenants />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/maintenance">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Maintenance />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/calendar">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <CalendarPage />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/inbox">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Inbox />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/settings">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Settings />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/ai">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <AIAssistant />
+        </ProtectedRoute>
+      </Route>
+
+      {/* Owner Portal */}
+      <Route path="/owner">
+        <ProtectedRoute allowedRoles={["owner", "superadmin"]}>
+          <OwnerDashboard />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/owner/:rest*">
+        <ProtectedRoute allowedRoles={["owner", "superadmin"]}>
+          <OwnerDashboard />
+        </ProtectedRoute>
+      </Route>
+
+      {/* Tenant Portal */}
+      <Route path="/tenant">
+        <ProtectedRoute allowedRoles={["tenant", "superadmin"]}>
+          <TenantDashboard />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/tenant/:rest*">
+        <ProtectedRoute allowedRoles={["tenant", "superadmin"]}>
+          <TenantDashboard />
+        </ProtectedRoute>
+      </Route>
+
+      {/* Vendor Portal */}
+      <Route path="/vendor">
+        <ProtectedRoute allowedRoles={["vendor", "superadmin"]}>
+          <VendorDashboard />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/vendor/:rest*">
+        <ProtectedRoute allowedRoles={["vendor", "superadmin"]}>
+          <VendorDashboard />
+        </ProtectedRoute>
+      </Route>
+
+      {/* SuperAdmin Portal */}
+      <Route path="/superadmin">
+        <ProtectedRoute allowedRoles={["superadmin"]}>
+          <SuperAdminDashboard />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/superadmin/:rest*">
+        <ProtectedRoute allowedRoles={["superadmin"]}>
+          <SuperAdminDashboard />
+        </ProtectedRoute>
+      </Route>
+
+      {/* Legacy routes redirect to manager */}
+      <Route path="/properties">
+        <Redirect to="/manager/properties" />
+      </Route>
+      <Route path="/units">
+        <Redirect to="/manager/units" />
+      </Route>
+      <Route path="/tenants">
+        <Redirect to="/manager/tenants" />
+      </Route>
+      <Route path="/maintenance">
+        <Redirect to="/manager/maintenance" />
+      </Route>
+
       {/* Fallback to 404 */}
       <Route component={NotFound} />
     </Switch>
@@ -35,10 +230,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
