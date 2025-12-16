@@ -10,6 +10,7 @@ import Tenants from "@/pages/Tenants";
 import Maintenance from "@/pages/Maintenance";
 import CalendarPage from "@/pages/Calendar";
 import Inbox from "@/pages/Inbox";
+import Settings from "@/pages/Settings";
 
 function Router() {
   return (
@@ -20,6 +21,7 @@ function Router() {
       <Route path="/maintenance" component={Maintenance} />
       <Route path="/calendar" component={CalendarPage} />
       <Route path="/inbox" component={Inbox} />
+      <Route path="/settings" component={Settings} />
       {/* Fallback to 404 */}
       <Route component={NotFound} />
     </Switch>
