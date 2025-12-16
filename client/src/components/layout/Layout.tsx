@@ -29,7 +29,11 @@ import {
   ChevronDown,
   ChevronRight,
   Search,
-  Bell
+  Bell,
+  User,
+  LogOut,
+  HelpCircle,
+  Video
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import {
@@ -41,8 +45,14 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-
-import logo_website from "@assets/logo-website.png";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const navItems = [
   {
@@ -118,13 +128,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
-      {/* Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar md:flex">
-        <div className="flex h-16 items-center px-6 border-b border-sidebar-border">
-          <img src={logo_website} alt="Managator" className="h-8 w-auto mr-2 mt-[0px] mb-[0px] pt-[8px] pb-[8px] pl-[8px] pr-[8px]" />
+      {/* Sidebar - Reduced width by ~20% (w-64 is 16rem/256px -> w-[200px]) */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar md:flex">
+        <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
+          <img src="/attached_assets/logo-website_1765843241842.png" alt="Managator" className="h-7 w-auto mr-2" />
         </div>
         <ScrollArea className="flex-1 py-4">
-          <nav className="space-y-6 px-4">
+          <nav className="space-y-6 px-3">
             {navItems.map((group) => (
               <div key={group.title}>
                 <h3 className="mb-2 px-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
@@ -143,8 +153,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                               : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                           )}
                         >
-                          <item.icon className="h-4 w-4" />
-                          {item.title}
+                          <item.icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{item.title}</span>
                         </a>
                       </Link>
                     );
@@ -154,27 +164,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
         </ScrollArea>
-        <div className="border-t border-sidebar-border p-4">
-          <div className="flex items-center gap-3">
-            <Avatar className="h-9 w-9 border border-sidebar-border">
-              <AvatarImage src="https://github.com/shadcn.png" />
-              <AvatarFallback>JD</AvatarFallback>
-            </Avatar>
-            <div className="flex flex-col">
-              <span className="text-sm font-medium text-sidebar-foreground">John Doe</span>
-              <span className="text-xs text-muted-foreground">Manager</span>
-            </div>
-          </div>
-        </div>
+        {/* Removed user profile from bottom */}
       </aside>
-      {/* Main Content */}
-      <main className="flex-1 md:ml-64 flex flex-col min-h-screen">
+
+      {/* Main Content - Adjusted margin left to match new sidebar width */}
+      <main className="flex-1 md:ml-[200px] flex flex-col min-h-screen">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-6 shadow-sm">
           <div className="relative flex-1 md:max-w-md">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               type="search"
-              placeholder="Search properties, tenants, etc..."
+              placeholder="Search..."
               className="w-full bg-secondary/50 pl-9 focus-visible:ring-1"
             />
           </div>
@@ -183,6 +183,46 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <Bell className="h-5 w-5" />
               <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />
             </Button>
+            
+            {/* User Dropdown moved to Header */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+                  <Avatar className="h-9 w-9 border border-sidebar-border hover:border-primary/50 transition-colors">
+                    <AvatarImage src="https://github.com/shadcn.png" />
+                    <AvatarFallback>JD</AvatarFallback>
+                  </Avatar>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-56" align="end" forceMount>
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-sm font-medium leading-none">John Doe</p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      john@example.com
+                    </p>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem>
+                  <User className="mr-2 h-4 w-4" />
+                  <span>Profile</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <Video className="mr-2 h-4 w-4" />
+                  <span>Book Online Tour</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <HelpCircle className="mr-2 h-4 w-4" />
+                  <span>Support Central</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-red-500 focus:text-red-500">
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Log out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
         <div className="flex-1 p-6 md:p-8">
