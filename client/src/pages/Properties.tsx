@@ -1,10 +1,43 @@
 import Layout from "@/components/layout/Layout";
-import { DataTable } from "@/components/ui/data-table-wrapper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { 
+  Plus, Archive, Edit2, Search, Filter, FolderOpen, 
+  Building2, Car, Box, ClipboardCheck, AlertTriangle, 
+  FileText, ChevronRight, ArrowLeft, CheckCircle2, Save,
+  MoreHorizontal
+} from "lucide-react";
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
-const properties = [
+// --- Mock Data ---
+
+const initialProperties = [
   {
     id: 1,
     name: "Sunset Apartments",
@@ -12,6 +45,8 @@ const properties = [
     units: 24,
     occupancy: 96,
     status: "Active",
+    group: "Residential",
+    subgroup: "Luxury",
     image: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
   },
   {
@@ -21,6 +56,8 @@ const properties = [
     units: 48,
     occupancy: 92,
     status: "Active",
+    group: "Commercial",
+    subgroup: "Office",
     image: "https://images.unsplash.com/photo-1493809842364-78817add7ffb?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
   },
   {
@@ -30,6 +67,8 @@ const properties = [
     units: 12,
     occupancy: 100,
     status: "Active",
+    group: "Residential",
+    subgroup: "Urban",
     image: "https://images.unsplash.com/photo-1460317442991-0ec209397118?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
   },
   {
@@ -38,7 +77,9 @@ const properties = [
     address: "321 Garden Ln, Austin, TX",
     units: 36,
     occupancy: 88,
-    status: "Maintenance",
+    status: "Archived",
+    group: "Residential",
+    subgroup: "Suburban",
     image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
   },
   {
@@ -48,11 +89,514 @@ const properties = [
     units: 60,
     occupancy: 95,
     status: "Active",
+    group: "Residential",
+    subgroup: "Waterfront",
     image: "https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
   }
 ];
 
+const mockUnits = [
+  { id: 101, propertyId: 1, number: "101", type: "1B/1B", sqft: 750, rent: 2200, status: "Occupied", tenant: "Alice Cooper" },
+  { id: 102, propertyId: 1, number: "102", type: "2B/2B", sqft: 1100, rent: 3100, status: "Occupied", tenant: "Bob Smith" },
+  { id: 103, propertyId: 1, number: "103", type: "1B/1B", sqft: 750, rent: 2250, status: "Vacant", tenant: "-" },
+  { id: 201, propertyId: 2, number: "201", type: "Office", sqft: 2000, rent: 5000, status: "Occupied", tenant: "TechCorp Inc." },
+];
+
+const mockAmenities = [
+  { id: 1, propertyId: 1, name: "Swimming Pool", type: "Recreation", status: "Open" },
+  { id: 2, propertyId: 1, name: "Gym", type: "Fitness", status: "Open" },
+  { id: 3, propertyId: 2, name: "Conference Room", type: "Business", status: "Booked" },
+];
+
+const mockParking = [
+  { id: 1, propertyId: 1, spot: "P-101", type: "Covered", assignedTo: "Unit 101" },
+  { id: 2, propertyId: 1, spot: "P-102", type: "Uncovered", assignedTo: "Unit 102" },
+  { id: 3, propertyId: 2, spot: "G-01", type: "Garage", assignedTo: "TechCorp Inc." },
+];
+
+const mockAssets = [
+  { id: 1, propertyId: 1, name: "HVAC Unit A", serial: "SN-998877", type: "Mechanical", condition: "Good" },
+  { id: 2, propertyId: 1, name: "Pool Pump", serial: "SN-112233", type: "Mechanical", condition: "Needs Service" },
+];
+
+const mockInspections = [
+  { id: 1, propertyId: 1, type: "Annual Safety", date: "2023-11-15", inspector: "SafeCheck LLC", status: "Passed" },
+  { id: 2, propertyId: 1, type: "Fire Alarm", date: "2023-10-01", inspector: "City Fire Dept", status: "Passed" },
+];
+
+const mockViolations = [
+  { id: 1, propertyId: 1, type: "Noise Complaint", date: "2023-12-05", unit: "102", status: "Resolved" },
+];
+
+const mockDocuments = [
+  { id: 1, propertyId: 1, name: "Property Deed.pdf", type: "Legal", date: "2020-01-15", size: "2.4 MB" },
+  { id: 2, propertyId: 1, name: "Insurance Policy 2024.pdf", type: "Insurance", date: "2024-01-01", size: "1.1 MB" },
+];
+
 export default function Properties() {
+  const [properties, setProperties] = useState(initialProperties);
+  const [selectedPropertyId, setSelectedPropertyId] = useState<number | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"All" | "Active" | "Archived">("All");
+  
+  // Dialog States
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingProperty, setEditingProperty] = useState<any>(null);
+  const [formData, setFormData] = useState({
+    name: "",
+    address: "",
+    group: "",
+    subgroup: ""
+  });
+
+  const filteredProperties = properties.filter(p => {
+    const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          p.address.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = statusFilter === "All" || p.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  const selectedProperty = properties.find(p => p.id === selectedPropertyId);
+
+  const toggleArchive = (id: number) => {
+    setProperties(properties.map(p => {
+      if (p.id === id) {
+        return { ...p, status: p.status === "Active" ? "Archived" : "Active" };
+      }
+      return p;
+    }));
+  };
+
+  const handleOpenAdd = () => {
+    setEditingProperty(null);
+    setFormData({ name: "", address: "", group: "", subgroup: "" });
+    setIsDialogOpen(true);
+  };
+
+  const handleOpenEdit = (property: any) => {
+    setEditingProperty(property);
+    setFormData({
+      name: property.name,
+      address: property.address,
+      group: property.group,
+      subgroup: property.subgroup
+    });
+    setIsDialogOpen(true);
+  };
+
+  const handleSave = () => {
+    if (editingProperty) {
+      // Update existing
+      setProperties(properties.map(p => 
+        p.id === editingProperty.id 
+          ? { ...p, ...formData } 
+          : p
+      ));
+    } else {
+      // Add new
+      const newId = Math.max(...properties.map(p => p.id)) + 1;
+      setProperties([...properties, {
+        id: newId,
+        ...formData,
+        units: 0,
+        occupancy: 0,
+        status: "Active",
+        image: "https://images.unsplash.com/photo-1460317442991-0ec209397118?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3" // Placeholder
+      }]);
+    }
+    setIsDialogOpen(false);
+  };
+
+  // Filter linked data
+  const propertyUnits = mockUnits.filter(u => u.propertyId === selectedPropertyId);
+  const propertyAmenities = mockAmenities.filter(a => a.propertyId === selectedPropertyId);
+  const propertyParking = mockParking.filter(p => p.propertyId === selectedPropertyId);
+  const propertyAssets = mockAssets.filter(a => a.propertyId === selectedPropertyId);
+  const propertyInspections = mockInspections.filter(i => i.propertyId === selectedPropertyId);
+  const propertyViolations = mockViolations.filter(v => v.propertyId === selectedPropertyId);
+  const propertyDocuments = mockDocuments.filter(d => d.propertyId === selectedPropertyId);
+
+  if (selectedProperty) {
+    return (
+      <Layout>
+        <div className="space-y-6">
+          <div className="flex items-center gap-4">
+            <Button variant="outline" size="icon" onClick={() => setSelectedPropertyId(null)}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">{selectedProperty.name}</h1>
+              <p className="text-muted-foreground text-sm">{selectedProperty.address}</p>
+            </div>
+            <div className="ml-auto flex gap-2">
+               <Button variant="outline" onClick={() => toggleArchive(selectedProperty.id)}>
+                 <Archive className="mr-2 h-4 w-4" />
+                 {selectedProperty.status === "Active" ? "Archive" : "Unarchive"}
+               </Button>
+               <Button onClick={() => handleOpenEdit(selectedProperty)}>
+                 <Edit2 className="mr-2 h-4 w-4" />
+                 Edit Property
+               </Button>
+            </div>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-12">
+            {/* Property Info Sidebar */}
+            <Card className="md:col-span-4 lg:col-span-3 h-fit border-sidebar-border/50">
+               <div className="aspect-video w-full overflow-hidden rounded-t-lg bg-muted">
+                 <img src={selectedProperty.image} alt={selectedProperty.name} className="h-full w-full object-cover" />
+               </div>
+               <CardContent className="p-6 space-y-4">
+                 <div>
+                   <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Status</span>
+                   <div className="mt-1">
+                     <Badge variant={selectedProperty.status === "Active" ? "default" : "secondary"} className={
+                        selectedProperty.status === "Active" 
+                          ? "bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border-emerald-500/20" 
+                          : ""
+                      }>
+                       {selectedProperty.status}
+                     </Badge>
+                   </div>
+                 </div>
+                 <div>
+                   <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Group</span>
+                   <p className="font-medium mt-1">{selectedProperty.group} / {selectedProperty.subgroup}</p>
+                 </div>
+                 <div>
+                   <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Stats</span>
+                   <div className="grid grid-cols-2 gap-2 mt-2">
+                     <div className="p-3 bg-muted/50 rounded-lg border border-sidebar-border">
+                       <p className="text-xs text-muted-foreground">Units</p>
+                       <p className="text-xl font-bold">{selectedProperty.units}</p>
+                     </div>
+                     <div className="p-3 bg-muted/50 rounded-lg border border-sidebar-border">
+                       <p className="text-xs text-muted-foreground">Occupancy</p>
+                       <p className="text-xl font-bold">{selectedProperty.occupancy}%</p>
+                     </div>
+                   </div>
+                 </div>
+               </CardContent>
+            </Card>
+
+            {/* Main Tabs Content */}
+            <div className="md:col-span-8 lg:col-span-9">
+              <Tabs defaultValue="units" className="w-full">
+                <TabsList className="bg-muted/50 border border-sidebar-border w-full justify-start h-auto p-1 overflow-x-auto">
+                  <TabsTrigger value="units">Units</TabsTrigger>
+                  <TabsTrigger value="amenities">Amenities</TabsTrigger>
+                  <TabsTrigger value="parking">Parking</TabsTrigger>
+                  <TabsTrigger value="assets">Assets</TabsTrigger>
+                  <TabsTrigger value="inspections">Inspections</TabsTrigger>
+                  <TabsTrigger value="violations">Violations</TabsTrigger>
+                  <TabsTrigger value="documents">Documents</TabsTrigger>
+                </TabsList>
+                
+                <div className="mt-4">
+                  <TabsContent value="units">
+                    <Card className="border-sidebar-border/50">
+                      <CardHeader className="flex flex-row items-center justify-between">
+                        <div>
+                          <CardTitle>Units</CardTitle>
+                          <CardDescription>Manage units linked to {selectedProperty.name}</CardDescription>
+                        </div>
+                        <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Unit</Button>
+                      </CardHeader>
+                      <CardContent>
+                        {propertyUnits.length > 0 ? (
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Unit #</TableHead>
+                                <TableHead>Type</TableHead>
+                                <TableHead>Tenant</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead className="text-right">Rent</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {propertyUnits.map((u) => (
+                                <TableRow key={u.id}>
+                                  <TableCell className="font-medium">{u.number}</TableCell>
+                                  <TableCell>{u.type}</TableCell>
+                                  <TableCell>{u.tenant}</TableCell>
+                                  <TableCell>
+                                    <Badge variant="outline" className={u.status === "Occupied" ? "text-emerald-500 border-emerald-500/20 bg-emerald-500/10" : "text-orange-500 border-orange-500/20 bg-orange-500/10"}>
+                                      {u.status}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell className="text-right">${u.rent.toLocaleString()}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+                            <Building2 className="h-10 w-10 mb-3 opacity-20" />
+                            <p>No units found for this property.</p>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+                  
+                  <TabsContent value="amenities">
+                    <Card className="border-sidebar-border/50">
+                      <CardHeader className="flex flex-row items-center justify-between">
+                        <CardTitle>Amenities</CardTitle>
+                        <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Amenity</Button>
+                      </CardHeader>
+                      <CardContent>
+                        {propertyAmenities.length > 0 ? (
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Name</TableHead>
+                                <TableHead>Type</TableHead>
+                                <TableHead>Status</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {propertyAmenities.map((a) => (
+                                <TableRow key={a.id}>
+                                  <TableCell className="font-medium">{a.name}</TableCell>
+                                  <TableCell>{a.type}</TableCell>
+                                  <TableCell>
+                                    <Badge variant="outline">{a.status}</Badge>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+                            <FolderOpen className="h-10 w-10 mb-3 opacity-20" />
+                            <p>No amenities listed.</p>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+
+                  <TabsContent value="parking">
+                    <Card className="border-sidebar-border/50">
+                       <CardHeader className="flex flex-row items-center justify-between">
+                         <CardTitle>Parking</CardTitle>
+                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Spot</Button>
+                       </CardHeader>
+                       <CardContent>
+                        {propertyParking.length > 0 ? (
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Spot #</TableHead>
+                                <TableHead>Type</TableHead>
+                                <TableHead>Assigned To</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {propertyParking.map((p) => (
+                                <TableRow key={p.id}>
+                                  <TableCell className="font-medium">{p.spot}</TableCell>
+                                  <TableCell>{p.type}</TableCell>
+                                  <TableCell>{p.assignedTo}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+                            <Car className="h-10 w-10 mb-3 opacity-20" />
+                            <p>No parking spaces configured.</p>
+                          </div>
+                        )}
+                       </CardContent>
+                    </Card>
+                  </TabsContent>
+
+                  <TabsContent value="assets">
+                    <Card className="border-sidebar-border/50">
+                       <CardHeader className="flex flex-row items-center justify-between">
+                         <CardTitle>Assets</CardTitle>
+                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Asset</Button>
+                       </CardHeader>
+                       <CardContent>
+                        {propertyAssets.length > 0 ? (
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Name</TableHead>
+                                <TableHead>Serial #</TableHead>
+                                <TableHead>Type</TableHead>
+                                <TableHead>Condition</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {propertyAssets.map((a) => (
+                                <TableRow key={a.id}>
+                                  <TableCell className="font-medium">{a.name}</TableCell>
+                                  <TableCell className="font-mono text-xs">{a.serial}</TableCell>
+                                  <TableCell>{a.type}</TableCell>
+                                  <TableCell>
+                                    <Badge variant={a.condition === "Good" ? "outline" : "destructive"}>
+                                      {a.condition}
+                                    </Badge>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+                            <Box className="h-10 w-10 mb-3 opacity-20" />
+                            <p>No assets tracked.</p>
+                          </div>
+                        )}
+                       </CardContent>
+                    </Card>
+                  </TabsContent>
+
+                  <TabsContent value="inspections">
+                    <Card className="border-sidebar-border/50">
+                       <CardHeader className="flex flex-row items-center justify-between">
+                         <CardTitle>Inspections</CardTitle>
+                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Log Inspection</Button>
+                       </CardHeader>
+                       <CardContent>
+                        {propertyInspections.length > 0 ? (
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Type</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Inspector</TableHead>
+                                <TableHead>Result</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {propertyInspections.map((i) => (
+                                <TableRow key={i.id}>
+                                  <TableCell className="font-medium">{i.type}</TableCell>
+                                  <TableCell>{i.date}</TableCell>
+                                  <TableCell>{i.inspector}</TableCell>
+                                  <TableCell>
+                                    <div className="flex items-center gap-2 text-emerald-500">
+                                      <CheckCircle2 className="h-4 w-4" />
+                                      {i.status}
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+                            <ClipboardCheck className="h-10 w-10 mb-3 opacity-20" />
+                            <p>No inspection records.</p>
+                          </div>
+                        )}
+                       </CardContent>
+                    </Card>
+                  </TabsContent>
+
+                  <TabsContent value="violations">
+                    <Card className="border-sidebar-border/50">
+                       <CardHeader className="flex flex-row items-center justify-between">
+                         <CardTitle>Violations</CardTitle>
+                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Record Violation</Button>
+                       </CardHeader>
+                       <CardContent>
+                        {propertyViolations.length > 0 ? (
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Type</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Unit</TableHead>
+                                <TableHead>Status</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {propertyViolations.map((v) => (
+                                <TableRow key={v.id}>
+                                  <TableCell className="font-medium">{v.type}</TableCell>
+                                  <TableCell>{v.date}</TableCell>
+                                  <TableCell>Unit {v.unit}</TableCell>
+                                  <TableCell>
+                                    <Badge variant="secondary">{v.status}</Badge>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+                            <AlertTriangle className="h-10 w-10 mb-3 opacity-20" />
+                            <p>No violations reported.</p>
+                          </div>
+                        )}
+                       </CardContent>
+                    </Card>
+                  </TabsContent>
+
+                  <TabsContent value="documents">
+                    <Card className="border-sidebar-border/50">
+                       <CardHeader className="flex flex-row items-center justify-between">
+                         <CardTitle>Documents</CardTitle>
+                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Upload</Button>
+                       </CardHeader>
+                       <CardContent>
+                        {propertyDocuments.length > 0 ? (
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Name</TableHead>
+                                <TableHead>Type</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead className="text-right">Size</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {propertyDocuments.map((d) => (
+                                <TableRow key={d.id}>
+                                  <TableCell className="font-medium flex items-center gap-2">
+                                    <FileText className="h-4 w-4 text-muted-foreground" />
+                                    {d.name}
+                                  </TableCell>
+                                  <TableCell>{d.type}</TableCell>
+                                  <TableCell>{d.date}</TableCell>
+                                  <TableCell className="text-right text-muted-foreground font-mono text-xs">{d.size}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+                            <FileText className="h-10 w-10 mb-3 opacity-20" />
+                            <p>No documents uploaded.</p>
+                          </div>
+                        )}
+                       </CardContent>
+                    </Card>
+                  </TabsContent>
+                </div>
+              </Tabs>
+            </div>
+          </div>
+          
+          <PropertyDialog 
+            isOpen={isDialogOpen} 
+            onClose={() => setIsDialogOpen(false)} 
+            onSave={handleSave} 
+            data={formData} 
+            setData={setFormData}
+            isEditing={!!editingProperty}
+          />
+        </div>
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <div className="space-y-6">
@@ -63,70 +607,189 @@ export default function Properties() {
           </p>
         </div>
 
-        <DataTable
-          title="All Properties"
-          action={
-            <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
-              <Plus className="mr-2 h-4 w-4" /> Add Property
-            </Button>
-          }
-          data={properties}
-          columns={[
-            {
-              header: "Property",
-              cell: (item) => (
-                <div className="flex items-center gap-4">
-                  <div className="h-12 w-16 overflow-hidden rounded-md bg-muted">
-                    <img 
-                      src={item.image} 
-                      alt={item.name} 
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <div>
-                    <div className="font-medium text-foreground">{item.name}</div>
-                    <div className="text-xs text-muted-foreground">{item.address}</div>
-                  </div>
-                </div>
-              ),
-            },
-            {
-              header: "Units",
-              accessorKey: "units",
-              className: "text-right"
-            },
-            {
-              header: "Occupancy",
-              cell: (item) => (
-                <div className="flex items-center justify-end gap-2">
-                  <span className={item.occupancy >= 95 ? "text-emerald-500" : item.occupancy >= 90 ? "text-blue-500" : "text-yellow-500"}>
-                    {item.occupancy}%
-                  </span>
-                  <div className="h-2 w-16 rounded-full bg-secondary overflow-hidden">
-                    <div 
-                      className={item.occupancy >= 95 ? "bg-emerald-500 h-full" : item.occupancy >= 90 ? "bg-blue-500 h-full" : "bg-yellow-500 h-full"} 
-                      style={{ width: `${item.occupancy}%` }}
-                    />
-                  </div>
-                </div>
-              ),
-              className: "text-right"
-            },
-            {
-              header: "Status",
-              cell: (item) => (
-                <Badge variant="outline" className={
-                  item.status === "Active" 
-                    ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-500" 
-                    : "border-orange-500/20 bg-orange-500/10 text-orange-500"
-                }>
-                  {item.status}
-                </Badge>
-              )
-            }
-          ]}
+        <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
+          <div className="flex items-center gap-2 flex-1 w-full md:max-w-md">
+            <div className="relative flex-1">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search properties..."
+                className="pl-9 bg-card border-sidebar-border"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="border-sidebar-border">
+                  <Filter className="mr-2 h-4 w-4" />
+                  Status: {statusFilter}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setStatusFilter("All")}>All</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setStatusFilter("Active")}>Active</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setStatusFilter("Archived")}>Archived</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <Button onClick={handleOpenAdd} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+            <Plus className="mr-2 h-4 w-4" /> Add Property
+          </Button>
+        </div>
+
+        <div className="rounded-md border border-sidebar-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow className="border-sidebar-border hover:bg-transparent">
+                <TableHead>Property</TableHead>
+                <TableHead>Group</TableHead>
+                <TableHead className="text-right">Units</TableHead>
+                <TableHead className="text-right">Occupancy</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="w-[50px]"></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredProperties.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-24 text-center">
+                    No properties found.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredProperties.map((property) => (
+                  <TableRow 
+                    key={property.id} 
+                    className="border-sidebar-border hover:bg-accent/50 cursor-pointer group"
+                    onClick={() => setSelectedPropertyId(property.id)}
+                  >
+                    <TableCell>
+                      <div className="flex items-center gap-4">
+                        <div className="h-12 w-16 overflow-hidden rounded-md bg-muted">
+                          <img 
+                            src={property.image} 
+                            alt={property.name} 
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                        <div>
+                          <div className="font-medium text-foreground">{property.name}</div>
+                          <div className="text-xs text-muted-foreground">{property.address}</div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm">{property.group}</div>
+                      <div className="text-xs text-muted-foreground">{property.subgroup}</div>
+                    </TableCell>
+                    <TableCell className="text-right">{property.units}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <span className={property.occupancy >= 95 ? "text-emerald-500" : property.occupancy >= 90 ? "text-blue-500" : "text-yellow-500"}>
+                          {property.occupancy}%
+                        </span>
+                        <div className="h-2 w-16 rounded-full bg-secondary overflow-hidden">
+                          <div 
+                            className={property.occupancy >= 95 ? "bg-emerald-500 h-full" : property.occupancy >= 90 ? "bg-blue-500 h-full" : "bg-yellow-500 h-full"} 
+                            style={{ width: `${property.occupancy}%` }}
+                          />
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={
+                        property.status === "Active" 
+                          ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-500" 
+                          : "border-muted bg-muted/50 text-muted-foreground"
+                      }>
+                        {property.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+        
+        <PropertyDialog 
+          isOpen={isDialogOpen} 
+          onClose={() => setIsDialogOpen(false)} 
+          onSave={handleSave} 
+          data={formData} 
+          setData={setFormData}
+          isEditing={!!editingProperty}
         />
       </div>
     </Layout>
-  );
+    );
+  }
+
+function PropertyDialog({ isOpen, onClose, onSave, data, setData, isEditing }: any) {
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>{isEditing ? "Edit Property" : "Add Property"}</DialogTitle>
+          <DialogDescription>
+            {isEditing ? "Update property details and grouping." : "Add a new property to your portfolio."}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 py-4">
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="name" className="text-right">
+              Name
+            </Label>
+            <Input
+              id="name"
+              value={data.name}
+              onChange={(e) => setData({...data, name: e.target.value})}
+              className="col-span-3"
+            />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="address" className="text-right">
+              Address
+            </Label>
+            <Input
+              id="address"
+              value={data.address}
+              onChange={(e) => setData({...data, address: e.target.value})}
+              className="col-span-3"
+            />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="group" className="text-right">
+              Group
+            </Label>
+            <Input
+              id="group"
+              value={data.group}
+              onChange={(e) => setData({...data, group: e.target.value})}
+              className="col-span-3"
+              placeholder="e.g. Residential"
+            />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="subgroup" className="text-right">
+              Subgroup
+            </Label>
+            <Input
+              id="subgroup"
+              value={data.subgroup}
+              onChange={(e) => setData({...data, subgroup: e.target.value})}
+              className="col-span-3"
+              placeholder="e.g. Luxury"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button type="submit" onClick={onSave}><Save className="mr-2 h-4 w-4" /> Save changes</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
 }
