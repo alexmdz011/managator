@@ -119,12 +119,6 @@ const navItems = [
       { title: "Files", href: "/files", icon: FolderOpen },
       { title: "Reports", href: "/reports", icon: PieChart },
     ],
-  },
-  {
-    title: "System",
-    items: [
-      { title: "Settings", href: "/settings", icon: Settings },
-    ],
   }
 ];
 
@@ -186,10 +180,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             />
           </div>
           <div className="ml-auto flex items-center gap-4">
+            <Link href="/inbox">
+              <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
+                <Inbox className="h-5 w-5" />
+              </Button>
+            </Link>
             <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
               <Bell className="h-5 w-5" />
               <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />
             </Button>
+            <Link href="/settings">
+              <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
+                <Settings className="h-5 w-5" />
+              </Button>
+            </Link>
             
             {/* User Dropdown moved to Header */}
             <DropdownMenu>
