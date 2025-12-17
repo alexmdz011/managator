@@ -164,6 +164,22 @@ Post and schedule announcements for tenants with targeting options. Features:
 - API: `/api/announcements` (CRUD operations)
 - Manager Portal: `/manager/announcements`
 
+### Inspections Module
+Property and unit inspections with checklist and photo documentation. Features:
+- Inspection types: Move-in, Routine, Move-out
+- Status workflow: Scheduled → In progress → Completed
+- Linked to property (required) and unit (optional)
+- Assignable to managers/superadmins
+- Template-based checklist (Kitchen, Bath, Living, Bedroom, Entry, Balcony)
+- Each checklist item can be: Pending, OK, or Needs Attention
+- Optional notes per checklist item
+- Photo attachments with captions
+- Overall notes/summary section
+- Create maintenance requests from items needing attention
+- Filter by property, status, and date range
+- API: `/api/inspections` (CRUD), `/api/inspections/:id/items`, `/api/inspections/:id/photos`
+- Manager Portal: `/manager/inspections`
+
 ## Notes and TODOs
 
 ### Email Service

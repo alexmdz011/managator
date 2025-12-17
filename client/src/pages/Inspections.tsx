@@ -411,7 +411,7 @@ export default function Inspections() {
   const getUnitNumber = (unitId: number | null) => {
     if (!unitId) return null;
     const unit = units.find(u => u.id === unitId);
-    return unit?.unitNumber;
+    return unit?.number;
   };
 
   const getUserName = (userId: number | null) => {
@@ -524,7 +524,7 @@ export default function Inspections() {
                           <SelectItem value="none">No unit selected</SelectItem>
                           {filteredUnits.map((unit) => (
                             <SelectItem key={unit.id} value={unit.id.toString()}>
-                              {unit.unitNumber}
+                              {unit.number}
                             </SelectItem>
                           ))}
                         </SelectContent>
