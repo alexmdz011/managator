@@ -98,10 +98,8 @@ The following demo accounts are available for testing (password: `mngtr321`):
 
 ## Notes and TODOs
 
-### Email Service Integration Needed
-The password reset feature currently logs reset codes to the server console instead of sending actual emails. To enable real email sending:
-1. Set up an email integration (SendGrid, Resend, or similar)
-2. Update the `/api/auth/forgot-password` endpoint in `server/routes.ts` to send the reset code via email instead of console.log
+### Email Service
+Password reset emails are sent via SendGrid integration. The email service is configured in `server/email.ts` using Replit's SendGrid connector. If email sending fails, the reset code is logged to the server console as a fallback.
 
 ### User Registration
 Public user registration is disabled. All users must be created by administrators via:
