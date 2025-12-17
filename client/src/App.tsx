@@ -21,6 +21,8 @@ import Settings from "@/pages/Settings";
 import AIAssistant from "@/pages/AI";
 import Amenities from "@/pages/Amenities";
 import Parking from "@/pages/Parking";
+import Assets from "@/pages/Assets";
+import Vendors from "@/pages/Vendors";
 
 // Portal Dashboards
 import OwnerDashboard from "@/pages/portals/OwnerDashboard";
@@ -168,6 +170,16 @@ function Router() {
       <Route path="/manager/parking">
         <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
           <Parking />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/assets">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Assets />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/vendors">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Vendors />
         </ProtectedRoute>
       </Route>
 

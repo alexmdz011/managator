@@ -118,6 +118,42 @@ Property-level parking spaces with assignment capability. Features:
 - API: `/api/parking` (CRUD operations)
 - Manager Portal: `/manager/parking`
 
+### Assets Module
+Track property and unit-level assets with maintenance history. Features:
+- Name, category (Appliance, HVAC, Plumbing, Electrical, Fixture, Other)
+- Linked to property (required) and unit (optional)
+- Serial number, model, manufacturer fields
+- Condition tracking (Excellent, Good, Fair, Poor, Needs Repair)
+- Status: Active, Inactive, In Maintenance, Retired
+- Purchase date and cost tracking
+- Warranty expiry date
+- Maintenance history with vendor and cost tracking
+- API: `/api/assets` (CRUD), `/api/assets/:id/history` (maintenance records)
+- Manager Portal: `/manager/assets`
+
+### Vendors Module
+Manage maintenance vendors and contractors. Features:
+- Company name, contact name, email, phone
+- Address field
+- Service types (Plumbing, Electrical, HVAC, etc.)
+- Hourly rate tracking
+- Internal/External vendor classification
+- Active/Inactive status
+- API: `/api/vendors` (CRUD operations)
+- Manager Portal: `/manager/vendors`
+
+### Maintenance Module
+Enhanced maintenance request management with workflow. Features:
+- Status workflow: New → Assigned → Scheduled → Closed
+- Priority levels: Low, Medium, High, Emergency
+- Linked to property and unit
+- Vendor assignment with assignment notes
+- Scheduled date for work
+- Completed date and cost tracking on closure
+- Filtering by status tabs, property, and priority
+- API: `/api/maintenance` (CRUD operations)
+- Manager Portal: `/manager/maintenance`
+
 ## Notes and TODOs
 
 ### Email Service
