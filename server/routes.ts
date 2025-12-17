@@ -4,7 +4,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
 import { storage } from "./storage";
-import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole } from "@shared/schema";
+import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema } from "@shared/schema";
 import type { User } from "@shared/schema";
 import { z } from "zod";
 import { sendPasswordResetEmail } from "./email";
@@ -667,6 +667,139 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete maintenance request" });
+    }
+  });
+
+  // Amenities (Manager/SuperAdmin management, Tenant read access for their property)
+  app.get("/api/amenities", requireAuth, async (req, res) => {
+    try {
+      const propertyId = req.query.propertyId ? parseInt(req.query.propertyId as string) : undefined;
+      
+      if (propertyId) {
+        const amenities = await storage.getAmenitiesByProperty(propertyId);
+        res.json(amenities);
+      } else {
+        const amenities = await storage.getAmenities();
+        res.json(amenities);
+      }
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch amenities" });
+    }
+  });
+
+  app.get("/api/amenities/:id", requireAuth, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const amenity = await storage.getAmenity(id);
+      if (!amenity) {
+        return res.status(404).json({ error: "Amenity not found" });
+      }
+      res.json(amenity);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch amenity" });
+    }
+  });
+
+  app.post("/api/amenities", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertAmenitySchema.parse(req.body);
+      const amenity = await storage.createAmenity(validatedData);
+      res.status(201).json(amenity);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid amenity data" });
+    }
+  });
+
+  app.patch("/api/amenities/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const amenity = await storage.updateAmenity(id, req.body);
+      if (!amenity) {
+        return res.status(404).json({ error: "Amenity not found" });
+      }
+      res.json(amenity);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update amenity" });
+    }
+  });
+
+  app.delete("/api/amenities/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteAmenity(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete amenity" });
+    }
+  });
+
+  // Parking Spaces (Manager/SuperAdmin management)
+  app.get("/api/parking", requireAuth, async (req, res) => {
+    try {
+      const propertyId = req.query.propertyId ? parseInt(req.query.propertyId as string) : undefined;
+      const status = req.query.status as string | undefined;
+      
+      let parkingSpaces;
+      if (propertyId) {
+        parkingSpaces = await storage.getParkingSpacesByProperty(propertyId);
+      } else {
+        parkingSpaces = await storage.getParkingSpaces();
+      }
+      
+      // Filter by status if provided
+      if (status) {
+        parkingSpaces = parkingSpaces.filter(p => p.status === status);
+      }
+      
+      res.json(parkingSpaces);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch parking spaces" });
+    }
+  });
+
+  app.get("/api/parking/:id", requireAuth, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const parkingSpace = await storage.getParkingSpace(id);
+      if (!parkingSpace) {
+        return res.status(404).json({ error: "Parking space not found" });
+      }
+      res.json(parkingSpace);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch parking space" });
+    }
+  });
+
+  app.post("/api/parking", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertParkingSpaceSchema.parse(req.body);
+      const parkingSpace = await storage.createParkingSpace(validatedData);
+      res.status(201).json(parkingSpace);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid parking space data" });
+    }
+  });
+
+  app.patch("/api/parking/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const parkingSpace = await storage.updateParkingSpace(id, req.body);
+      if (!parkingSpace) {
+        return res.status(404).json({ error: "Parking space not found" });
+      }
+      res.json(parkingSpace);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update parking space" });
+    }
+  });
+
+  app.delete("/api/parking/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteParkingSpace(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete parking space" });
     }
   });
 
