@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -10,7 +10,8 @@ import {
   type Amenity, type InsertAmenity,
   type ParkingSpace, type InsertParkingSpace,
   type Asset, type InsertAsset,
-  type AssetMaintenanceHistory, type InsertAssetMaintenanceHistory
+  type AssetMaintenanceHistory, type InsertAssetMaintenanceHistory,
+  type Announcement, type InsertAnnouncement
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt } from "drizzle-orm";
@@ -102,6 +103,14 @@ export interface IStorage {
   getAssetMaintenanceHistory(assetId: number): Promise<AssetMaintenanceHistory[]>;
   createAssetMaintenanceHistory(history: InsertAssetMaintenanceHistory): Promise<AssetMaintenanceHistory>;
   deleteAssetMaintenanceHistory(id: number): Promise<void>;
+
+  // Announcements
+  getAnnouncements(): Promise<Announcement[]>;
+  getAnnouncement(id: number): Promise<Announcement | undefined>;
+  getAnnouncementsByProperty(propertyId: number): Promise<Announcement[]>;
+  createAnnouncement(announcement: InsertAnnouncement): Promise<Announcement>;
+  updateAnnouncement(id: number, announcement: Partial<InsertAnnouncement>): Promise<Announcement | undefined>;
+  deleteAnnouncement(id: number): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -494,6 +503,41 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAssetMaintenanceHistory(id: number): Promise<void> {
     await db.delete(assetMaintenanceHistory).where(eq(assetMaintenanceHistory.id, id));
+  }
+
+  // Announcements
+  async getAnnouncements(): Promise<Announcement[]> {
+    return await db.select().from(announcements);
+  }
+
+  async getAnnouncement(id: number): Promise<Announcement | undefined> {
+    const [announcement] = await db.select().from(announcements).where(eq(announcements.id, id));
+    return announcement || undefined;
+  }
+
+  async getAnnouncementsByProperty(propertyId: number): Promise<Announcement[]> {
+    return await db.select().from(announcements).where(eq(announcements.propertyId, propertyId));
+  }
+
+  async createAnnouncement(insertAnnouncement: InsertAnnouncement): Promise<Announcement> {
+    const [announcement] = await db
+      .insert(announcements)
+      .values(insertAnnouncement)
+      .returning();
+    return announcement;
+  }
+
+  async updateAnnouncement(id: number, updateData: Partial<InsertAnnouncement>): Promise<Announcement | undefined> {
+    const [announcement] = await db
+      .update(announcements)
+      .set(updateData)
+      .where(eq(announcements.id, id))
+      .returning();
+    return announcement || undefined;
+  }
+
+  async deleteAnnouncement(id: number): Promise<void> {
+    await db.delete(announcements).where(eq(announcements.id, id));
   }
 }
 
