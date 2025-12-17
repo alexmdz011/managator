@@ -154,6 +154,16 @@ Enhanced maintenance request management with workflow. Features:
 - API: `/api/maintenance` (CRUD operations)
 - Manager Portal: `/manager/maintenance`
 
+### Announcements Module
+Post and schedule announcements for tenants with targeting options. Features:
+- Title and content for announcements
+- Target types: All tenants, specific property, specific floor
+- Scheduling with start date/time and optional end date/time
+- Recurring announcements (select days of week)
+- Status: Draft, Active, Archived
+- API: `/api/announcements` (CRUD operations)
+- Manager Portal: `/manager/announcements`
+
 ## Notes and TODOs
 
 ### Email Service
