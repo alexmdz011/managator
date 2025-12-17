@@ -1,0 +1,89 @@
+# Managator - Rental Property Management SaaS
+
+## Overview
+
+Managator is a multi-tenant rental property management SaaS platform. It provides a comprehensive solution for managing properties, units, tenants, maintenance requests, and vendor relationships. The application supports multiple user roles (superadmin, manager, owner, vendor, tenant) with role-based access control and dedicated portal dashboards for each user type.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Routing**: Wouter (lightweight React router)
+- **State Management**: TanStack React Query for server state caching and synchronization
+- **Styling**: Tailwind CSS v4 with CSS variables for theming
+- **UI Components**: shadcn/ui component library (New York style variant) with Radix UI primitives
+- **Build Tool**: Vite for development and production builds
+- **Theme Support**: Dark/light mode with system preference detection
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js
+- **Language**: TypeScript with ESM modules
+- **API Pattern**: RESTful JSON API with `/api` prefix
+- **Session Management**: Express-session with connect-pg-simple for PostgreSQL session storage
+- **Authentication**: Session-based auth with bcrypt password hashing
+
+### Data Storage
+- **Database**: PostgreSQL
+- **ORM**: Drizzle ORM with drizzle-zod for schema validation
+- **Schema Location**: `shared/schema.ts` contains all table definitions
+- **Migrations**: Drizzle Kit for schema migrations (`npm run db:push`)
+
+### Authentication & Authorization
+- Session-based authentication stored in PostgreSQL
+- Role-based access control with five user roles: superadmin, manager, owner, vendor, tenant
+- Protected routes require authentication middleware
+- Role-specific middleware for restricting access to certain endpoints
+
+### Project Structure
+```
+├── client/           # React frontend application
+│   ├── src/
+│   │   ├── components/  # Reusable UI components
+│   │   ├── pages/       # Route page components
+│   │   ├── lib/         # Utilities, API hooks, auth context
+│   │   └── hooks/       # Custom React hooks
+├── server/           # Express backend
+│   ├── index.ts      # Server entry point
+│   ├── routes.ts     # API route definitions
+│   ├── storage.ts    # Database access layer
+│   └── db.ts         # Database connection
+├── shared/           # Shared code between client/server
+│   └── schema.ts     # Drizzle database schema
+└── migrations/       # Database migration files
+```
+
+### Key Design Patterns
+- **Shared Schema**: Database types and validation schemas are shared between frontend and backend
+- **Storage Interface**: `IStorage` interface abstracts database operations for testability
+- **Query Hooks**: Custom React Query hooks in `client/src/lib/api.ts` for data fetching
+- **Layout Component**: Consistent page layout with sidebar navigation
+
+## External Dependencies
+
+### Database
+- PostgreSQL database (connection via `DATABASE_URL` environment variable)
+- Drizzle ORM for type-safe database queries
+- connect-pg-simple for session persistence
+
+### UI/Frontend Libraries
+- Radix UI primitives for accessible components
+- Recharts for data visualization
+- Embla Carousel for carousel functionality
+- react-day-picker for calendar components
+- cmdk for command palette
+
+### Development Tools
+- Vite with React plugin for hot module replacement
+- Tailwind CSS v4 with @tailwindcss/vite plugin
+- TypeScript for type safety
+- esbuild for production server bundling
+
+### Replit-Specific Integrations
+- @replit/vite-plugin-runtime-error-modal for error display
+- @replit/vite-plugin-cartographer for code mapping (dev only)
+- @replit/vite-plugin-dev-banner for development indicators
+- Custom meta images plugin for OpenGraph tags with Replit deployment URLs
