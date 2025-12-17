@@ -58,7 +58,7 @@ import {
 import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/lib/auth";
 
-import logo_website from "@assets/logo-website.png";
+import logo_website from "@/assets/logo-website.png";
 
 const navItems = [
   {
