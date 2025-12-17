@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -11,7 +11,10 @@ import {
   type ParkingSpace, type InsertParkingSpace,
   type Asset, type InsertAsset,
   type AssetMaintenanceHistory, type InsertAssetMaintenanceHistory,
-  type Announcement, type InsertAnnouncement
+  type Announcement, type InsertAnnouncement,
+  type Inspection, type InsertInspection,
+  type InspectionItem, type InsertInspectionItem,
+  type InspectionPhoto, type InsertInspectionPhoto
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt } from "drizzle-orm";
@@ -111,6 +114,26 @@ export interface IStorage {
   createAnnouncement(announcement: InsertAnnouncement): Promise<Announcement>;
   updateAnnouncement(id: number, announcement: Partial<InsertAnnouncement>): Promise<Announcement | undefined>;
   deleteAnnouncement(id: number): Promise<void>;
+
+  // Inspections
+  getInspections(): Promise<Inspection[]>;
+  getInspection(id: number): Promise<Inspection | undefined>;
+  getInspectionsByProperty(propertyId: number): Promise<Inspection[]>;
+  getInspectionsByUnit(unitId: number): Promise<Inspection[]>;
+  createInspection(inspection: InsertInspection): Promise<Inspection>;
+  updateInspection(id: number, inspection: Partial<InsertInspection>): Promise<Inspection | undefined>;
+  deleteInspection(id: number): Promise<void>;
+
+  // Inspection Items
+  getInspectionItems(inspectionId: number): Promise<InspectionItem[]>;
+  createInspectionItem(item: InsertInspectionItem): Promise<InspectionItem>;
+  updateInspectionItem(id: number, item: Partial<InsertInspectionItem>): Promise<InspectionItem | undefined>;
+  deleteInspectionItem(id: number): Promise<void>;
+
+  // Inspection Photos
+  getInspectionPhotos(inspectionId: number): Promise<InspectionPhoto[]>;
+  createInspectionPhoto(photo: InsertInspectionPhoto): Promise<InspectionPhoto>;
+  deleteInspectionPhoto(id: number): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -538,6 +561,91 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAnnouncement(id: number): Promise<void> {
     await db.delete(announcements).where(eq(announcements.id, id));
+  }
+
+  // Inspections
+  async getInspections(): Promise<Inspection[]> {
+    return await db.select().from(inspections);
+  }
+
+  async getInspection(id: number): Promise<Inspection | undefined> {
+    const [inspection] = await db.select().from(inspections).where(eq(inspections.id, id));
+    return inspection || undefined;
+  }
+
+  async getInspectionsByProperty(propertyId: number): Promise<Inspection[]> {
+    return await db.select().from(inspections).where(eq(inspections.propertyId, propertyId));
+  }
+
+  async getInspectionsByUnit(unitId: number): Promise<Inspection[]> {
+    return await db.select().from(inspections).where(eq(inspections.unitId, unitId));
+  }
+
+  async createInspection(insertInspection: InsertInspection): Promise<Inspection> {
+    const [inspection] = await db
+      .insert(inspections)
+      .values(insertInspection)
+      .returning();
+    return inspection;
+  }
+
+  async updateInspection(id: number, updateData: Partial<InsertInspection>): Promise<Inspection | undefined> {
+    const [inspection] = await db
+      .update(inspections)
+      .set(updateData)
+      .where(eq(inspections.id, id))
+      .returning();
+    return inspection || undefined;
+  }
+
+  async deleteInspection(id: number): Promise<void> {
+    await db.delete(inspectionPhotos).where(eq(inspectionPhotos.inspectionId, id));
+    await db.delete(inspectionItems).where(eq(inspectionItems.inspectionId, id));
+    await db.delete(inspections).where(eq(inspections.id, id));
+  }
+
+  // Inspection Items
+  async getInspectionItems(inspectionId: number): Promise<InspectionItem[]> {
+    return await db.select().from(inspectionItems).where(eq(inspectionItems.inspectionId, inspectionId));
+  }
+
+  async createInspectionItem(item: InsertInspectionItem): Promise<InspectionItem> {
+    const [result] = await db
+      .insert(inspectionItems)
+      .values(item)
+      .returning();
+    return result;
+  }
+
+  async updateInspectionItem(id: number, updateData: Partial<InsertInspectionItem>): Promise<InspectionItem | undefined> {
+    const [item] = await db
+      .update(inspectionItems)
+      .set(updateData)
+      .where(eq(inspectionItems.id, id))
+      .returning();
+    return item || undefined;
+  }
+
+  async deleteInspectionItem(id: number): Promise<void> {
+    await db.delete(inspectionPhotos).where(eq(inspectionPhotos.itemId, id));
+    await db.delete(inspectionItems).where(eq(inspectionItems.id, id));
+  }
+
+  // Inspection Photos
+  async getInspectionPhotos(inspectionId: number): Promise<InspectionPhoto[]> {
+    return await db.select().from(inspectionPhotos).where(eq(inspectionPhotos.inspectionId, inspectionId));
+  }
+
+  async createInspectionPhoto(photo: InsertInspectionPhoto): Promise<InspectionPhoto> {
+    const [result] = await db
+      .insert(inspectionPhotos)
+      .values(photo)
+      .returning();
+    return result;
+  }
+
+  async deleteInspectionPhoto(id: number): Promise<void> {
+    await db.delete(inspectionPhotos).where(eq(inspectionPhotos.id, id));
   }
 }
 
