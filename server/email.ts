@@ -15,7 +15,7 @@ async function getCredentials() {
     throw new Error('X_REPLIT_TOKEN not found for repl/depl');
   }
 
-  connectionSettings = await fetch(
+  const response = await fetch(
     'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=sendgrid',
     {
       headers: {
@@ -23,12 +23,25 @@ async function getCredentials() {
         'X_REPLIT_TOKEN': xReplitToken
       }
     }
-  ).then(res => res.json()).then(data => data.items?.[0]);
+  );
+  
+  const data = await response.json();
+  connectionSettings = data.items?.[0];
 
-  if (!connectionSettings || (!connectionSettings.settings.api_key || !connectionSettings.settings.from_email)) {
+  if (!connectionSettings || !connectionSettings.settings) {
+    console.error('[EMAIL] SendGrid connection settings not found. Response:', JSON.stringify(data, null, 2));
     throw new Error('SendGrid not connected');
   }
-  return { apiKey: connectionSettings.settings.api_key, email: connectionSettings.settings.from_email };
+  
+  const apiKey = connectionSettings.settings.api_key;
+  const fromEmail = connectionSettings.settings.from_email;
+  
+  if (!apiKey || !fromEmail) {
+    console.error('[EMAIL] Missing API key or from email in settings:', Object.keys(connectionSettings.settings));
+    throw new Error('SendGrid not properly configured');
+  }
+  
+  return { apiKey, email: fromEmail };
 }
 
 async function getUncachableSendGridClient() {
