@@ -1,12 +1,14 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
   type Tenant, type InsertTenant,
   type MaintenanceRequest, type InsertMaintenanceRequest,
   type Vendor, type InsertVendor,
-  type PasswordResetToken, type InsertPasswordResetToken
+  type PasswordResetToken, type InsertPasswordResetToken,
+  type Amenity, type InsertAmenity,
+  type ParkingSpace, type InsertParkingSpace
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt } from "drizzle-orm";
@@ -68,6 +70,22 @@ export interface IStorage {
   getValidPasswordResetToken(userId: number, code: string): Promise<PasswordResetToken | undefined>;
   markPasswordResetTokenUsed(id: number): Promise<void>;
   invalidatePasswordResetTokens(userId: number): Promise<void>;
+
+  // Amenities
+  getAmenities(): Promise<Amenity[]>;
+  getAmenity(id: number): Promise<Amenity | undefined>;
+  getAmenitiesByProperty(propertyId: number): Promise<Amenity[]>;
+  createAmenity(amenity: InsertAmenity): Promise<Amenity>;
+  updateAmenity(id: number, amenity: Partial<InsertAmenity>): Promise<Amenity | undefined>;
+  deleteAmenity(id: number): Promise<void>;
+
+  // Parking Spaces
+  getParkingSpaces(): Promise<ParkingSpace[]>;
+  getParkingSpace(id: number): Promise<ParkingSpace | undefined>;
+  getParkingSpacesByProperty(propertyId: number): Promise<ParkingSpace[]>;
+  createParkingSpace(parkingSpace: InsertParkingSpace): Promise<ParkingSpace>;
+  updateParkingSpace(id: number, parkingSpace: Partial<InsertParkingSpace>): Promise<ParkingSpace | undefined>;
+  deleteParkingSpace(id: number): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -333,6 +351,76 @@ export class DatabaseStorage implements IStorage {
       .update(passwordResetTokens)
       .set({ used: true })
       .where(eq(passwordResetTokens.userId, userId));
+  }
+
+  // Amenities
+  async getAmenities(): Promise<Amenity[]> {
+    return await db.select().from(amenities);
+  }
+
+  async getAmenity(id: number): Promise<Amenity | undefined> {
+    const [amenity] = await db.select().from(amenities).where(eq(amenities.id, id));
+    return amenity || undefined;
+  }
+
+  async getAmenitiesByProperty(propertyId: number): Promise<Amenity[]> {
+    return await db.select().from(amenities).where(eq(amenities.propertyId, propertyId));
+  }
+
+  async createAmenity(insertAmenity: InsertAmenity): Promise<Amenity> {
+    const [amenity] = await db
+      .insert(amenities)
+      .values(insertAmenity)
+      .returning();
+    return amenity;
+  }
+
+  async updateAmenity(id: number, updateData: Partial<InsertAmenity>): Promise<Amenity | undefined> {
+    const [amenity] = await db
+      .update(amenities)
+      .set(updateData)
+      .where(eq(amenities.id, id))
+      .returning();
+    return amenity || undefined;
+  }
+
+  async deleteAmenity(id: number): Promise<void> {
+    await db.delete(amenities).where(eq(amenities.id, id));
+  }
+
+  // Parking Spaces
+  async getParkingSpaces(): Promise<ParkingSpace[]> {
+    return await db.select().from(parkingSpaces);
+  }
+
+  async getParkingSpace(id: number): Promise<ParkingSpace | undefined> {
+    const [parkingSpace] = await db.select().from(parkingSpaces).where(eq(parkingSpaces.id, id));
+    return parkingSpace || undefined;
+  }
+
+  async getParkingSpacesByProperty(propertyId: number): Promise<ParkingSpace[]> {
+    return await db.select().from(parkingSpaces).where(eq(parkingSpaces.propertyId, propertyId));
+  }
+
+  async createParkingSpace(insertParkingSpace: InsertParkingSpace): Promise<ParkingSpace> {
+    const [parkingSpace] = await db
+      .insert(parkingSpaces)
+      .values(insertParkingSpace)
+      .returning();
+    return parkingSpace;
+  }
+
+  async updateParkingSpace(id: number, updateData: Partial<InsertParkingSpace>): Promise<ParkingSpace | undefined> {
+    const [parkingSpace] = await db
+      .update(parkingSpaces)
+      .set(updateData)
+      .where(eq(parkingSpaces.id, id))
+      .returning();
+    return parkingSpace || undefined;
+  }
+
+  async deleteParkingSpace(id: number): Promise<void> {
+    await db.delete(parkingSpaces).where(eq(parkingSpaces.id, id));
   }
 }
 
