@@ -122,8 +122,13 @@ export const vendors = pgTable("vendors", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   userId: integer("user_id").references(() => users.id),
   companyName: text("company_name").notNull(),
+  contactName: text("contact_name"),
+  email: text("email"),
+  phone: text("phone"),
+  address: text("address"),
   serviceTypes: text("service_types").array(),
   hourlyRate: integer("hourly_rate"),
+  isInternal: boolean("is_internal").default(false),
   status: text("status").notNull().default("Active"),
   notes: text("notes"),
 });
@@ -146,10 +151,12 @@ export const maintenanceRequests = pgTable("maintenance_requests", {
   unit: text("unit").notNull(),
   unitId: integer("unit_id").references(() => units.id),
   priority: text("priority").notNull().default("Medium"),
-  status: text("status").notNull().default("Pending"),
+  status: text("status").notNull().default("New"),
   requestedBy: text("requested_by").notNull(),
   requestedById: integer("requested_by_id").references(() => users.id),
   assignedVendorId: integer("assigned_vendor_id").references(() => vendors.id),
+  scheduledDate: text("scheduled_date"),
+  assignmentNotes: text("assignment_notes"),
   date: text("date").notNull(),
   completedDate: text("completed_date"),
   cost: integer("cost"),
@@ -296,5 +303,78 @@ export const parkingSpacesRelations = relations(parkingSpaces, ({ one }) => ({
   assignedTenant: one(users, {
     fields: [parkingSpaces.assignedTenantId],
     references: [users.id],
+  }),
+}));
+
+// Assets table
+export const assets = pgTable("assets", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  propertyId: integer("property_id").notNull().references(() => properties.id),
+  unitId: integer("unit_id").references(() => units.id),
+  category: text("category"),
+  serialNumber: text("serial_number"),
+  model: text("model"),
+  manufacturer: text("manufacturer"),
+  condition: text("condition").default("Good"),
+  status: text("status").notNull().default("Active"),
+  purchaseDate: text("purchase_date"),
+  purchaseCost: integer("purchase_cost"),
+  warrantyExpiry: text("warranty_expiry"),
+  notes: text("notes"),
+});
+
+export const insertAssetSchema = createInsertSchema(assets).omit({
+  id: true,
+});
+
+export type InsertAsset = z.infer<typeof insertAssetSchema>;
+export type Asset = typeof assets.$inferSelect;
+
+// Asset Maintenance History table
+export const assetMaintenanceHistory = pgTable("asset_maintenance_history", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  assetId: integer("asset_id").notNull().references(() => assets.id),
+  maintenanceRequestId: integer("maintenance_request_id").references(() => maintenanceRequests.id),
+  performedByVendorId: integer("performed_by_vendor_id").references(() => vendors.id),
+  description: text("description").notNull(),
+  cost: integer("cost"),
+  date: text("date").notNull(),
+  notes: text("notes"),
+});
+
+export const insertAssetMaintenanceHistorySchema = createInsertSchema(assetMaintenanceHistory).omit({
+  id: true,
+});
+
+export type InsertAssetMaintenanceHistory = z.infer<typeof insertAssetMaintenanceHistorySchema>;
+export type AssetMaintenanceHistory = typeof assetMaintenanceHistory.$inferSelect;
+
+// Assets relations
+export const assetsRelations = relations(assets, ({ one, many }) => ({
+  property: one(properties, {
+    fields: [assets.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [assets.unitId],
+    references: [units.id],
+  }),
+  maintenanceHistory: many(assetMaintenanceHistory),
+}));
+
+// Asset maintenance history relations
+export const assetMaintenanceHistoryRelations = relations(assetMaintenanceHistory, ({ one }) => ({
+  asset: one(assets, {
+    fields: [assetMaintenanceHistory.assetId],
+    references: [assets.id],
+  }),
+  maintenanceRequest: one(maintenanceRequests, {
+    fields: [assetMaintenanceHistory.maintenanceRequestId],
+    references: [maintenanceRequests.id],
+  }),
+  performedByVendor: one(vendors, {
+    fields: [assetMaintenanceHistory.performedByVendorId],
+    references: [vendors.id],
   }),
 }));
