@@ -417,3 +417,103 @@ export const announcementsRelations = relations(announcements, ({ one }) => ({
     references: [users.id],
   }),
 }));
+
+// Inspections table
+export const inspections = pgTable("inspections", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  propertyId: integer("property_id").notNull().references(() => properties.id),
+  unitId: integer("unit_id").references(() => units.id),
+  type: text("type").notNull(), // Move-in, Routine, Move-out, custom types
+  date: text("date").notNull(),
+  time: text("time"),
+  status: text("status").notNull().default("Scheduled"), // Scheduled, In progress, Completed
+  assignedToId: integer("assigned_to_id").references(() => users.id),
+  overallNotes: text("overall_notes"),
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertInspectionSchema = createInsertSchema(inspections).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+});
+
+export type InsertInspection = z.infer<typeof insertInspectionSchema>;
+export type Inspection = typeof inspections.$inferSelect;
+
+// Inspection Items (checklist)
+export const inspectionItems = pgTable("inspection_items", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  inspectionId: integer("inspection_id").notNull().references(() => inspections.id),
+  area: text("area").notNull(), // Kitchen, Bath, Living, Bedroom, Entry, Balcony
+  status: text("status").notNull().default("Pending"), // Pending, OK, Needs Attention
+  notes: text("notes"),
+});
+
+export const insertInspectionItemSchema = createInsertSchema(inspectionItems).omit({
+  id: true,
+});
+
+export type InsertInspectionItem = z.infer<typeof insertInspectionItemSchema>;
+export type InspectionItem = typeof inspectionItems.$inferSelect;
+
+// Inspection Photos
+export const inspectionPhotos = pgTable("inspection_photos", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  inspectionId: integer("inspection_id").notNull().references(() => inspections.id),
+  itemId: integer("item_id").references(() => inspectionItems.id),
+  url: text("url").notNull(),
+  caption: text("caption"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertInspectionPhotoSchema = createInsertSchema(inspectionPhotos).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertInspectionPhoto = z.infer<typeof insertInspectionPhotoSchema>;
+export type InspectionPhoto = typeof inspectionPhotos.$inferSelect;
+
+// Inspections relations
+export const inspectionsRelations = relations(inspections, ({ one, many }) => ({
+  property: one(properties, {
+    fields: [inspections.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [inspections.unitId],
+    references: [units.id],
+  }),
+  assignedTo: one(users, {
+    fields: [inspections.assignedToId],
+    references: [users.id],
+  }),
+  createdBy: one(users, {
+    fields: [inspections.createdById],
+    references: [users.id],
+  }),
+  items: many(inspectionItems),
+  photos: many(inspectionPhotos),
+}));
+
+export const inspectionItemsRelations = relations(inspectionItems, ({ one, many }) => ({
+  inspection: one(inspections, {
+    fields: [inspectionItems.inspectionId],
+    references: [inspections.id],
+  }),
+  photos: many(inspectionPhotos),
+}));
+
+export const inspectionPhotosRelations = relations(inspectionPhotos, ({ one }) => ({
+  inspection: one(inspections, {
+    fields: [inspectionPhotos.inspectionId],
+    references: [inspections.id],
+  }),
+  item: one(inspectionItems, {
+    fields: [inspectionPhotos.itemId],
+    references: [inspectionItems.id],
+  }),
+}));
