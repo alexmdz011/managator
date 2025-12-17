@@ -31,7 +31,7 @@ import { useAuth } from "@/lib/auth";
 import { useMaintenanceRequests } from "@/lib/api";
 import { useMemo } from "react";
 
-import logo_website from "@assets/logo-website.png";
+import logo_website from "@/assets/logo-website.png";
 
 const navItems = [
   { title: "Dashboard", href: "/vendor", icon: LayoutDashboard },

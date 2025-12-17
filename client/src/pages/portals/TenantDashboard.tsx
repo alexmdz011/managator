@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
-import logo_website from "@assets/logo-website.png";
+import logo_website from "@/assets/logo-website.png";
 
 const navItems = [
   { title: "Dashboard", href: "/tenant", icon: LayoutDashboard },
