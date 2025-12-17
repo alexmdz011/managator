@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 export interface AuthUser {
   id: number;
@@ -15,16 +15,7 @@ interface AuthContextType {
   user: AuthUser | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<AuthUser>;
-  register: (data: RegisterData) => Promise<AuthUser>;
   logout: () => Promise<void>;
-}
-
-interface RegisterData {
-  email: string;
-  password: string;
-  firstName: string;
-  lastName: string;
-  phone?: string;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -66,24 +57,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return userData;
   };
 
-  const register = async (data: RegisterData): Promise<AuthUser> => {
-    const response = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-      credentials: "include",
-    });
-    
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || "Registration failed");
-    }
-    
-    const userData = await response.json();
-    queryClient.setQueryData(["auth", "me"], userData);
-    return userData;
-  };
-
   const logout = async (): Promise<void> => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     queryClient.setQueryData(["auth", "me"], null);
@@ -91,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user: user ?? null, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ user: user ?? null, isLoading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -87,3 +87,23 @@ Preferred communication style: Simple, everyday language.
 - @replit/vite-plugin-cartographer for code mapping (dev only)
 - @replit/vite-plugin-dev-banner for development indicators
 - Custom meta images plugin for OpenGraph tags with Replit deployment URLs
+
+## Demo Accounts
+
+The following demo accounts are available for testing (password: `mngtr321`):
+- owner@demo.com (Owner role)
+- manager@demo.com (Manager role)
+- tenant@demo.com (Tenant role)
+- vendor@demo.com (Vendor role)
+
+## Notes and TODOs
+
+### Email Service Integration Needed
+The password reset feature currently logs reset codes to the server console instead of sending actual emails. To enable real email sending:
+1. Set up an email integration (SendGrid, Resend, or similar)
+2. Update the `/api/auth/forgot-password` endpoint in `server/routes.ts` to send the reset code via email instead of console.log
+
+### User Registration
+Public user registration is disabled. All users must be created by administrators via:
+- SuperAdmin portal's user management
+- POST /api/admin/users endpoint (requires superadmin role)

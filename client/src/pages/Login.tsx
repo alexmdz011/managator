@@ -4,24 +4,25 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/lib/auth";
-import { Building2 } from "lucide-react";
+import { Building2, ArrowLeft } from "lucide-react";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+
+type ForgotPasswordStep = "email" | "code" | "newPassword" | "success";
 
 export default function Login() {
   const [, setLocation] = useLocation();
-  const { login, register } = useAuth();
+  const { login } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const [loginData, setLoginData] = useState({ email: "", password: "" });
-  const [registerData, setRegisterData] = useState({
-    email: "",
-    password: "",
-    firstName: "",
-    lastName: "",
-    phone: "",
-  });
+
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [forgotPasswordStep, setForgotPasswordStep] = useState<ForgotPasswordStep>("email");
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,21 +34,6 @@ export default function Login() {
       redirectToPortal(user.role);
     } catch (err: any) {
       setError(err.message || "Login failed");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setIsLoading(true);
-    
-    try {
-      const user = await register(registerData);
-      redirectToPortal(user.role);
-    } catch (err: any) {
-      setError(err.message || "Registration failed");
     } finally {
       setIsLoading(false);
     }
@@ -75,6 +61,260 @@ export default function Login() {
     }
   };
 
+  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const response = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: resetEmail }),
+        credentials: "include",
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to send reset code");
+      }
+
+      setForgotPasswordStep("code");
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const response = await fetch("/api/auth/verify-reset-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: resetEmail, code: resetCode }),
+        credentials: "include",
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Invalid code");
+      }
+
+      setForgotPasswordStep("newPassword");
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (newPassword !== confirmPassword) {
+      setError("Passwords do not match");
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      setError("Password must be at least 6 characters");
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          email: resetEmail, 
+          code: resetCode, 
+          newPassword 
+        }),
+        credentials: "include",
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to reset password");
+      }
+
+      setForgotPasswordStep("success");
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const resetForgotPassword = () => {
+    setShowForgotPassword(false);
+    setForgotPasswordStep("email");
+    setResetEmail("");
+    setResetCode("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setError(null);
+  };
+
+  if (showForgotPassword) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <div className="flex items-center justify-center gap-2 mb-4">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
+                <Building2 className="h-6 w-6 text-primary-foreground" />
+              </div>
+              <span className="text-2xl font-bold">Managator</span>
+            </div>
+            <CardTitle>
+              {forgotPasswordStep === "email" && "Reset Password"}
+              {forgotPasswordStep === "code" && "Enter Code"}
+              {forgotPasswordStep === "newPassword" && "New Password"}
+              {forgotPasswordStep === "success" && "Success!"}
+            </CardTitle>
+            <CardDescription>
+              {forgotPasswordStep === "email" && "Enter your email to receive a reset code"}
+              {forgotPasswordStep === "code" && "Enter the 6-digit code sent to your email"}
+              {forgotPasswordStep === "newPassword" && "Enter your new password"}
+              {forgotPasswordStep === "success" && "Your password has been reset"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {forgotPasswordStep === "email" && (
+              <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="reset-email">Email</Label>
+                  <Input
+                    id="reset-email"
+                    type="email"
+                    placeholder="name@example.com"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    required
+                    data-testid="input-reset-email"
+                  />
+                </div>
+                {error && <p className="text-sm text-destructive" data-testid="error-message">{error}</p>}
+                <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-send-code">
+                  {isLoading ? "Sending..." : "Send Reset Code"}
+                </Button>
+                <Button 
+                  type="button" 
+                  variant="ghost" 
+                  className="w-full" 
+                  onClick={resetForgotPassword}
+                  data-testid="button-back-to-login"
+                >
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back to Login
+                </Button>
+              </form>
+            )}
+
+            {forgotPasswordStep === "code" && (
+              <form onSubmit={handleVerifyCode} className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Verification Code</Label>
+                  <div className="flex justify-center">
+                    <InputOTP
+                      maxLength={6}
+                      value={resetCode}
+                      onChange={(value) => setResetCode(value)}
+                      data-testid="input-reset-code"
+                    >
+                      <InputOTPGroup>
+                        <InputOTPSlot index={0} />
+                        <InputOTPSlot index={1} />
+                        <InputOTPSlot index={2} />
+                        <InputOTPSlot index={3} />
+                        <InputOTPSlot index={4} />
+                        <InputOTPSlot index={5} />
+                      </InputOTPGroup>
+                    </InputOTP>
+                  </div>
+                  <p className="text-xs text-muted-foreground text-center mt-2">
+                    Check your email for the 6-digit code
+                  </p>
+                </div>
+                {error && <p className="text-sm text-destructive" data-testid="error-message">{error}</p>}
+                <Button type="submit" className="w-full" disabled={isLoading || resetCode.length !== 6} data-testid="button-verify-code">
+                  {isLoading ? "Verifying..." : "Verify Code"}
+                </Button>
+                <Button 
+                  type="button" 
+                  variant="ghost" 
+                  className="w-full" 
+                  onClick={() => setForgotPasswordStep("email")}
+                  data-testid="button-back-to-email"
+                >
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back
+                </Button>
+              </form>
+            )}
+
+            {forgotPasswordStep === "newPassword" && (
+              <form onSubmit={handleResetPassword} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="new-password">New Password</Label>
+                  <Input
+                    id="new-password"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    minLength={6}
+                    data-testid="input-new-password"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="confirm-password">Confirm Password</Label>
+                  <Input
+                    id="confirm-password"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    minLength={6}
+                    data-testid="input-confirm-password"
+                  />
+                </div>
+                {error && <p className="text-sm text-destructive" data-testid="error-message">{error}</p>}
+                <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-reset-password">
+                  {isLoading ? "Resetting..." : "Reset Password"}
+                </Button>
+              </form>
+            )}
+
+            {forgotPasswordStep === "success" && (
+              <div className="space-y-4">
+                <p className="text-center text-green-600">
+                  Your password has been successfully reset. You can now log in with your new password.
+                </p>
+                <Button 
+                  className="w-full" 
+                  onClick={resetForgotPassword}
+                  data-testid="button-go-to-login"
+                >
+                  Go to Login
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <Card className="w-full max-w-md">
@@ -89,112 +329,47 @@ export default function Login() {
           <CardDescription>Sign in to access your portal</CardDescription>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="login">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login" data-testid="tab-login">Login</TabsTrigger>
-              <TabsTrigger value="register" data-testid="tab-register">Register</TabsTrigger>
-            </TabsList>
-            
-            <TabsContent value="login">
-              <form onSubmit={handleLogin} className="space-y-4 mt-4">
-                <div className="space-y-2">
-                  <Label htmlFor="login-email">Email</Label>
-                  <Input
-                    id="login-email"
-                    type="email"
-                    placeholder="name@example.com"
-                    value={loginData.email}
-                    onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
-                    required
-                    data-testid="input-login-email"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="login-password">Password</Label>
-                  <Input
-                    id="login-password"
-                    type="password"
-                    value={loginData.password}
-                    onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
-                    required
-                    data-testid="input-login-password"
-                  />
-                </div>
-                {error && <p className="text-sm text-destructive" data-testid="error-message">{error}</p>}
-                <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-login">
-                  {isLoading ? "Signing in..." : "Sign In"}
-                </Button>
-              </form>
-            </TabsContent>
-            
-            <TabsContent value="register">
-              <form onSubmit={handleRegister} className="space-y-4 mt-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="firstName">First Name</Label>
-                    <Input
-                      id="firstName"
-                      value={registerData.firstName}
-                      onChange={(e) => setRegisterData({ ...registerData, firstName: e.target.value })}
-                      required
-                      data-testid="input-register-firstname"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="lastName">Last Name</Label>
-                    <Input
-                      id="lastName"
-                      value={registerData.lastName}
-                      onChange={(e) => setRegisterData({ ...registerData, lastName: e.target.value })}
-                      required
-                      data-testid="input-register-lastname"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="register-email">Email</Label>
-                  <Input
-                    id="register-email"
-                    type="email"
-                    placeholder="name@example.com"
-                    value={registerData.email}
-                    onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
-                    required
-                    data-testid="input-register-email"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="register-password">Password</Label>
-                  <Input
-                    id="register-password"
-                    type="password"
-                    value={registerData.password}
-                    onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
-                    required
-                    minLength={6}
-                    data-testid="input-register-password"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Phone (optional)</Label>
-                  <Input
-                    id="phone"
-                    type="tel"
-                    value={registerData.phone}
-                    onChange={(e) => setRegisterData({ ...registerData, phone: e.target.value })}
-                    data-testid="input-register-phone"
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  This creates a tenant account. Contact your property manager for other account types.
-                </p>
-                {error && <p className="text-sm text-destructive" data-testid="error-message">{error}</p>}
-                <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-register">
-                  {isLoading ? "Creating account..." : "Create Account"}
-                </Button>
-              </form>
-            </TabsContent>
-          </Tabs>
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="login-email">Email</Label>
+              <Input
+                id="login-email"
+                type="email"
+                placeholder="name@example.com"
+                value={loginData.email}
+                onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
+                required
+                data-testid="input-login-email"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="login-password">Password</Label>
+              <Input
+                id="login-password"
+                type="password"
+                value={loginData.password}
+                onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
+                required
+                data-testid="input-login-password"
+              />
+            </div>
+            {error && <p className="text-sm text-destructive" data-testid="error-message">{error}</p>}
+            <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-login">
+              {isLoading ? "Signing in..." : "Sign In"}
+            </Button>
+            <Button 
+              type="button" 
+              variant="link" 
+              className="w-full" 
+              onClick={() => setShowForgotPassword(true)}
+              data-testid="button-forgot-password"
+            >
+              Forgot your password?
+            </Button>
+          </form>
+          <p className="text-xs text-muted-foreground text-center mt-4">
+            Need an account? Contact your property manager or administrator.
+          </p>
         </CardContent>
       </Card>
     </div>

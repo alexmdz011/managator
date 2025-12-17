@@ -1,14 +1,15 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
   type Tenant, type InsertTenant,
   type MaintenanceRequest, type InsertMaintenanceRequest,
-  type Vendor, type InsertVendor
+  type Vendor, type InsertVendor,
+  type PasswordResetToken, type InsertPasswordResetToken
 } from "@shared/schema";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and, gt } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 export interface IStorage {
@@ -61,6 +62,12 @@ export interface IStorage {
   createMaintenanceRequest(request: InsertMaintenanceRequest): Promise<MaintenanceRequest>;
   updateMaintenanceRequest(id: number, request: Partial<InsertMaintenanceRequest>): Promise<MaintenanceRequest | undefined>;
   deleteMaintenanceRequest(id: number): Promise<void>;
+
+  // Password Reset Tokens
+  createPasswordResetToken(token: InsertPasswordResetToken): Promise<PasswordResetToken>;
+  getValidPasswordResetToken(userId: number, code: string): Promise<PasswordResetToken | undefined>;
+  markPasswordResetTokenUsed(id: number): Promise<void>;
+  invalidatePasswordResetTokens(userId: number): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -288,6 +295,44 @@ export class DatabaseStorage implements IStorage {
 
   async deleteMaintenanceRequest(id: number): Promise<void> {
     await db.delete(maintenanceRequests).where(eq(maintenanceRequests.id, id));
+  }
+
+  // Password Reset Tokens
+  async createPasswordResetToken(token: InsertPasswordResetToken): Promise<PasswordResetToken> {
+    const [result] = await db
+      .insert(passwordResetTokens)
+      .values(token)
+      .returning();
+    return result;
+  }
+
+  async getValidPasswordResetToken(userId: number, code: string): Promise<PasswordResetToken | undefined> {
+    const [token] = await db
+      .select()
+      .from(passwordResetTokens)
+      .where(
+        and(
+          eq(passwordResetTokens.userId, userId),
+          eq(passwordResetTokens.code, code),
+          eq(passwordResetTokens.used, false),
+          gt(passwordResetTokens.expiresAt, new Date())
+        )
+      );
+    return token || undefined;
+  }
+
+  async markPasswordResetTokenUsed(id: number): Promise<void> {
+    await db
+      .update(passwordResetTokens)
+      .set({ used: true })
+      .where(eq(passwordResetTokens.id, id));
+  }
+
+  async invalidatePasswordResetTokens(userId: number): Promise<void> {
+    await db
+      .update(passwordResetTokens)
+      .set({ used: true })
+      .where(eq(passwordResetTokens.userId, userId));
   }
 }
 
