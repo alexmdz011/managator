@@ -4,7 +4,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
 import { storage } from "./storage";
-import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema } from "@shared/schema";
+import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema } from "@shared/schema";
 import type { User } from "@shared/schema";
 import { z } from "zod";
 import { sendPasswordResetEmail } from "./email";
@@ -527,6 +527,39 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/vendors", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertVendorSchema.parse(req.body);
+      const vendor = await storage.createVendor(validatedData);
+      res.status(201).json(vendor);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid vendor data" });
+    }
+  });
+
+  app.patch("/api/vendors/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const vendor = await storage.updateVendor(id, req.body);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor not found" });
+      }
+      res.json(vendor);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update vendor" });
+    }
+  });
+
+  app.delete("/api/vendors/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteVendor(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete vendor" });
+    }
+  });
+
   // Maintenance Requests - role-based access (tenant, vendor, manager, superadmin only)
   app.get("/api/maintenance", requireRole("tenant", "vendor", "manager", "superadmin"), async (req, res) => {
     try {
@@ -815,6 +848,98 @@ export async function registerRoutes(
       }
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  // Assets (Manager/SuperAdmin management)
+  app.get("/api/assets", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const propertyId = req.query.propertyId ? parseInt(req.query.propertyId as string) : undefined;
+      const unitId = req.query.unitId ? parseInt(req.query.unitId as string) : undefined;
+      
+      let assets;
+      if (propertyId) {
+        assets = await storage.getAssetsByProperty(propertyId);
+      } else if (unitId) {
+        assets = await storage.getAssetsByUnit(unitId);
+      } else {
+        assets = await storage.getAssets();
+      }
+      
+      res.json(assets);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch assets" });
+    }
+  });
+
+  app.get("/api/assets/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const asset = await storage.getAsset(id);
+      if (!asset) {
+        return res.status(404).json({ error: "Asset not found" });
+      }
+      res.json(asset);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch asset" });
+    }
+  });
+
+  app.post("/api/assets", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertAssetSchema.parse(req.body);
+      const asset = await storage.createAsset(validatedData);
+      res.status(201).json(asset);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid asset data" });
+    }
+  });
+
+  app.patch("/api/assets/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const asset = await storage.updateAsset(id, req.body);
+      if (!asset) {
+        return res.status(404).json({ error: "Asset not found" });
+      }
+      res.json(asset);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update asset" });
+    }
+  });
+
+  app.delete("/api/assets/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteAsset(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete asset" });
+    }
+  });
+
+  // Asset Maintenance History
+  app.get("/api/assets/:id/history", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const assetId = parseInt(req.params.id);
+      const history = await storage.getAssetMaintenanceHistory(assetId);
+      res.json(history);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch asset maintenance history" });
+    }
+  });
+
+  app.post("/api/assets/:id/history", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const assetId = parseInt(req.params.id);
+      const validatedData = insertAssetMaintenanceHistorySchema.parse({
+        ...req.body,
+        assetId,
+      });
+      const history = await storage.createAssetMaintenanceHistory(validatedData);
+      res.status(201).json(history);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid maintenance history data" });
     }
   });
 
