@@ -5,13 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useAuth } from "@/lib/auth";
 import { Building2 } from "lucide-react";
 
@@ -28,7 +21,6 @@ export default function Login() {
     firstName: "",
     lastName: "",
     phone: "",
-    role: "tenant" as "manager" | "owner" | "vendor" | "tenant",
   });
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -193,23 +185,9 @@ export default function Login() {
                     data-testid="input-register-phone"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="role">I am a...</Label>
-                  <Select
-                    value={registerData.role}
-                    onValueChange={(value: any) => setRegisterData({ ...registerData, role: value })}
-                  >
-                    <SelectTrigger data-testid="select-role">
-                      <SelectValue placeholder="Select your role" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="tenant">Tenant</SelectItem>
-                      <SelectItem value="owner">Property Owner</SelectItem>
-                      <SelectItem value="manager">Property Manager</SelectItem>
-                      <SelectItem value="vendor">Service Vendor</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                <p className="text-xs text-muted-foreground">
+                  This creates a tenant account. Contact your property manager for other account types.
+                </p>
                 {error && <p className="text-sm text-destructive" data-testid="error-message">{error}</p>}
                 <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-register">
                   {isLoading ? "Creating account..." : "Create Account"}
