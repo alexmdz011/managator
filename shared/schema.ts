@@ -378,3 +378,42 @@ export const assetMaintenanceHistoryRelations = relations(assetMaintenanceHistor
     references: [vendors.id],
   }),
 }));
+
+// Announcements table
+export const announcements = pgTable("announcements", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  targetType: text("target_type").notNull().default("all"), // all, property, floor
+  propertyId: integer("property_id").references(() => properties.id),
+  floor: text("floor"), // specific floor targeting
+  startDate: text("start_date").notNull(),
+  startTime: text("start_time").notNull(),
+  endDate: text("end_date"),
+  endTime: text("end_time"),
+  isRecurring: boolean("is_recurring").default(false),
+  recurrenceDays: text("recurrence_days").array(), // ["monday", "wednesday", "friday"]
+  status: text("status").notNull().default("draft"), // draft, active, archived
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAnnouncementSchema = createInsertSchema(announcements).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAnnouncement = z.infer<typeof insertAnnouncementSchema>;
+export type Announcement = typeof announcements.$inferSelect;
+
+// Announcements relations
+export const announcementsRelations = relations(announcements, ({ one }) => ({
+  property: one(properties, {
+    fields: [announcements.propertyId],
+    references: [properties.id],
+  }),
+  createdBy: one(users, {
+    fields: [announcements.createdById],
+    references: [users.id],
+  }),
+}));
