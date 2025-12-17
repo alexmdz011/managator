@@ -24,6 +24,7 @@ import Parking from "@/pages/Parking";
 import Assets from "@/pages/Assets";
 import Vendors from "@/pages/Vendors";
 import Announcements from "@/pages/Announcements";
+import Inspections from "@/pages/Inspections";
 
 // Portal Dashboards
 import OwnerDashboard from "@/pages/portals/OwnerDashboard";
@@ -186,6 +187,11 @@ function Router() {
       <Route path="/manager/announcements">
         <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
           <Announcements />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/inspections">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Inspections />
         </ProtectedRoute>
       </Route>
 
