@@ -5,6 +5,7 @@ import { storage } from "./storage";
 import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole } from "@shared/schema";
 import type { User } from "@shared/schema";
 import { z } from "zod";
+import { sendPasswordResetEmail } from "./email";
 
 declare module "express-session" {
   interface SessionData {
@@ -162,9 +163,11 @@ export async function registerRoutes(
           used: false,
         });
 
-        // TODO: Send email with code
-        // For now, log to console (in production, integrate with email service)
-        console.log(`[PASSWORD RESET] Code for ${email}: ${code}`);
+        // Send email with reset code via SendGrid
+        const emailSent = await sendPasswordResetEmail(email, code);
+        if (!emailSent) {
+          console.log(`[PASSWORD RESET] Fallback - Code for ${email}: ${code}`);
+        }
       }
 
       // Always return the same response to prevent email enumeration
