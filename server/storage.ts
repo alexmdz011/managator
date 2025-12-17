@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -8,7 +8,9 @@ import {
   type Vendor, type InsertVendor,
   type PasswordResetToken, type InsertPasswordResetToken,
   type Amenity, type InsertAmenity,
-  type ParkingSpace, type InsertParkingSpace
+  type ParkingSpace, type InsertParkingSpace,
+  type Asset, type InsertAsset,
+  type AssetMaintenanceHistory, type InsertAssetMaintenanceHistory
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt } from "drizzle-orm";
@@ -86,6 +88,20 @@ export interface IStorage {
   createParkingSpace(parkingSpace: InsertParkingSpace): Promise<ParkingSpace>;
   updateParkingSpace(id: number, parkingSpace: Partial<InsertParkingSpace>): Promise<ParkingSpace | undefined>;
   deleteParkingSpace(id: number): Promise<void>;
+
+  // Assets
+  getAssets(): Promise<Asset[]>;
+  getAsset(id: number): Promise<Asset | undefined>;
+  getAssetsByProperty(propertyId: number): Promise<Asset[]>;
+  getAssetsByUnit(unitId: number): Promise<Asset[]>;
+  createAsset(asset: InsertAsset): Promise<Asset>;
+  updateAsset(id: number, asset: Partial<InsertAsset>): Promise<Asset | undefined>;
+  deleteAsset(id: number): Promise<void>;
+
+  // Asset Maintenance History
+  getAssetMaintenanceHistory(assetId: number): Promise<AssetMaintenanceHistory[]>;
+  createAssetMaintenanceHistory(history: InsertAssetMaintenanceHistory): Promise<AssetMaintenanceHistory>;
+  deleteAssetMaintenanceHistory(id: number): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -421,6 +437,63 @@ export class DatabaseStorage implements IStorage {
 
   async deleteParkingSpace(id: number): Promise<void> {
     await db.delete(parkingSpaces).where(eq(parkingSpaces.id, id));
+  }
+
+  // Assets
+  async getAssets(): Promise<Asset[]> {
+    return await db.select().from(assets);
+  }
+
+  async getAsset(id: number): Promise<Asset | undefined> {
+    const [asset] = await db.select().from(assets).where(eq(assets.id, id));
+    return asset || undefined;
+  }
+
+  async getAssetsByProperty(propertyId: number): Promise<Asset[]> {
+    return await db.select().from(assets).where(eq(assets.propertyId, propertyId));
+  }
+
+  async getAssetsByUnit(unitId: number): Promise<Asset[]> {
+    return await db.select().from(assets).where(eq(assets.unitId, unitId));
+  }
+
+  async createAsset(insertAsset: InsertAsset): Promise<Asset> {
+    const [asset] = await db
+      .insert(assets)
+      .values(insertAsset)
+      .returning();
+    return asset;
+  }
+
+  async updateAsset(id: number, updateData: Partial<InsertAsset>): Promise<Asset | undefined> {
+    const [asset] = await db
+      .update(assets)
+      .set(updateData)
+      .where(eq(assets.id, id))
+      .returning();
+    return asset || undefined;
+  }
+
+  async deleteAsset(id: number): Promise<void> {
+    await db.delete(assetMaintenanceHistory).where(eq(assetMaintenanceHistory.assetId, id));
+    await db.delete(assets).where(eq(assets.id, id));
+  }
+
+  // Asset Maintenance History
+  async getAssetMaintenanceHistory(assetId: number): Promise<AssetMaintenanceHistory[]> {
+    return await db.select().from(assetMaintenanceHistory).where(eq(assetMaintenanceHistory.assetId, assetId));
+  }
+
+  async createAssetMaintenanceHistory(history: InsertAssetMaintenanceHistory): Promise<AssetMaintenanceHistory> {
+    const [result] = await db
+      .insert(assetMaintenanceHistory)
+      .values(history)
+      .returning();
+    return result;
+  }
+
+  async deleteAssetMaintenanceHistory(id: number): Promise<void> {
+    await db.delete(assetMaintenanceHistory).where(eq(assetMaintenanceHistory.id, id));
   }
 }
 
