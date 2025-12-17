@@ -237,3 +237,64 @@ export const insertPasswordResetTokenSchema = createInsertSchema(passwordResetTo
 
 export type InsertPasswordResetToken = z.infer<typeof insertPasswordResetTokenSchema>;
 export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
+
+// Amenities table
+export const amenities = pgTable("amenities", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  propertyId: integer("property_id").notNull().references(() => properties.id),
+  name: text("name").notNull(),
+  requiresBooking: boolean("requires_booking").default(false),
+  isPaid: boolean("is_paid").default(false),
+  location: text("location"),
+  openHours: text("open_hours"),
+  rules: text("rules"),
+  notes: text("notes"),
+  status: text("status").notNull().default("active"),
+  showInTenantPortal: boolean("show_in_tenant_portal").default(true),
+});
+
+export const insertAmenitySchema = createInsertSchema(amenities).omit({
+  id: true,
+});
+
+export type InsertAmenity = z.infer<typeof insertAmenitySchema>;
+export type Amenity = typeof amenities.$inferSelect;
+
+// Parking Spaces table
+export const parkingSpaces = pgTable("parking_spaces", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  propertyId: integer("property_id").notNull().references(() => properties.id),
+  label: text("label").notNull(),
+  type: text("type"),
+  hasEvCharger: boolean("has_ev_charger").default(false),
+  status: text("status").notNull().default("available"),
+  assignedTenantId: integer("assigned_tenant_id").references(() => users.id),
+  notes: text("notes"),
+});
+
+export const insertParkingSpaceSchema = createInsertSchema(parkingSpaces).omit({
+  id: true,
+});
+
+export type InsertParkingSpace = z.infer<typeof insertParkingSpaceSchema>;
+export type ParkingSpace = typeof parkingSpaces.$inferSelect;
+
+// Amenities relations
+export const amenitiesRelations = relations(amenities, ({ one }) => ({
+  property: one(properties, {
+    fields: [amenities.propertyId],
+    references: [properties.id],
+  }),
+}));
+
+// Parking spaces relations
+export const parkingSpacesRelations = relations(parkingSpaces, ({ one }) => ({
+  property: one(properties, {
+    fields: [parkingSpaces.propertyId],
+    references: [properties.id],
+  }),
+  assignedTenant: one(users, {
+    fields: [parkingSpaces.assignedTenantId],
+    references: [users.id],
+  }),
+}));
