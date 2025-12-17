@@ -16,7 +16,7 @@ import {
   Plus, Archive, Edit2, Search, Filter, FolderOpen, 
   DoorOpen, Key, Users, ClipboardCheck, AlertTriangle, 
   FileText, ChevronRight, ArrowLeft, CheckCircle2, Save,
-  Box, Wrench, Upload, Image as ImageIcon, Star
+  Box, Wrench, Upload, Image as ImageIcon, Star, X
 } from "lucide-react";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
