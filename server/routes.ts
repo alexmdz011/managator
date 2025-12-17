@@ -4,7 +4,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
 import { storage } from "./storage";
-import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema } from "@shared/schema";
+import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema } from "@shared/schema";
 import type { User } from "@shared/schema";
 import { z } from "zod";
 import { sendPasswordResetEmail } from "./email";
@@ -996,6 +996,145 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete announcement" });
+    }
+  });
+
+  // Inspections
+  app.get("/api/inspections", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const inspections = await storage.getInspections();
+      res.json(inspections);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inspections" });
+    }
+  });
+
+  app.get("/api/inspections/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const inspection = await storage.getInspection(id);
+      if (!inspection) {
+        return res.status(404).json({ error: "Inspection not found" });
+      }
+      res.json(inspection);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inspection" });
+    }
+  });
+
+  app.post("/api/inspections", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertInspectionSchema.parse(req.body);
+      const inspection = await storage.createInspection(validatedData);
+      res.status(201).json(inspection);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid inspection data" });
+    }
+  });
+
+  app.patch("/api/inspections/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const inspection = await storage.updateInspection(id, req.body);
+      if (!inspection) {
+        return res.status(404).json({ error: "Inspection not found" });
+      }
+      res.json(inspection);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update inspection" });
+    }
+  });
+
+  app.delete("/api/inspections/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteInspection(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete inspection" });
+    }
+  });
+
+  // Inspection Items
+  app.get("/api/inspections/:id/items", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const inspectionId = parseInt(req.params.id);
+      const items = await storage.getInspectionItems(inspectionId);
+      res.json(items);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inspection items" });
+    }
+  });
+
+  app.post("/api/inspections/:id/items", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const inspectionId = parseInt(req.params.id);
+      const validatedData = insertInspectionItemSchema.parse({
+        ...req.body,
+        inspectionId,
+      });
+      const item = await storage.createInspectionItem(validatedData);
+      res.status(201).json(item);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid inspection item data" });
+    }
+  });
+
+  app.patch("/api/inspection-items/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const item = await storage.updateInspectionItem(id, req.body);
+      if (!item) {
+        return res.status(404).json({ error: "Inspection item not found" });
+      }
+      res.json(item);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update inspection item" });
+    }
+  });
+
+  app.delete("/api/inspection-items/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteInspectionItem(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete inspection item" });
+    }
+  });
+
+  // Inspection Photos
+  app.get("/api/inspections/:id/photos", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const inspectionId = parseInt(req.params.id);
+      const photos = await storage.getInspectionPhotos(inspectionId);
+      res.json(photos);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inspection photos" });
+    }
+  });
+
+  app.post("/api/inspections/:id/photos", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const inspectionId = parseInt(req.params.id);
+      const validatedData = insertInspectionPhotoSchema.parse({
+        ...req.body,
+        inspectionId,
+      });
+      const photo = await storage.createInspectionPhoto(validatedData);
+      res.status(201).json(photo);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid inspection photo data" });
+    }
+  });
+
+  app.delete("/api/inspection-photos/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteInspectionPhoto(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete inspection photo" });
     }
   });
 
