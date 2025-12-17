@@ -250,7 +250,7 @@ export default function Parking() {
                 <div className="space-y-2">
                   <Label htmlFor="property">Property *</Label>
                   <Select 
-                    value={formData.propertyId.toString()} 
+                    value={formData.propertyId ? formData.propertyId.toString() : ""} 
                     onValueChange={(value) => setFormData({...formData, propertyId: parseInt(value)})}
                   >
                     <SelectTrigger data-testid="select-property">
@@ -262,6 +262,9 @@ export default function Parking() {
                       ))}
                     </SelectContent>
                   </Select>
+                  {properties.length === 0 && (
+                    <p className="text-xs text-muted-foreground">No properties available. Create a property first.</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="type">Type</Label>
