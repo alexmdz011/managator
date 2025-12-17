@@ -24,7 +24,15 @@ const registerSchema = z.object({
   firstName: z.string().min(1),
   lastName: z.string().min(1),
   phone: z.string().optional(),
-  role: z.enum(["manager", "owner", "vendor", "tenant"]).default("tenant"),
+});
+
+const adminCreateUserSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+  firstName: z.string().min(1),
+  lastName: z.string().min(1),
+  phone: z.string().optional(),
+  role: z.enum(["manager", "owner", "vendor", "tenant", "superadmin"]),
 });
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
@@ -80,7 +88,7 @@ export async function registerRoutes(
         firstName: data.firstName,
         lastName: data.lastName,
         phone: data.phone || null,
-        role: data.role,
+        role: "tenant",
         status: "active",
         avatarUrl: null,
       });
@@ -165,30 +173,90 @@ export async function registerRoutes(
     });
   });
 
-  // Properties (Manager/SuperAdmin can manage, Owner can view their own)
-  app.get("/api/properties", async (req, res) => {
+  // Admin-only: Create user with specific role
+  app.post("/api/admin/users", requireRole("superadmin"), async (req, res) => {
     try {
-      const properties = await storage.getProperties();
+      const data = adminCreateUserSchema.parse(req.body);
+      
+      const existingUser = await storage.getUserByEmail(data.email);
+      if (existingUser) {
+        return res.status(400).json({ error: "Email already registered" });
+      }
+
+      const user = await storage.createUser({
+        email: data.email,
+        password: data.password,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        phone: data.phone || null,
+        role: data.role,
+        status: "active",
+        avatarUrl: null,
+      });
+
+      res.status(201).json({
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create user" });
+    }
+  });
+
+  // Properties (Manager/SuperAdmin can manage, Owner can view their own)
+  app.get("/api/properties", requireAuth, async (req, res) => {
+    try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
+      let properties = await storage.getProperties();
+      
+      // Scope by role: owners only see their properties
+      if (role === "owner" && userId) {
+        properties = properties.filter(p => p.ownerId === userId);
+      } else if (role === "tenant" || role === "vendor") {
+        // Tenants and vendors have limited property access
+        properties = [];
+      }
+      
       res.json(properties);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch properties" });
     }
   });
 
-  app.get("/api/properties/:id", async (req, res) => {
+  app.get("/api/properties/:id", requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
       const property = await storage.getProperty(id);
       if (!property) {
         return res.status(404).json({ error: "Property not found" });
       }
+      
+      // Check authorization
+      if (role === "owner" && property.ownerId !== userId) {
+        return res.status(403).json({ error: "Forbidden" });
+      }
+      if (role === "tenant" || role === "vendor") {
+        return res.status(403).json({ error: "Forbidden" });
+      }
+      
       res.json(property);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch property" });
     }
   });
 
-  app.post("/api/properties", async (req, res) => {
+  app.post("/api/properties", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const validatedData = insertPropertySchema.parse(req.body);
       const property = await storage.createProperty(validatedData);
@@ -198,7 +266,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/properties/:id", async (req, res) => {
+  app.patch("/api/properties/:id", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const property = await storage.updateProperty(id, req.body);
@@ -211,7 +279,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/properties/:id", async (req, res) => {
+  app.delete("/api/properties/:id", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteProperty(id);
@@ -222,29 +290,57 @@ export async function registerRoutes(
   });
 
   // Units
-  app.get("/api/units", async (req, res) => {
+  app.get("/api/units", requireAuth, async (req, res) => {
     try {
-      const units = await storage.getUnits();
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      let units = await storage.getUnits();
+      
+      // Scope by role
+      if (role === "tenant" || role === "vendor") {
+        units = [];
+      } else if (role === "owner" && userId) {
+        // Owners only see units from their properties
+        const properties = await storage.getProperties();
+        const ownedPropertyIds = properties
+          .filter(p => p.ownerId === userId)
+          .map(p => p.id);
+        units = units.filter(u => ownedPropertyIds.includes(u.propertyId));
+      }
+      // Managers and superadmins see all
+      
       res.json(units);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch units" });
     }
   });
 
-  app.get("/api/units/:id", async (req, res) => {
+  app.get("/api/units/:id", requireRole("manager", "superadmin", "owner"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
       const unit = await storage.getUnit(id);
       if (!unit) {
         return res.status(404).json({ error: "Unit not found" });
       }
+      
+      // Owners can only access units from their properties
+      if (role === "owner" && userId) {
+        const property = await storage.getProperty(unit.propertyId);
+        if (!property || property.ownerId !== userId) {
+          return res.status(403).json({ error: "Forbidden" });
+        }
+      }
+      
       res.json(unit);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch unit" });
     }
   });
 
-  app.post("/api/units", async (req, res) => {
+  app.post("/api/units", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const validatedData = insertUnitSchema.parse(req.body);
       const unit = await storage.createUnit(validatedData);
@@ -254,7 +350,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/units/:id", async (req, res) => {
+  app.patch("/api/units/:id", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const unit = await storage.updateUnit(id, req.body);
@@ -267,7 +363,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/units/:id", async (req, res) => {
+  app.delete("/api/units/:id", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteUnit(id);
@@ -278,7 +374,7 @@ export async function registerRoutes(
   });
 
   // Tenants
-  app.get("/api/tenants", async (req, res) => {
+  app.get("/api/tenants", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const tenants = await storage.getTenants();
       res.json(tenants);
@@ -287,7 +383,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/tenants/:id", async (req, res) => {
+  app.get("/api/tenants/:id", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const tenant = await storage.getTenant(id);
@@ -300,7 +396,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/tenants", async (req, res) => {
+  app.post("/api/tenants", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const validatedData = insertTenantSchema.parse(req.body);
       const tenant = await storage.createTenant(validatedData);
@@ -310,7 +406,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/tenants/:id", async (req, res) => {
+  app.patch("/api/tenants/:id", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const tenant = await storage.updateTenant(id, req.body);
@@ -323,7 +419,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/tenants/:id", async (req, res) => {
+  app.delete("/api/tenants/:id", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteTenant(id);
@@ -334,7 +430,7 @@ export async function registerRoutes(
   });
 
   // Vendors
-  app.get("/api/vendors", async (req, res) => {
+  app.get("/api/vendors", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const vendors = await storage.getVendors();
       res.json(vendors);
@@ -343,7 +439,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/vendors/:id", async (req, res) => {
+  app.get("/api/vendors/:id", requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const vendor = await storage.getVendor(id);
@@ -356,53 +452,140 @@ export async function registerRoutes(
     }
   });
 
-  // Maintenance Requests
-  app.get("/api/maintenance", async (req, res) => {
+  // Maintenance Requests - role-based access (tenant, vendor, manager, superadmin only)
+  app.get("/api/maintenance", requireRole("tenant", "vendor", "manager", "superadmin"), async (req, res) => {
     try {
-      const requests = await storage.getMaintenanceRequests();
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
+      let requests = await storage.getMaintenanceRequests();
+      
+      // Scope by role
+      if (role === "vendor") {
+        // Vendors only see requests assigned to them
+        requests = requests.filter(r => r.assignedVendorId === userId);
+      } else if (role === "tenant") {
+        // Tenants only see their own requests
+        requests = requests.filter(r => r.tenantId === userId);
+      }
+      // Managers and superadmins see all
+      // Owners are blocked by requireRole
+      
       res.json(requests);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch maintenance requests" });
     }
   });
 
-  app.get("/api/maintenance/:id", async (req, res) => {
+  app.get("/api/maintenance/:id", requireRole("tenant", "vendor", "manager", "superadmin"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
       const request = await storage.getMaintenanceRequest(id);
       if (!request) {
         return res.status(404).json({ error: "Maintenance request not found" });
       }
+      
+      // Role-based authorization for detail view
+      if (role === "vendor" && request.assignedVendorId !== userId) {
+        return res.status(403).json({ error: "Forbidden" });
+      }
+      if (role === "tenant" && request.tenantId !== userId) {
+        return res.status(403).json({ error: "Forbidden" });
+      }
+      // Managers and superadmins can see all
+      // Owners are blocked by requireRole
+      
       res.json(request);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch maintenance request" });
     }
   });
 
-  app.post("/api/maintenance", async (req, res) => {
+  // Only tenants and managers can create maintenance requests
+  app.post("/api/maintenance", requireRole("tenant", "manager", "superadmin"), async (req, res) => {
     try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
       const validatedData = insertMaintenanceRequestSchema.parse(req.body);
-      const request = await storage.createMaintenanceRequest(validatedData);
+      
+      // Build a new clean data object with server-enforced values
+      const createData: any = {
+        title: validatedData.title,
+        property: validatedData.property,
+        unit: validatedData.unit,
+        description: validatedData.description,
+        priority: validatedData.priority,
+        status: validatedData.status,
+        date: validatedData.date,
+      };
+      
+      // Tenants can only create requests for themselves
+      if (role === "tenant") {
+        createData.tenantId = userId;
+        // Tenants cannot assign vendors
+      } else {
+        // Managers/superadmins can set tenantId and assignedVendorId
+        createData.tenantId = validatedData.tenantId;
+        if (validatedData.assignedVendorId !== undefined) {
+          createData.assignedVendorId = validatedData.assignedVendorId;
+        }
+      }
+      
+      const request = await storage.createMaintenanceRequest(createData);
       res.status(201).json(request);
     } catch (error) {
       res.status(400).json({ error: "Invalid maintenance request data" });
     }
   });
 
-  app.patch("/api/maintenance/:id", async (req, res) => {
+  app.patch("/api/maintenance/:id", requireRole("manager", "superadmin", "vendor"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
-      const request = await storage.updateMaintenanceRequest(id, req.body);
-      if (!request) {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
+      // Get existing request to verify authorization
+      const existingRequest = await storage.getMaintenanceRequest(id);
+      if (!existingRequest) {
         return res.status(404).json({ error: "Maintenance request not found" });
       }
+      
+      // Vendors can only update requests assigned to them
+      if (role === "vendor" && existingRequest.assignedVendorId !== userId) {
+        return res.status(403).json({ error: "Forbidden" });
+      }
+      
+      // Build update data with only allowed fields based on role
+      const allowedFields: Record<string, any> = {};
+      const inputData = req.body;
+      
+      // All roles can update these fields
+      if (inputData.status !== undefined) allowedFields.status = inputData.status;
+      if (inputData.priority !== undefined) allowedFields.priority = inputData.priority;
+      if (inputData.description !== undefined) allowedFields.description = inputData.description;
+      
+      // Only managers/superadmins can update sensitive fields
+      if (role === "manager" || role === "superadmin") {
+        if (inputData.title !== undefined) allowedFields.title = inputData.title;
+        if (inputData.tenantId !== undefined) allowedFields.tenantId = inputData.tenantId;
+        if (inputData.assignedVendorId !== undefined) allowedFields.assignedVendorId = inputData.assignedVendorId;
+        if (inputData.property !== undefined) allowedFields.property = inputData.property;
+        if (inputData.unit !== undefined) allowedFields.unit = inputData.unit;
+        if (inputData.date !== undefined) allowedFields.date = inputData.date;
+      }
+      
+      const request = await storage.updateMaintenanceRequest(id, allowedFields);
       res.json(request);
     } catch (error) {
       res.status(500).json({ error: "Failed to update maintenance request" });
     }
   });
 
-  app.delete("/api/maintenance/:id", async (req, res) => {
+  app.delete("/api/maintenance/:id", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteMaintenanceRequest(id);

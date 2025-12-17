@@ -25,7 +25,6 @@ interface RegisterData {
   firstName: string;
   lastName: string;
   phone?: string;
-  role: "manager" | "owner" | "vendor" | "tenant";
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
