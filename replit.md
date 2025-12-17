@@ -96,6 +96,28 @@ The following demo accounts are available for testing (password: `mngtr321`):
 - tenant@demo.com (Tenant role)
 - vendor@demo.com (Vendor role)
 
+## Modules
+
+### Amenities Module
+Property-level amenities that can be configured per property. Features:
+- Name, location, open hours, rules, notes
+- Booking requirement flag (requires_booking)
+- Paid amenity flag (is_paid)
+- Active/inactive status
+- Show in tenant portal toggle
+- API: `/api/amenities` (CRUD operations)
+- Manager Portal: `/manager/amenities`
+
+### Parking Module
+Property-level parking spaces with assignment capability. Features:
+- Unique label per parking space
+- Type: covered, uncovered, garage
+- EV charger availability flag
+- Status: available, assigned, inactive
+- Tenant assignment (future feature)
+- API: `/api/parking` (CRUD operations)
+- Manager Portal: `/manager/parking`
+
 ## Notes and TODOs
 
 ### Email Service
