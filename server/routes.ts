@@ -4,7 +4,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
 import { storage } from "./storage";
-import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema } from "@shared/schema";
+import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema } from "@shared/schema";
 import type { User } from "@shared/schema";
 import { z } from "zod";
 import { sendPasswordResetEmail } from "./email";
@@ -940,6 +940,62 @@ export async function registerRoutes(
       res.status(201).json(history);
     } catch (error) {
       res.status(400).json({ error: "Invalid maintenance history data" });
+    }
+  });
+
+  // Announcements
+  app.get("/api/announcements", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const announcements = await storage.getAnnouncements();
+      res.json(announcements);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch announcements" });
+    }
+  });
+
+  app.get("/api/announcements/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const announcement = await storage.getAnnouncement(id);
+      if (!announcement) {
+        return res.status(404).json({ error: "Announcement not found" });
+      }
+      res.json(announcement);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch announcement" });
+    }
+  });
+
+  app.post("/api/announcements", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertAnnouncementSchema.parse(req.body);
+      const announcement = await storage.createAnnouncement(validatedData);
+      res.status(201).json(announcement);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid announcement data" });
+    }
+  });
+
+  app.patch("/api/announcements/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const announcement = await storage.updateAnnouncement(id, req.body);
+      if (!announcement) {
+        return res.status(404).json({ error: "Announcement not found" });
+      }
+      res.json(announcement);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update announcement" });
+    }
+  });
+
+  app.delete("/api/announcements/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteAnnouncement(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete announcement" });
     }
   });
 
