@@ -72,44 +72,7 @@ export async function registerRoutes(
     })
   );
 
-  // Auth Routes
-  app.post("/api/auth/register", async (req, res) => {
-    try {
-      const data = registerSchema.parse(req.body);
-      
-      const existingUser = await storage.getUserByEmail(data.email);
-      if (existingUser) {
-        return res.status(400).json({ error: "Email already registered" });
-      }
-
-      const user = await storage.createUser({
-        email: data.email,
-        password: data.password,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        phone: data.phone || null,
-        role: "tenant",
-        status: "active",
-        avatarUrl: null,
-      });
-
-      req.session.userId = user.id;
-      req.session.userRole = user.role;
-
-      res.status(201).json({
-        id: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
-      });
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      res.status(500).json({ error: "Registration failed" });
-    }
-  });
+  // Auth Routes - Public registration removed; users must be created by admins
 
   app.post("/api/auth/login", async (req, res) => {
     try {
@@ -171,6 +134,105 @@ export async function registerRoutes(
       phone: user.phone,
       avatarUrl: user.avatarUrl,
     });
+  });
+
+  // Forgot Password - Step 1: Request reset code
+  app.post("/api/auth/forgot-password", async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email || typeof email !== "string") {
+        return res.status(400).json({ error: "Email is required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      if (user) {
+        // Invalidate any existing reset tokens
+        await storage.invalidatePasswordResetTokens(user.id);
+
+        // Generate a 6-digit code
+        const code = Math.floor(100000 + Math.random() * 900000).toString();
+        
+        // Create token that expires in 15 minutes
+        const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+        
+        await storage.createPasswordResetToken({
+          userId: user.id,
+          code,
+          expiresAt,
+          used: false,
+        });
+
+        // TODO: Send email with code
+        // For now, log to console (in production, integrate with email service)
+        console.log(`[PASSWORD RESET] Code for ${email}: ${code}`);
+      }
+
+      // Always return the same response to prevent email enumeration
+      res.json({ message: "If an account exists, a reset code has been sent" });
+    } catch (error) {
+      console.error("Forgot password error:", error);
+      res.status(500).json({ error: "Failed to process request" });
+    }
+  });
+
+  // Forgot Password - Step 2: Verify code (using email instead of userId)
+  app.post("/api/auth/verify-reset-code", async (req, res) => {
+    try {
+      const { email, code } = req.body;
+      if (!email || !code) {
+        return res.status(400).json({ error: "Email and code are required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(400).json({ error: "Invalid or expired code" });
+      }
+
+      const token = await storage.getValidPasswordResetToken(user.id, code);
+      if (!token) {
+        return res.status(400).json({ error: "Invalid or expired code" });
+      }
+
+      res.json({ valid: true });
+    } catch (error) {
+      console.error("Verify reset code error:", error);
+      res.status(500).json({ error: "Failed to verify code" });
+    }
+  });
+
+  // Forgot Password - Step 3: Reset password (using email instead of userId)
+  app.post("/api/auth/reset-password", async (req, res) => {
+    try {
+      const { email, code, newPassword } = req.body;
+      if (!email || !code || !newPassword) {
+        return res.status(400).json({ error: "Email, code, and new password are required" });
+      }
+
+      if (newPassword.length < 6) {
+        return res.status(400).json({ error: "Password must be at least 6 characters" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(400).json({ error: "Invalid or expired code" });
+      }
+
+      const token = await storage.getValidPasswordResetToken(user.id, code);
+      if (!token) {
+        return res.status(400).json({ error: "Invalid or expired code" });
+      }
+
+      // Update password
+      await storage.updateUser(user.id, { password: newPassword });
+
+      // Mark token as used
+      await storage.markPasswordResetTokenUsed(token.id);
+
+      res.json({ message: "Password reset successfully" });
+    } catch (error) {
+      console.error("Reset password error:", error);
+      res.status(500).json({ error: "Failed to reset password" });
+    }
   });
 
   // Admin-only: Create user with specific role
