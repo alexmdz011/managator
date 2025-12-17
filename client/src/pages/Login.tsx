@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,13 @@ type ForgotPasswordStep = "email" | "code" | "newPassword" | "success";
 
 export default function Login() {
   const [, setLocation] = useLocation();
-  const { login } = useAuth();
+  const { user, isLoading: authLoading, login } = useAuth();
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      redirectToPortal(user.role);
+    }
+  }, [user, authLoading]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loginData, setLoginData] = useState({ email: "", password: "" });
@@ -40,25 +46,25 @@ export default function Login() {
   };
 
   const redirectToPortal = (role: string) => {
+    let path = "/";
     switch (role) {
       case "superadmin":
-        setLocation("/superadmin");
+        path = "/superadmin";
         break;
       case "manager":
-        setLocation("/manager");
+        path = "/manager";
         break;
       case "owner":
-        setLocation("/owner");
+        path = "/owner";
         break;
       case "vendor":
-        setLocation("/vendor");
+        path = "/vendor";
         break;
       case "tenant":
-        setLocation("/tenant");
+        path = "/tenant";
         break;
-      default:
-        setLocation("/");
     }
+    window.location.href = path;
   };
 
   const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
@@ -163,6 +169,14 @@ export default function Login() {
     setConfirmPassword("");
     setError(null);
   };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
+        <div className="text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
 
   if (showForgotPassword) {
     return (
