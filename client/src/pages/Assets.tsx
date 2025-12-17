@@ -459,14 +459,14 @@ export default function Assets() {
               <div className="space-y-2">
                 <Label htmlFor="historyVendor">Performed By</Label>
                 <Select 
-                  value={historyFormData.performedByVendorId?.toString() || ""} 
-                  onValueChange={(value) => setHistoryFormData({...historyFormData, performedByVendorId: value ? parseInt(value) : null})}
+                  value={historyFormData.performedByVendorId?.toString() || "none"} 
+                  onValueChange={(value) => setHistoryFormData({...historyFormData, performedByVendorId: value === "none" ? null : parseInt(value)})}
                 >
                   <SelectTrigger data-testid="select-history-vendor">
                     <SelectValue placeholder="Select vendor (optional)" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">None</SelectItem>
+                    <SelectItem value="none">None</SelectItem>
                     {vendors.map(v => (
                       <SelectItem key={v.id} value={v.id.toString()}>{v.companyName}</SelectItem>
                     ))}
@@ -581,15 +581,15 @@ export default function Assets() {
                 <div className="space-y-2">
                   <Label htmlFor="unit">Unit (Optional)</Label>
                   <Select 
-                    value={formData.unitId?.toString() || ""} 
-                    onValueChange={(value) => setFormData({...formData, unitId: value ? parseInt(value) : null})}
+                    value={formData.unitId?.toString() || "property-level"} 
+                    onValueChange={(value) => setFormData({...formData, unitId: value === "property-level" ? null : parseInt(value)})}
                     disabled={!formData.propertyId}
                   >
                     <SelectTrigger data-testid="select-unit">
                       <SelectValue placeholder="Select unit" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Property-level asset</SelectItem>
+                      <SelectItem value="property-level">Property-level asset</SelectItem>
                       {filteredUnits.map(u => (
                         <SelectItem key={u.id} value={u.id.toString()}>{u.number}</SelectItem>
                       ))}

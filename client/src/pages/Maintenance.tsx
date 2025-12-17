@@ -466,14 +466,14 @@ export default function Maintenance() {
                 <div className="space-y-2">
                   <Label htmlFor="assignedVendor">Assigned Vendor</Label>
                   <Select 
-                    value={formData.assignedVendorId?.toString() || ""} 
-                    onValueChange={(value) => setFormData({...formData, assignedVendorId: value ? parseInt(value) : null})}
+                    value={formData.assignedVendorId?.toString() || "unassigned"} 
+                    onValueChange={(value) => setFormData({...formData, assignedVendorId: value === "unassigned" ? null : parseInt(value)})}
                   >
                     <SelectTrigger data-testid="select-vendor">
                       <SelectValue placeholder="Select vendor" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Unassigned</SelectItem>
+                      <SelectItem value="unassigned">Unassigned</SelectItem>
                       {vendors.filter(v => v.status === "Active").map(v => (
                         <SelectItem key={v.id} value={v.id.toString()}>
                           {v.companyName} {v.isInternal && "(Internal)"}
