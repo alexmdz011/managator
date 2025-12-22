@@ -4,7 +4,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
 import { storage } from "./storage";
-import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema, insertNotificationSchema, insertManagerAvailabilitySchema, insertManagerBlackoutDateSchema, insertShowingSchema } from "@shared/schema";
+import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema, insertNotificationSchema, insertManagerAvailabilitySchema, insertManagerBlackoutDateSchema, insertShowingSchema, insertLeaseSchema, insertLeaseChargeSchema, insertLeasePaymentSchema, insertTerminationSchema } from "@shared/schema";
 import crypto from "crypto";
 import type { User } from "@shared/schema";
 import { z } from "zod";
@@ -1895,6 +1895,256 @@ export async function registerRoutes(
       res.json(managers);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch managers" });
+    }
+  });
+
+  // ============ LEASES ============
+  app.get("/api/leases", requireAuth, async (req, res) => {
+    try {
+      let leasesList;
+      if (req.query.propertyId) {
+        leasesList = await storage.getLeasesByProperty(parseInt(req.query.propertyId as string));
+      } else if (req.query.unitId) {
+        leasesList = await storage.getLeasesByUnit(parseInt(req.query.unitId as string));
+      } else if (req.query.status) {
+        leasesList = await storage.getLeasesByStatus(req.query.status as string);
+      } else {
+        leasesList = await storage.getLeases();
+      }
+      res.json(leasesList);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch leases" });
+    }
+  });
+
+  app.get("/api/leases/:id", requireAuth, async (req, res) => {
+    try {
+      const lease = await storage.getLease(parseInt(req.params.id));
+      if (!lease) {
+        return res.status(404).json({ error: "Lease not found" });
+      }
+      res.json(lease);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch lease" });
+    }
+  });
+
+  app.post("/api/leases", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertLeaseSchema.parse({
+        ...req.body,
+        createdById: req.session.userId
+      });
+      const lease = await storage.createLease(validatedData);
+      res.status(201).json(lease);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid lease data" });
+    }
+  });
+
+  app.patch("/api/leases/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const lease = await storage.updateLease(parseInt(req.params.id), req.body);
+      if (!lease) {
+        return res.status(404).json({ error: "Lease not found" });
+      }
+      res.json(lease);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update lease" });
+    }
+  });
+
+  app.delete("/api/leases/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      await storage.deleteLease(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete lease" });
+    }
+  });
+
+  // ============ LEASE CHARGES ============
+  app.get("/api/leases/:leaseId/charges", requireAuth, async (req, res) => {
+    try {
+      const charges = await storage.getLeaseCharges(parseInt(req.params.leaseId));
+      res.json(charges);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch lease charges" });
+    }
+  });
+
+  app.post("/api/leases/:leaseId/charges", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertLeaseChargeSchema.parse({
+        ...req.body,
+        leaseId: parseInt(req.params.leaseId)
+      });
+      const charge = await storage.createLeaseCharge(validatedData);
+      res.status(201).json(charge);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid charge data" });
+    }
+  });
+
+  app.patch("/api/lease-charges/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const charge = await storage.updateLeaseCharge(parseInt(req.params.id), req.body);
+      if (!charge) {
+        return res.status(404).json({ error: "Charge not found" });
+      }
+      res.json(charge);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update charge" });
+    }
+  });
+
+  app.delete("/api/lease-charges/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      await storage.deleteLeaseCharge(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete charge" });
+    }
+  });
+
+  // ============ LEASE PAYMENTS ============
+  app.get("/api/leases/:leaseId/payments", requireAuth, async (req, res) => {
+    try {
+      const payments = await storage.getLeasePayments(parseInt(req.params.leaseId));
+      res.json(payments);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  app.get("/api/lease-payments", requireAuth, async (req, res) => {
+    try {
+      const payments = await storage.getAllLeasePayments();
+      res.json(payments);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  app.post("/api/leases/:leaseId/payments", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertLeasePaymentSchema.parse({
+        ...req.body,
+        leaseId: parseInt(req.params.leaseId)
+      });
+      const payment = await storage.createLeasePayment(validatedData);
+      res.status(201).json(payment);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid payment data" });
+    }
+  });
+
+  app.patch("/api/lease-payments/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const payment = await storage.updateLeasePayment(parseInt(req.params.id), req.body);
+      if (!payment) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+      res.json(payment);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update payment" });
+    }
+  });
+
+  app.delete("/api/lease-payments/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      await storage.deleteLeasePayment(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete payment" });
+    }
+  });
+
+  // ============ TERMINATIONS ============
+  app.get("/api/terminations", requireAuth, async (req, res) => {
+    try {
+      let terminationsList;
+      if (req.query.leaseId) {
+        terminationsList = await storage.getTerminationsByLease(parseInt(req.query.leaseId as string));
+      } else if (req.query.propertyId) {
+        terminationsList = await storage.getTerminationsByProperty(parseInt(req.query.propertyId as string));
+      } else if (req.query.status) {
+        terminationsList = await storage.getTerminationsByStatus(req.query.status as string);
+      } else {
+        terminationsList = await storage.getTerminations();
+      }
+      res.json(terminationsList);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch terminations" });
+    }
+  });
+
+  app.get("/api/terminations/:id", requireAuth, async (req, res) => {
+    try {
+      const termination = await storage.getTermination(parseInt(req.params.id));
+      if (!termination) {
+        return res.status(404).json({ error: "Termination not found" });
+      }
+      res.json(termination);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch termination" });
+    }
+  });
+
+  app.post("/api/terminations", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertTerminationSchema.parse({
+        ...req.body,
+        createdById: req.session.userId
+      });
+      const termination = await storage.createTermination(validatedData);
+      
+      // Update lease status to Terminated if the termination is approved
+      if (termination.status === "Completed") {
+        await storage.updateLease(termination.leaseId, { status: "Terminated" });
+      }
+      
+      res.status(201).json(termination);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid termination data" });
+    }
+  });
+
+  app.patch("/api/terminations/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const updateData = { ...req.body };
+      
+      // If approving, add approval info
+      if (req.body.status === "Approved" && !req.body.approvedById) {
+        updateData.approvedById = req.session.userId;
+        updateData.approvedDate = new Date().toISOString().split('T')[0];
+      }
+      
+      const termination = await storage.updateTermination(parseInt(req.params.id), updateData);
+      if (!termination) {
+        return res.status(404).json({ error: "Termination not found" });
+      }
+      
+      // Update lease status if termination is completed
+      if (termination.status === "Completed") {
+        await storage.updateLease(termination.leaseId, { 
+          status: "Terminated",
+          moveOutDate: termination.effectiveDate
+        });
+      }
+      
+      res.json(termination);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update termination" });
+    }
+  });
+
+  app.delete("/api/terminations/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      await storage.deleteTermination(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete termination" });
     }
   });
 
