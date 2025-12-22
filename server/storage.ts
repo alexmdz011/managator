@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -16,7 +16,11 @@ import {
   type InspectionItem, type InsertInspectionItem,
   type InspectionPhoto, type InsertInspectionPhoto,
   type Violation, type InsertViolation,
-  type Complaint, type InsertComplaint
+  type Complaint, type InsertComplaint,
+  type ApplicationForm, type InsertApplicationForm,
+  type ApplicationFormField, type InsertApplicationFormField,
+  type Application, type InsertApplication,
+  type ApplicationActivityLog, type InsertApplicationActivityLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt } from "drizzle-orm";
@@ -153,6 +157,34 @@ export interface IStorage {
   createComplaint(complaint: InsertComplaint): Promise<Complaint>;
   updateComplaint(id: number, complaint: Partial<InsertComplaint>): Promise<Complaint | undefined>;
   deleteComplaint(id: number): Promise<void>;
+
+  // Application Forms
+  getApplicationForms(): Promise<ApplicationForm[]>;
+  getApplicationForm(id: number): Promise<ApplicationForm | undefined>;
+  getApplicationFormByShareToken(shareToken: string): Promise<ApplicationForm | undefined>;
+  createApplicationForm(form: InsertApplicationForm): Promise<ApplicationForm>;
+  updateApplicationForm(id: number, form: Partial<InsertApplicationForm>): Promise<ApplicationForm | undefined>;
+  deleteApplicationForm(id: number): Promise<void>;
+
+  // Application Form Fields
+  getApplicationFormFields(formId: number): Promise<ApplicationFormField[]>;
+  createApplicationFormField(field: InsertApplicationFormField): Promise<ApplicationFormField>;
+  updateApplicationFormField(id: number, field: Partial<InsertApplicationFormField>): Promise<ApplicationFormField | undefined>;
+  deleteApplicationFormField(id: number): Promise<void>;
+  deleteApplicationFormFieldsByFormId(formId: number): Promise<void>;
+
+  // Applications
+  getApplications(): Promise<Application[]>;
+  getApplication(id: number): Promise<Application | undefined>;
+  getApplicationsByProperty(propertyId: number): Promise<Application[]>;
+  getApplicationsByForm(formId: number): Promise<Application[]>;
+  createApplication(application: InsertApplication): Promise<Application>;
+  updateApplication(id: number, application: Partial<InsertApplication>): Promise<Application | undefined>;
+  deleteApplication(id: number): Promise<void>;
+
+  // Application Activity Log
+  getApplicationActivityLog(applicationId: number): Promise<ApplicationActivityLog[]>;
+  createApplicationActivityLog(log: InsertApplicationActivityLog): Promise<ApplicationActivityLog>;
 }
 
 const SALT_ROUNDS = 10;
@@ -739,6 +771,124 @@ export class DatabaseStorage implements IStorage {
 
   async deleteComplaint(id: number): Promise<void> {
     await db.delete(complaints).where(eq(complaints.id, id));
+  }
+
+  // Application Forms
+  async getApplicationForms(): Promise<ApplicationForm[]> {
+    return await db.select().from(applicationForms);
+  }
+
+  async getApplicationForm(id: number): Promise<ApplicationForm | undefined> {
+    const [form] = await db.select().from(applicationForms).where(eq(applicationForms.id, id));
+    return form || undefined;
+  }
+
+  async getApplicationFormByShareToken(shareToken: string): Promise<ApplicationForm | undefined> {
+    const [form] = await db.select().from(applicationForms).where(eq(applicationForms.shareToken, shareToken));
+    return form || undefined;
+  }
+
+  async createApplicationForm(insertForm: InsertApplicationForm): Promise<ApplicationForm> {
+    const [form] = await db
+      .insert(applicationForms)
+      .values(insertForm)
+      .returning();
+    return form;
+  }
+
+  async updateApplicationForm(id: number, updateData: Partial<InsertApplicationForm>): Promise<ApplicationForm | undefined> {
+    const [form] = await db
+      .update(applicationForms)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(applicationForms.id, id))
+      .returning();
+    return form || undefined;
+  }
+
+  async deleteApplicationForm(id: number): Promise<void> {
+    await db.delete(applicationForms).where(eq(applicationForms.id, id));
+  }
+
+  // Application Form Fields
+  async getApplicationFormFields(formId: number): Promise<ApplicationFormField[]> {
+    return await db.select().from(applicationFormFields).where(eq(applicationFormFields.formId, formId));
+  }
+
+  async createApplicationFormField(insertField: InsertApplicationFormField): Promise<ApplicationFormField> {
+    const [field] = await db
+      .insert(applicationFormFields)
+      .values(insertField)
+      .returning();
+    return field;
+  }
+
+  async updateApplicationFormField(id: number, updateData: Partial<InsertApplicationFormField>): Promise<ApplicationFormField | undefined> {
+    const [field] = await db
+      .update(applicationFormFields)
+      .set(updateData)
+      .where(eq(applicationFormFields.id, id))
+      .returning();
+    return field || undefined;
+  }
+
+  async deleteApplicationFormField(id: number): Promise<void> {
+    await db.delete(applicationFormFields).where(eq(applicationFormFields.id, id));
+  }
+
+  async deleteApplicationFormFieldsByFormId(formId: number): Promise<void> {
+    await db.delete(applicationFormFields).where(eq(applicationFormFields.formId, formId));
+  }
+
+  // Applications
+  async getApplications(): Promise<Application[]> {
+    return await db.select().from(applications);
+  }
+
+  async getApplication(id: number): Promise<Application | undefined> {
+    const [application] = await db.select().from(applications).where(eq(applications.id, id));
+    return application || undefined;
+  }
+
+  async getApplicationsByProperty(propertyId: number): Promise<Application[]> {
+    return await db.select().from(applications).where(eq(applications.propertyId, propertyId));
+  }
+
+  async getApplicationsByForm(formId: number): Promise<Application[]> {
+    return await db.select().from(applications).where(eq(applications.formId, formId));
+  }
+
+  async createApplication(insertApplication: InsertApplication): Promise<Application> {
+    const [application] = await db
+      .insert(applications)
+      .values(insertApplication)
+      .returning();
+    return application;
+  }
+
+  async updateApplication(id: number, updateData: Partial<InsertApplication>): Promise<Application | undefined> {
+    const [application] = await db
+      .update(applications)
+      .set(updateData)
+      .where(eq(applications.id, id))
+      .returning();
+    return application || undefined;
+  }
+
+  async deleteApplication(id: number): Promise<void> {
+    await db.delete(applications).where(eq(applications.id, id));
+  }
+
+  // Application Activity Log
+  async getApplicationActivityLog(applicationId: number): Promise<ApplicationActivityLog[]> {
+    return await db.select().from(applicationActivityLog).where(eq(applicationActivityLog.applicationId, applicationId));
+  }
+
+  async createApplicationActivityLog(insertLog: InsertApplicationActivityLog): Promise<ApplicationActivityLog> {
+    const [log] = await db
+      .insert(applicationActivityLog)
+      .values(insertLog)
+      .returning();
+    return log;
   }
 }
 
