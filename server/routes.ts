@@ -4,7 +4,8 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
 import { storage } from "./storage";
-import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema } from "@shared/schema";
+import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema } from "@shared/schema";
+import crypto from "crypto";
 import type { User } from "@shared/schema";
 import { z } from "zod";
 import { sendPasswordResetEmail } from "./email";
@@ -1247,6 +1248,300 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete complaint" });
+    }
+  });
+
+  // Application Forms
+  app.get("/api/application-forms", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const forms = await storage.getApplicationForms();
+      res.json(forms);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch application forms" });
+    }
+  });
+
+  app.get("/api/application-forms/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const form = await storage.getApplicationForm(id);
+      if (!form) {
+        return res.status(404).json({ error: "Application form not found" });
+      }
+      const fields = await storage.getApplicationFormFields(id);
+      res.json({ ...form, fields });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch application form" });
+    }
+  });
+
+  app.post("/api/application-forms", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const shareToken = crypto.randomBytes(16).toString('hex');
+      const formData = { ...req.body, shareToken, createdById: req.session.userId };
+      const validatedData = insertApplicationFormSchema.parse(formData);
+      const form = await storage.createApplicationForm(validatedData);
+      res.status(201).json(form);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid application form data" });
+    }
+  });
+
+  app.patch("/api/application-forms/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const form = await storage.updateApplicationForm(id, req.body);
+      if (!form) {
+        return res.status(404).json({ error: "Application form not found" });
+      }
+      res.json(form);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update application form" });
+    }
+  });
+
+  app.delete("/api/application-forms/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteApplicationForm(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete application form" });
+    }
+  });
+
+  // Application Form Fields
+  app.get("/api/application-forms/:formId/fields", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const formId = parseInt(req.params.formId);
+      const fields = await storage.getApplicationFormFields(formId);
+      res.json(fields);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch form fields" });
+    }
+  });
+
+  app.post("/api/application-forms/:formId/fields", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const formId = parseInt(req.params.formId);
+      const fieldData = { ...req.body, formId };
+      const validatedData = insertApplicationFormFieldSchema.parse(fieldData);
+      const field = await storage.createApplicationFormField(validatedData);
+      res.status(201).json(field);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid field data" });
+    }
+  });
+
+  app.patch("/api/application-form-fields/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const field = await storage.updateApplicationFormField(id, req.body);
+      if (!field) {
+        return res.status(404).json({ error: "Field not found" });
+      }
+      res.json(field);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update field" });
+    }
+  });
+
+  app.delete("/api/application-form-fields/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteApplicationFormField(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete field" });
+    }
+  });
+
+  app.put("/api/application-forms/:formId/fields", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const formId = parseInt(req.params.formId);
+      const fieldsData = req.body as Array<{ label: string; fieldType: string; isRequired: boolean; options?: string[]; sortOrder: number }>;
+      
+      await storage.deleteApplicationFormFieldsByFormId(formId);
+      
+      const createdFields = [];
+      for (const fieldData of fieldsData) {
+        const validatedData = insertApplicationFormFieldSchema.parse({ ...fieldData, formId });
+        const field = await storage.createApplicationFormField(validatedData);
+        createdFields.push(field);
+      }
+      
+      res.json(createdFields);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid fields data" });
+    }
+  });
+
+  // Applications
+  app.get("/api/applications", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const applications = await storage.getApplications();
+      res.json(applications);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch applications" });
+    }
+  });
+
+  app.get("/api/applications/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const application = await storage.getApplication(id);
+      if (!application) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+      const activityLog = await storage.getApplicationActivityLog(id);
+      res.json({ ...application, activityLog });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch application" });
+    }
+  });
+
+  app.patch("/api/applications/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const existingApplication = await storage.getApplication(id);
+      if (!existingApplication) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+      
+      const updateData = { ...req.body };
+      if (req.body.status && req.body.status !== existingApplication.status) {
+        updateData.reviewedById = req.session.userId;
+        updateData.reviewedAt = new Date();
+        
+        await storage.createApplicationActivityLog({
+          applicationId: id,
+          action: "Status changed",
+          previousStatus: existingApplication.status,
+          newStatus: req.body.status,
+          notes: req.body.statusNotes || null,
+          performedById: req.session.userId
+        });
+      }
+      
+      const application = await storage.updateApplication(id, updateData);
+      res.json(application);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update application" });
+    }
+  });
+
+  app.delete("/api/applications/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteApplication(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete application" });
+    }
+  });
+
+  app.post("/api/applications/:id/convert", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const application = await storage.getApplication(id);
+      if (!application) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+      
+      if (application.status !== "Approved") {
+        return res.status(400).json({ error: "Only approved applications can be converted" });
+      }
+      
+      const property = await storage.getProperty(application.propertyId);
+      const unit = application.unitId ? await storage.getUnit(application.unitId) : null;
+      
+      const tenantData = {
+        name: application.applicantName,
+        email: application.applicantEmail,
+        property: property?.name || "Unknown",
+        unit: unit?.name || "Unknown",
+        leaseStart: req.body.leaseStart || new Date().toISOString().split('T')[0],
+        leaseEnd: req.body.leaseEnd || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        status: "Active"
+      };
+      
+      const tenant = await storage.createTenant(tenantData);
+      
+      await storage.updateApplication(id, { convertedTenantId: tenant.id });
+      
+      await storage.createApplicationActivityLog({
+        applicationId: id,
+        action: "Converted to tenant",
+        notes: `Created tenant record #${tenant.id}`,
+        performedById: req.session.userId
+      });
+      
+      res.json({ application, tenant });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to convert application" });
+    }
+  });
+
+  // Public Application Form (No auth required)
+  app.get("/api/public/application-forms/:shareToken", async (req, res) => {
+    try {
+      const { shareToken } = req.params;
+      const form = await storage.getApplicationFormByShareToken(shareToken);
+      
+      if (!form || !form.isPublished) {
+        return res.status(404).json({ error: "Application form not found or not published" });
+      }
+      
+      const fields = await storage.getApplicationFormFields(form.id);
+      const property = form.propertyId ? await storage.getProperty(form.propertyId) : null;
+      
+      res.json({
+        id: form.id,
+        name: form.name,
+        description: form.description,
+        propertyId: form.propertyId,
+        propertyName: property?.name || null,
+        fields
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch application form" });
+    }
+  });
+
+  app.post("/api/public/applications", async (req, res) => {
+    try {
+      const { shareToken, propertyId, unitId, applicantName, applicantEmail, applicantPhone, responses, files } = req.body;
+      
+      const form = await storage.getApplicationFormByShareToken(shareToken);
+      if (!form || !form.isPublished) {
+        return res.status(404).json({ error: "Application form not found or not published" });
+      }
+      
+      const applicationData = {
+        formId: form.id,
+        propertyId: propertyId || form.propertyId,
+        unitId: unitId || null,
+        applicantName,
+        applicantEmail,
+        applicantPhone: applicantPhone || null,
+        status: "New",
+        responses: JSON.stringify(responses),
+        files: files || null
+      };
+      
+      const validatedData = insertApplicationSchema.parse(applicationData);
+      const application = await storage.createApplication(validatedData);
+      
+      await storage.createApplicationActivityLog({
+        applicationId: application.id,
+        action: "Application submitted",
+        newStatus: "New",
+        notes: "Submitted via public application form"
+      });
+      
+      res.status(201).json({ success: true, applicationId: application.id });
+    } catch (error) {
+      res.status(400).json({ error: "Invalid application data" });
     }
   });
 
