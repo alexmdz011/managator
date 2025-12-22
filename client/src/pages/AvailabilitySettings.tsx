@@ -37,11 +37,19 @@ interface ScheduleItem {
 }
 
 export default function AvailabilitySettings() {
-  const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
+  const [schedules, setSchedules] = useState<ScheduleItem[]>(() => 
+    DAYS_OF_WEEK.map(day => ({
+      dayOfWeek: day.value,
+      startTime: '09:00',
+      endTime: '17:00',
+      isActive: day.value >= 1 && day.value <= 5
+    }))
+  );
   const [hasChanges, setHasChanges] = useState(false);
   const [blackoutDialogOpen, setBlackoutDialogOpen] = useState(false);
   const [newBlackoutDate, setNewBlackoutDate] = useState("");
   const [newBlackoutReason, setNewBlackoutReason] = useState("");
+  const [initialized, setInitialized] = useState(false);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -65,22 +73,18 @@ export default function AvailabilitySettings() {
   });
 
   useEffect(() => {
-    if (availability.length > 0) {
-      setSchedules(availability.map(a => ({
-        dayOfWeek: a.dayOfWeek,
-        startTime: a.startTime,
-        endTime: a.endTime,
-        isActive: a.isActive
-      })));
-    } else {
-      setSchedules(DAYS_OF_WEEK.map(day => ({
-        dayOfWeek: day.value,
-        startTime: '09:00',
-        endTime: '17:00',
-        isActive: day.value >= 1 && day.value <= 5
-      })));
+    if (!availabilityLoading && !initialized) {
+      if (availability.length > 0) {
+        setSchedules(availability.map(a => ({
+          dayOfWeek: a.dayOfWeek,
+          startTime: a.startTime,
+          endTime: a.endTime,
+          isActive: a.isActive
+        })));
+      }
+      setInitialized(true);
     }
-  }, [availability]);
+  }, [availability, availabilityLoading, initialized]);
 
   const saveAvailabilityMutation = useMutation({
     mutationFn: async (schedules: ScheduleItem[]) => {
