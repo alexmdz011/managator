@@ -4,7 +4,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
 import { storage } from "./storage";
-import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema, insertNotificationSchema, insertManagerAvailabilitySchema, insertManagerBlackoutDateSchema, insertShowingSchema, insertLeaseSchema, insertLeaseChargeSchema, insertLeasePaymentSchema, insertTerminationSchema } from "@shared/schema";
+import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema, insertNotificationSchema, insertManagerAvailabilitySchema, insertManagerBlackoutDateSchema, insertShowingSchema, insertLeaseSchema, insertLeaseChargeSchema, insertLeasePaymentSchema, insertTerminationSchema, insertTaskSchema, insertPaymentSchema, insertExpenseSchema } from "@shared/schema";
 import crypto from "crypto";
 import type { User } from "@shared/schema";
 import { z } from "zod";
@@ -2145,6 +2145,215 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete termination" });
+    }
+  });
+
+  // ========== TASKS ROUTES ==========
+  app.get("/api/tasks", requireAuth, async (req, res) => {
+    try {
+      let tasksList;
+      if (req.query.propertyId) {
+        tasksList = await storage.getTasksByProperty(parseInt(req.query.propertyId as string));
+      } else if (req.query.assigneeId) {
+        tasksList = await storage.getTasksByAssignee(parseInt(req.query.assigneeId as string));
+      } else if (req.query.status) {
+        tasksList = await storage.getTasksByStatus(req.query.status as string);
+      } else {
+        tasksList = await storage.getTasks();
+      }
+      res.json(tasksList);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch tasks" });
+    }
+  });
+
+  app.get("/api/tasks/:id", requireAuth, async (req, res) => {
+    try {
+      const task = await storage.getTask(parseInt(req.params.id));
+      if (!task) {
+        return res.status(404).json({ error: "Task not found" });
+      }
+      res.json(task);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch task" });
+    }
+  });
+
+  app.post("/api/tasks", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertTaskSchema.parse({
+        ...req.body,
+        createdById: req.session.userId
+      });
+      const task = await storage.createTask(validatedData);
+      res.status(201).json(task);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to create task" });
+    }
+  });
+
+  app.patch("/api/tasks/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const updateData = { ...req.body };
+      if (req.body.status === "Completed" && !req.body.completedDate) {
+        updateData.completedDate = new Date().toISOString().split('T')[0];
+      }
+      const task = await storage.updateTask(parseInt(req.params.id), updateData);
+      if (!task) {
+        return res.status(404).json({ error: "Task not found" });
+      }
+      res.json(task);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update task" });
+    }
+  });
+
+  app.delete("/api/tasks/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      await storage.deleteTask(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete task" });
+    }
+  });
+
+  // ========== PAYMENTS ROUTES ==========
+  app.get("/api/payments", requireAuth, async (req, res) => {
+    try {
+      let paymentsList;
+      if (req.query.propertyId) {
+        paymentsList = await storage.getPaymentsByProperty(parseInt(req.query.propertyId as string));
+      } else if (req.query.tenantId) {
+        paymentsList = await storage.getPaymentsByTenant(parseInt(req.query.tenantId as string));
+      } else if (req.query.status) {
+        paymentsList = await storage.getPaymentsByStatus(req.query.status as string);
+      } else {
+        paymentsList = await storage.getPayments();
+      }
+      res.json(paymentsList);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  app.get("/api/payments/:id", requireAuth, async (req, res) => {
+    try {
+      const payment = await storage.getPayment(parseInt(req.params.id));
+      if (!payment) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+      res.json(payment);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payment" });
+    }
+  });
+
+  app.post("/api/payments", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertPaymentSchema.parse({
+        ...req.body,
+        createdById: req.session.userId
+      });
+      const payment = await storage.createPayment(validatedData);
+      res.status(201).json(payment);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to create payment" });
+    }
+  });
+
+  app.patch("/api/payments/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const updateData = { ...req.body };
+      if (req.body.status === "Paid" && !req.body.paidDate) {
+        updateData.paidDate = new Date().toISOString().split('T')[0];
+        updateData.processedById = req.session.userId;
+      }
+      const payment = await storage.updatePayment(parseInt(req.params.id), updateData);
+      if (!payment) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+      res.json(payment);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update payment" });
+    }
+  });
+
+  app.delete("/api/payments/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      await storage.deletePayment(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete payment" });
+    }
+  });
+
+  // ========== EXPENSES ROUTES ==========
+  app.get("/api/expenses", requireAuth, async (req, res) => {
+    try {
+      let expensesList;
+      if (req.query.propertyId) {
+        expensesList = await storage.getExpensesByProperty(parseInt(req.query.propertyId as string));
+      } else if (req.query.vendorId) {
+        expensesList = await storage.getExpensesByVendor(parseInt(req.query.vendorId as string));
+      } else if (req.query.category) {
+        expensesList = await storage.getExpensesByCategory(req.query.category as string);
+      } else {
+        expensesList = await storage.getExpenses();
+      }
+      res.json(expensesList);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch expenses" });
+    }
+  });
+
+  app.get("/api/expenses/:id", requireAuth, async (req, res) => {
+    try {
+      const expense = await storage.getExpense(parseInt(req.params.id));
+      if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+      res.json(expense);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch expense" });
+    }
+  });
+
+  app.post("/api/expenses", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertExpenseSchema.parse({
+        ...req.body,
+        createdById: req.session.userId
+      });
+      const expense = await storage.createExpense(validatedData);
+      res.status(201).json(expense);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to create expense" });
+    }
+  });
+
+  app.patch("/api/expenses/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const updateData = { ...req.body };
+      if (req.body.paymentStatus === "Paid" && !req.body.approvedDate) {
+        updateData.approvedById = req.session.userId;
+        updateData.approvedDate = new Date().toISOString().split('T')[0];
+      }
+      const expense = await storage.updateExpense(parseInt(req.params.id), updateData);
+      if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+      res.json(expense);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update expense" });
+    }
+  });
+
+  app.delete("/api/expenses/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      await storage.deleteExpense(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete expense" });
     }
   });
 

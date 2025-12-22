@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { DatePicker } from "@/components/ui/date-picker";
 import { 
   Select,
   SelectContent,
@@ -346,11 +347,11 @@ export default function Leases() {
                     </div>
                     <div className="space-y-2">
                       <Label>Start Date *</Label>
-                      <Input type="date" value={createForm.startDate} onChange={(e) => setCreateForm(f => ({ ...f, startDate: e.target.value }))} data-testid="input-start-date" />
+                      <DatePicker value={createForm.startDate} onChange={(v) => setCreateForm(f => ({ ...f, startDate: v }))} placeholder="Select start date" />
                     </div>
                     <div className="space-y-2">
                       <Label>End Date *</Label>
-                      <Input type="date" value={createForm.endDate} onChange={(e) => setCreateForm(f => ({ ...f, endDate: e.target.value }))} data-testid="input-end-date" />
+                      <DatePicker value={createForm.endDate} onChange={(v) => setCreateForm(f => ({ ...f, endDate: v }))} placeholder="Select end date" />
                     </div>
                     <div className="space-y-2">
                       <Label>Status</Label>

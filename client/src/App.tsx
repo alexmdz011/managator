@@ -37,6 +37,9 @@ import PublicBooking from "@/pages/PublicBooking";
 import Leases from "@/pages/Leases";
 import Terminations from "@/pages/Terminations";
 import RentRoll from "@/pages/RentRoll";
+import Tasks from "@/pages/Tasks";
+import Payments from "@/pages/Payments";
+import Expenses from "@/pages/Expenses";
 
 // Portal Dashboards
 import OwnerDashboard from "@/pages/portals/OwnerDashboard";
@@ -256,6 +259,21 @@ function Router() {
       <Route path="/manager/rent-roll">
         <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
           <RentRoll />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/tasks">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Tasks />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/payments">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Payments />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/expenses">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Expenses />
         </ProtectedRoute>
       </Route>
 
