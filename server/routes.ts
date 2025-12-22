@@ -4,7 +4,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
 import { storage } from "./storage";
-import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema } from "@shared/schema";
+import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema } from "@shared/schema";
 import type { User } from "@shared/schema";
 import { z } from "zod";
 import { sendPasswordResetEmail } from "./email";
@@ -1135,6 +1135,118 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete inspection photo" });
+    }
+  });
+
+  // Violations
+  app.get("/api/violations", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const violations = await storage.getViolations();
+      res.json(violations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch violations" });
+    }
+  });
+
+  app.get("/api/violations/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const violation = await storage.getViolation(id);
+      if (!violation) {
+        return res.status(404).json({ error: "Violation not found" });
+      }
+      res.json(violation);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch violation" });
+    }
+  });
+
+  app.post("/api/violations", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertViolationSchema.parse(req.body);
+      const violation = await storage.createViolation(validatedData);
+      res.status(201).json(violation);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid violation data" });
+    }
+  });
+
+  app.patch("/api/violations/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const violation = await storage.updateViolation(id, req.body);
+      if (!violation) {
+        return res.status(404).json({ error: "Violation not found" });
+      }
+      res.json(violation);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update violation" });
+    }
+  });
+
+  app.delete("/api/violations/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteViolation(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete violation" });
+    }
+  });
+
+  // Complaints
+  app.get("/api/complaints", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const complaints = await storage.getComplaints();
+      res.json(complaints);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch complaints" });
+    }
+  });
+
+  app.get("/api/complaints/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const complaint = await storage.getComplaint(id);
+      if (!complaint) {
+        return res.status(404).json({ error: "Complaint not found" });
+      }
+      res.json(complaint);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch complaint" });
+    }
+  });
+
+  app.post("/api/complaints", requireRole("manager", "superadmin", "tenant"), async (req, res) => {
+    try {
+      const validatedData = insertComplaintSchema.parse(req.body);
+      const complaint = await storage.createComplaint(validatedData);
+      res.status(201).json(complaint);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid complaint data" });
+    }
+  });
+
+  app.patch("/api/complaints/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const complaint = await storage.updateComplaint(id, req.body);
+      if (!complaint) {
+        return res.status(404).json({ error: "Complaint not found" });
+      }
+      res.json(complaint);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update complaint" });
+    }
+  });
+
+  app.delete("/api/complaints/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteComplaint(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete complaint" });
     }
   });
 
