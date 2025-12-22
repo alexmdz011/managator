@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -14,7 +14,9 @@ import {
   type Announcement, type InsertAnnouncement,
   type Inspection, type InsertInspection,
   type InspectionItem, type InsertInspectionItem,
-  type InspectionPhoto, type InsertInspectionPhoto
+  type InspectionPhoto, type InsertInspectionPhoto,
+  type Violation, type InsertViolation,
+  type Complaint, type InsertComplaint
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt } from "drizzle-orm";
@@ -134,6 +136,23 @@ export interface IStorage {
   getInspectionPhotos(inspectionId: number): Promise<InspectionPhoto[]>;
   createInspectionPhoto(photo: InsertInspectionPhoto): Promise<InspectionPhoto>;
   deleteInspectionPhoto(id: number): Promise<void>;
+
+  // Violations
+  getViolations(): Promise<Violation[]>;
+  getViolation(id: number): Promise<Violation | undefined>;
+  getViolationsByProperty(propertyId: number): Promise<Violation[]>;
+  createViolation(violation: InsertViolation): Promise<Violation>;
+  updateViolation(id: number, violation: Partial<InsertViolation>): Promise<Violation | undefined>;
+  deleteViolation(id: number): Promise<void>;
+
+  // Complaints
+  getComplaints(): Promise<Complaint[]>;
+  getComplaint(id: number): Promise<Complaint | undefined>;
+  getComplaintsByProperty(propertyId: number): Promise<Complaint[]>;
+  getComplaintsByTenant(tenantId: number): Promise<Complaint[]>;
+  createComplaint(complaint: InsertComplaint): Promise<Complaint>;
+  updateComplaint(id: number, complaint: Partial<InsertComplaint>): Promise<Complaint | undefined>;
+  deleteComplaint(id: number): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -646,6 +665,80 @@ export class DatabaseStorage implements IStorage {
 
   async deleteInspectionPhoto(id: number): Promise<void> {
     await db.delete(inspectionPhotos).where(eq(inspectionPhotos.id, id));
+  }
+
+  // Violations
+  async getViolations(): Promise<Violation[]> {
+    return await db.select().from(violations);
+  }
+
+  async getViolation(id: number): Promise<Violation | undefined> {
+    const [violation] = await db.select().from(violations).where(eq(violations.id, id));
+    return violation || undefined;
+  }
+
+  async getViolationsByProperty(propertyId: number): Promise<Violation[]> {
+    return await db.select().from(violations).where(eq(violations.propertyId, propertyId));
+  }
+
+  async createViolation(insertViolation: InsertViolation): Promise<Violation> {
+    const [violation] = await db
+      .insert(violations)
+      .values(insertViolation)
+      .returning();
+    return violation;
+  }
+
+  async updateViolation(id: number, updateData: Partial<InsertViolation>): Promise<Violation | undefined> {
+    const [violation] = await db
+      .update(violations)
+      .set(updateData)
+      .where(eq(violations.id, id))
+      .returning();
+    return violation || undefined;
+  }
+
+  async deleteViolation(id: number): Promise<void> {
+    await db.delete(violations).where(eq(violations.id, id));
+  }
+
+  // Complaints
+  async getComplaints(): Promise<Complaint[]> {
+    return await db.select().from(complaints);
+  }
+
+  async getComplaint(id: number): Promise<Complaint | undefined> {
+    const [complaint] = await db.select().from(complaints).where(eq(complaints.id, id));
+    return complaint || undefined;
+  }
+
+  async getComplaintsByProperty(propertyId: number): Promise<Complaint[]> {
+    return await db.select().from(complaints).where(eq(complaints.propertyId, propertyId));
+  }
+
+  async getComplaintsByTenant(tenantId: number): Promise<Complaint[]> {
+    return await db.select().from(complaints).where(eq(complaints.tenantId, tenantId));
+  }
+
+  async createComplaint(insertComplaint: InsertComplaint): Promise<Complaint> {
+    const [complaint] = await db
+      .insert(complaints)
+      .values(insertComplaint)
+      .returning();
+    return complaint;
+  }
+
+  async updateComplaint(id: number, updateData: Partial<InsertComplaint>): Promise<Complaint | undefined> {
+    const [complaint] = await db
+      .update(complaints)
+      .set(updateData)
+      .where(eq(complaints.id, id))
+      .returning();
+    return complaint || undefined;
+  }
+
+  async deleteComplaint(id: number): Promise<void> {
+    await db.delete(complaints).where(eq(complaints.id, id));
   }
 }
 
