@@ -37,7 +37,7 @@ import {
   Moon,
   Sun
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -60,6 +60,9 @@ import { useAuth } from "@/lib/auth";
 
 import logoDark from "@/assets/logo-website.png";
 import logoLight from "@/assets/logo-website-light.png";
+
+const SIDEBAR_SCROLL_KEY = "sidebar-scroll-position";
+const SIDEBAR_COLLAPSED_KEY = "sidebar-collapsed-groups";
 
 const navItems = [
   {
@@ -129,6 +132,46 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { theme, setTheme } = useTheme();
   const { user, logout } = useAuth();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleGroup = useCallback((title: string) => {
+    setCollapsedGroups(prev => {
+      const updated = { ...prev, [title]: !prev[title] };
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(updated));
+      return updated;
+    });
+  }, []);
+
+  useEffect(() => {
+    const viewport = scrollRef.current?.querySelector('[data-radix-scroll-area-viewport]') as HTMLElement | null;
+    if (viewport) {
+      const savedScroll = sessionStorage.getItem(SIDEBAR_SCROLL_KEY);
+      if (savedScroll) {
+        viewport.scrollTop = parseInt(savedScroll, 10);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const viewport = scrollRef.current?.querySelector('[data-radix-scroll-area-viewport]') as HTMLElement | null;
+    if (!viewport) return;
+
+    const handleScroll = () => {
+      sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(viewport.scrollTop));
+    };
+
+    viewport.addEventListener('scroll', handleScroll);
+    return () => viewport.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -137,8 +180,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
-      {/* Sidebar - Reduced width by ~20% (w-64 is 16rem/256px -> w-[200px]) */}
-      {/* Sidebar - Dark Gradient Background */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col glass-sidebar md:flex text-sidebar-foreground">
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
           <img 
@@ -147,38 +188,51 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             className="h-7 w-auto mr-2 pt-[6px] pb-[6px] pl-[6px] pr-[6px]" 
           />
         </div>
-        <ScrollArea className="flex-1 py-4">
-          <nav className="space-y-6 px-3">
-            {navItems.map((group) => (
-              <div key={group.title}>
-                <h3 className="mb-2 px-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  {group.title}
-                </h3>
-                <div className="space-y-1">
-                  {group.items.map((item) => {
-                    const isActive = location === item.href;
-                    return (
-                      <Link 
-                        key={item.href} 
-                        href={item.href}
-                        className={cn(
-                          "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
-                          isActive
-                            ? "bg-primary/10 text-primary"
-                            : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                        )}
-                      >
-                        <item.icon className="h-4 w-4 shrink-0" />
-                        <span className="truncate">{item.title}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+        <ScrollArea className="flex-1 py-4" ref={scrollRef}>
+          <nav className="space-y-4 px-3">
+            {navItems.map((group) => {
+              const isCollapsed = collapsedGroups[group.title] ?? false;
+              const hasActiveItem = group.items.some(item => location === item.href);
+              
+              return (
+                <Collapsible 
+                  key={group.title} 
+                  open={!isCollapsed}
+                  onOpenChange={() => toggleGroup(group.title)}
+                >
+                  <CollapsibleTrigger className="flex w-full items-center justify-between px-2 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground transition-colors group">
+                    <span className={cn(hasActiveItem && isCollapsed && "text-primary")}>{group.title}</span>
+                    {isCollapsed ? (
+                      <ChevronRight className="h-3 w-3 transition-transform" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3 transition-transform" />
+                    )}
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="space-y-1 mt-1">
+                    {group.items.map((item) => {
+                      const isActive = location === item.href;
+                      return (
+                        <Link 
+                          key={item.href} 
+                          href={item.href}
+                          className={cn(
+                            "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
+                            isActive
+                              ? "bg-primary/10 text-primary"
+                              : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                          )}
+                        >
+                          <item.icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{item.title}</span>
+                        </Link>
+                      );
+                    })}
+                  </CollapsibleContent>
+                </Collapsible>
+              );
+            })}
           </nav>
         </ScrollArea>
-        {/* Removed user profile from bottom */}
       </aside>
 
       {/* Main Content - Adjusted margin left to match new sidebar width */}
