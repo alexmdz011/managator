@@ -858,3 +858,180 @@ export const managerBlackoutDatesRelations = relations(managerBlackoutDates, ({ 
     references: [users.id],
   }),
 }));
+
+// Leases table
+export const leases = pgTable("leases", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  propertyId: integer("property_id").notNull().references(() => properties.id),
+  unitId: integer("unit_id").notNull().references(() => units.id),
+  tenantId: integer("tenant_id").references(() => tenants.id),
+  tenantName: text("tenant_name").notNull(),
+  tenantEmail: text("tenant_email").notNull(),
+  tenantPhone: text("tenant_phone"),
+  leaseType: text("lease_type").notNull().default("Fixed"), // Fixed, Month-to-Month
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date").notNull(),
+  monthlyRent: integer("monthly_rent").notNull(),
+  securityDeposit: integer("security_deposit").default(0),
+  rentDueDay: integer("rent_due_day").default(1),
+  lateFee: integer("late_fee").default(0),
+  lateFeeGracePeriod: integer("late_fee_grace_period").default(5),
+  status: text("status").notNull().default("Active"), // Draft, Pending, Active, Expired, Terminated
+  autoRenew: boolean("auto_renew").default(false),
+  renewalTermMonths: integer("renewal_term_months").default(12),
+  notes: text("notes"),
+  signedDate: text("signed_date"),
+  moveInDate: text("move_in_date"),
+  moveOutDate: text("move_out_date"),
+  documents: text("documents").array(),
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertLeaseSchema = createInsertSchema(leases).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertLease = z.infer<typeof insertLeaseSchema>;
+export type Lease = typeof leases.$inferSelect;
+
+// Lease Charges (recurring and one-time charges)
+export const leaseCharges = pgTable("lease_charges", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  leaseId: integer("lease_id").notNull().references(() => leases.id),
+  name: text("name").notNull(),
+  amount: integer("amount").notNull(),
+  type: text("type").notNull().default("recurring"), // recurring, one-time
+  frequency: text("frequency").default("monthly"), // monthly, quarterly, annually (for recurring)
+  startDate: text("start_date"),
+  endDate: text("end_date"),
+  isActive: boolean("is_active").default(true),
+});
+
+export const insertLeaseChargeSchema = createInsertSchema(leaseCharges).omit({
+  id: true,
+});
+
+export type InsertLeaseCharge = z.infer<typeof insertLeaseChargeSchema>;
+export type LeaseCharge = typeof leaseCharges.$inferSelect;
+
+// Lease Payments
+export const leasePayments = pgTable("lease_payments", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  leaseId: integer("lease_id").notNull().references(() => leases.id),
+  amount: integer("amount").notNull(),
+  dueDate: text("due_date").notNull(),
+  paidDate: text("paid_date"),
+  paidAmount: integer("paid_amount").default(0),
+  status: text("status").notNull().default("Due"), // Due, Partial, Paid, Late, Waived
+  paymentMethod: text("payment_method"), // Cash, Check, ACH, Credit Card, etc.
+  transactionId: text("transaction_id"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertLeasePaymentSchema = createInsertSchema(leasePayments).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertLeasePayment = z.infer<typeof insertLeasePaymentSchema>;
+export type LeasePayment = typeof leasePayments.$inferSelect;
+
+// Terminations table
+export const terminations = pgTable("terminations", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  leaseId: integer("lease_id").notNull().references(() => leases.id),
+  propertyId: integer("property_id").notNull().references(() => properties.id),
+  unitId: integer("unit_id").notNull().references(() => units.id),
+  tenantName: text("tenant_name").notNull(),
+  requestType: text("request_type").notNull().default("Tenant"), // Tenant, Landlord, Mutual
+  requestDate: text("request_date").notNull(),
+  effectiveDate: text("effective_date").notNull(),
+  reason: text("reason").notNull(), // End of Lease, Job Relocation, Purchase Home, Non-Payment, Lease Violation, Other
+  reasonDetails: text("reason_details"),
+  status: text("status").notNull().default("Pending"), // Pending, Approved, Denied, Completed, Cancelled
+  forwardingAddress: text("forwarding_address"),
+  moveOutInspectionDate: text("move_out_inspection_date"),
+  moveOutInspectionNotes: text("move_out_inspection_notes"),
+  securityDepositRefund: integer("security_deposit_refund"),
+  deductions: text("deductions"), // JSON string for deduction items
+  finalSettlementAmount: integer("final_settlement_amount"),
+  settlementDate: text("settlement_date"),
+  approvedById: integer("approved_by_id").references(() => users.id),
+  approvedDate: text("approved_date"),
+  notes: text("notes"),
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertTerminationSchema = createInsertSchema(terminations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTermination = z.infer<typeof insertTerminationSchema>;
+export type Termination = typeof terminations.$inferSelect;
+
+// Leases relations
+export const leasesRelations = relations(leases, ({ one, many }) => ({
+  property: one(properties, {
+    fields: [leases.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [leases.unitId],
+    references: [units.id],
+  }),
+  tenant: one(tenants, {
+    fields: [leases.tenantId],
+    references: [tenants.id],
+  }),
+  createdBy: one(users, {
+    fields: [leases.createdById],
+    references: [users.id],
+  }),
+  charges: many(leaseCharges),
+  payments: many(leasePayments),
+  terminations: many(terminations),
+}));
+
+export const leaseChargesRelations = relations(leaseCharges, ({ one }) => ({
+  lease: one(leases, {
+    fields: [leaseCharges.leaseId],
+    references: [leases.id],
+  }),
+}));
+
+export const leasePaymentsRelations = relations(leasePayments, ({ one }) => ({
+  lease: one(leases, {
+    fields: [leasePayments.leaseId],
+    references: [leases.id],
+  }),
+}));
+
+export const terminationsRelations = relations(terminations, ({ one }) => ({
+  lease: one(leases, {
+    fields: [terminations.leaseId],
+    references: [leases.id],
+  }),
+  property: one(properties, {
+    fields: [terminations.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [terminations.unitId],
+    references: [units.id],
+  }),
+  approvedBy: one(users, {
+    fields: [terminations.approvedById],
+    references: [users.id],
+  }),
+  createdBy: one(users, {
+    fields: [terminations.createdById],
+    references: [users.id],
+  }),
+}));
