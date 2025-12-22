@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -20,7 +20,11 @@ import {
   type ApplicationForm, type InsertApplicationForm,
   type ApplicationFormField, type InsertApplicationFormField,
   type Application, type InsertApplication,
-  type ApplicationActivityLog, type InsertApplicationActivityLog
+  type ApplicationActivityLog, type InsertApplicationActivityLog,
+  type Notification, type InsertNotification,
+  type ManagerAvailability, type InsertManagerAvailability,
+  type ManagerBlackoutDate, type InsertManagerBlackoutDate,
+  type Showing, type InsertShowing
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt } from "drizzle-orm";
@@ -185,6 +189,36 @@ export interface IStorage {
   // Application Activity Log
   getApplicationActivityLog(applicationId: number): Promise<ApplicationActivityLog[]>;
   createApplicationActivityLog(log: InsertApplicationActivityLog): Promise<ApplicationActivityLog>;
+
+  // Notifications
+  getNotifications(userId?: number): Promise<Notification[]>;
+  getUnreadNotifications(userId?: number): Promise<Notification[]>;
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  markNotificationRead(id: number): Promise<void>;
+  markAllNotificationsRead(userId: number): Promise<void>;
+  deleteNotification(id: number): Promise<void>;
+
+  // Manager Availability
+  getManagerAvailability(managerId: number): Promise<ManagerAvailability[]>;
+  createManagerAvailability(availability: InsertManagerAvailability): Promise<ManagerAvailability>;
+  updateManagerAvailability(id: number, availability: Partial<InsertManagerAvailability>): Promise<ManagerAvailability | undefined>;
+  deleteManagerAvailability(id: number): Promise<void>;
+  deleteManagerAvailabilityByManager(managerId: number): Promise<void>;
+
+  // Manager Blackout Dates
+  getManagerBlackoutDates(managerId: number): Promise<ManagerBlackoutDate[]>;
+  createManagerBlackoutDate(blackoutDate: InsertManagerBlackoutDate): Promise<ManagerBlackoutDate>;
+  deleteManagerBlackoutDate(id: number): Promise<void>;
+
+  // Showings
+  getShowings(): Promise<Showing[]>;
+  getShowing(id: number): Promise<Showing | undefined>;
+  getShowingsByProperty(propertyId: number): Promise<Showing[]>;
+  getShowingsByManager(managerId: number): Promise<Showing[]>;
+  getShowingsByDate(date: string): Promise<Showing[]>;
+  createShowing(showing: InsertShowing): Promise<Showing>;
+  updateShowing(id: number, showing: Partial<InsertShowing>): Promise<Showing | undefined>;
+  deleteShowing(id: number): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -889,6 +923,131 @@ export class DatabaseStorage implements IStorage {
       .values(insertLog)
       .returning();
     return log;
+  }
+
+  // Notifications
+  async getNotifications(userId?: number): Promise<Notification[]> {
+    if (userId) {
+      return await db.select().from(notifications).where(eq(notifications.userId, userId));
+    }
+    return await db.select().from(notifications);
+  }
+
+  async getUnreadNotifications(userId?: number): Promise<Notification[]> {
+    if (userId) {
+      return await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
+    }
+    return await db.select().from(notifications).where(eq(notifications.isRead, false));
+  }
+
+  async createNotification(insertNotification: InsertNotification): Promise<Notification> {
+    const [notification] = await db
+      .insert(notifications)
+      .values(insertNotification)
+      .returning();
+    return notification;
+  }
+
+  async markNotificationRead(id: number): Promise<void> {
+    await db.update(notifications).set({ isRead: true }).where(eq(notifications.id, id));
+  }
+
+  async markAllNotificationsRead(userId: number): Promise<void> {
+    await db.update(notifications).set({ isRead: true }).where(eq(notifications.userId, userId));
+  }
+
+  async deleteNotification(id: number): Promise<void> {
+    await db.delete(notifications).where(eq(notifications.id, id));
+  }
+
+  // Manager Availability
+  async getManagerAvailability(managerId: number): Promise<ManagerAvailability[]> {
+    return await db.select().from(managerAvailability).where(eq(managerAvailability.managerId, managerId));
+  }
+
+  async createManagerAvailability(insertAvailability: InsertManagerAvailability): Promise<ManagerAvailability> {
+    const [availability] = await db
+      .insert(managerAvailability)
+      .values(insertAvailability)
+      .returning();
+    return availability;
+  }
+
+  async updateManagerAvailability(id: number, updateData: Partial<InsertManagerAvailability>): Promise<ManagerAvailability | undefined> {
+    const [availability] = await db
+      .update(managerAvailability)
+      .set(updateData)
+      .where(eq(managerAvailability.id, id))
+      .returning();
+    return availability || undefined;
+  }
+
+  async deleteManagerAvailability(id: number): Promise<void> {
+    await db.delete(managerAvailability).where(eq(managerAvailability.id, id));
+  }
+
+  async deleteManagerAvailabilityByManager(managerId: number): Promise<void> {
+    await db.delete(managerAvailability).where(eq(managerAvailability.managerId, managerId));
+  }
+
+  // Manager Blackout Dates
+  async getManagerBlackoutDates(managerId: number): Promise<ManagerBlackoutDate[]> {
+    return await db.select().from(managerBlackoutDates).where(eq(managerBlackoutDates.managerId, managerId));
+  }
+
+  async createManagerBlackoutDate(insertBlackoutDate: InsertManagerBlackoutDate): Promise<ManagerBlackoutDate> {
+    const [blackoutDate] = await db
+      .insert(managerBlackoutDates)
+      .values(insertBlackoutDate)
+      .returning();
+    return blackoutDate;
+  }
+
+  async deleteManagerBlackoutDate(id: number): Promise<void> {
+    await db.delete(managerBlackoutDates).where(eq(managerBlackoutDates.id, id));
+  }
+
+  // Showings
+  async getShowings(): Promise<Showing[]> {
+    return await db.select().from(showings);
+  }
+
+  async getShowing(id: number): Promise<Showing | undefined> {
+    const [showing] = await db.select().from(showings).where(eq(showings.id, id));
+    return showing || undefined;
+  }
+
+  async getShowingsByProperty(propertyId: number): Promise<Showing[]> {
+    return await db.select().from(showings).where(eq(showings.propertyId, propertyId));
+  }
+
+  async getShowingsByManager(managerId: number): Promise<Showing[]> {
+    return await db.select().from(showings).where(eq(showings.managerId, managerId));
+  }
+
+  async getShowingsByDate(date: string): Promise<Showing[]> {
+    return await db.select().from(showings).where(eq(showings.scheduledDate, date));
+  }
+
+  async createShowing(insertShowing: InsertShowing): Promise<Showing> {
+    const [showing] = await db
+      .insert(showings)
+      .values(insertShowing)
+      .returning();
+    return showing;
+  }
+
+  async updateShowing(id: number, updateData: Partial<InsertShowing>): Promise<Showing | undefined> {
+    const [showing] = await db
+      .update(showings)
+      .set(updateData)
+      .where(eq(showings.id, id))
+      .returning();
+    return showing || undefined;
+  }
+
+  async deleteShowing(id: number): Promise<void> {
+    await db.delete(showings).where(eq(showings.id, id));
   }
 }
 

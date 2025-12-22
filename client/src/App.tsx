@@ -30,6 +30,10 @@ import Complaints from "@/pages/Complaints";
 import ApplicationForms from "@/pages/ApplicationForms";
 import Applications from "@/pages/Applications";
 import PublicApplicationForm from "@/pages/PublicApplicationForm";
+import Notifications from "@/pages/Notifications";
+import Showings from "@/pages/Showings";
+import AvailabilitySettings from "@/pages/AvailabilitySettings";
+import PublicBooking from "@/pages/PublicBooking";
 
 // Portal Dashboards
 import OwnerDashboard from "@/pages/portals/OwnerDashboard";
@@ -118,6 +122,7 @@ function Router() {
       {/* Public Routes */}
       <Route path="/login" component={Login} />
       <Route path="/apply/:shareToken" component={PublicApplicationForm} />
+      <Route path="/book" component={PublicBooking} />
       
       {/* Root redirect based on auth */}
       <Route path="/">
@@ -218,6 +223,21 @@ function Router() {
       <Route path="/manager/applications">
         <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
           <Applications />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/notifications">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Notifications />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/showings">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Showings />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/availability">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <AvailabilitySettings />
         </ProtectedRoute>
       </Route>
 
