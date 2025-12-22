@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -24,7 +24,11 @@ import {
   type Notification, type InsertNotification,
   type ManagerAvailability, type InsertManagerAvailability,
   type ManagerBlackoutDate, type InsertManagerBlackoutDate,
-  type Showing, type InsertShowing
+  type Showing, type InsertShowing,
+  type Lease, type InsertLease,
+  type LeaseCharge, type InsertLeaseCharge,
+  type LeasePayment, type InsertLeasePayment,
+  type Termination, type InsertTermination
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt } from "drizzle-orm";
@@ -219,6 +223,39 @@ export interface IStorage {
   createShowing(showing: InsertShowing): Promise<Showing>;
   updateShowing(id: number, showing: Partial<InsertShowing>): Promise<Showing | undefined>;
   deleteShowing(id: number): Promise<void>;
+
+  // Leases
+  getLeases(): Promise<Lease[]>;
+  getLease(id: number): Promise<Lease | undefined>;
+  getLeasesByProperty(propertyId: number): Promise<Lease[]>;
+  getLeasesByUnit(unitId: number): Promise<Lease[]>;
+  getLeasesByStatus(status: string): Promise<Lease[]>;
+  createLease(lease: InsertLease): Promise<Lease>;
+  updateLease(id: number, lease: Partial<InsertLease>): Promise<Lease | undefined>;
+  deleteLease(id: number): Promise<void>;
+
+  // Lease Charges
+  getLeaseCharges(leaseId: number): Promise<LeaseCharge[]>;
+  createLeaseCharge(charge: InsertLeaseCharge): Promise<LeaseCharge>;
+  updateLeaseCharge(id: number, charge: Partial<InsertLeaseCharge>): Promise<LeaseCharge | undefined>;
+  deleteLeaseCharge(id: number): Promise<void>;
+
+  // Lease Payments
+  getLeasePayments(leaseId: number): Promise<LeasePayment[]>;
+  getAllLeasePayments(): Promise<LeasePayment[]>;
+  createLeasePayment(payment: InsertLeasePayment): Promise<LeasePayment>;
+  updateLeasePayment(id: number, payment: Partial<InsertLeasePayment>): Promise<LeasePayment | undefined>;
+  deleteLeasePayment(id: number): Promise<void>;
+
+  // Terminations
+  getTerminations(): Promise<Termination[]>;
+  getTermination(id: number): Promise<Termination | undefined>;
+  getTerminationsByLease(leaseId: number): Promise<Termination[]>;
+  getTerminationsByProperty(propertyId: number): Promise<Termination[]>;
+  getTerminationsByStatus(status: string): Promise<Termination[]>;
+  createTermination(termination: InsertTermination): Promise<Termination>;
+  updateTermination(id: number, termination: Partial<InsertTermination>): Promise<Termination | undefined>;
+  deleteTermination(id: number): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -1048,6 +1085,148 @@ export class DatabaseStorage implements IStorage {
 
   async deleteShowing(id: number): Promise<void> {
     await db.delete(showings).where(eq(showings.id, id));
+  }
+
+  // Leases
+  async getLeases(): Promise<Lease[]> {
+    return await db.select().from(leases);
+  }
+
+  async getLease(id: number): Promise<Lease | undefined> {
+    const [lease] = await db.select().from(leases).where(eq(leases.id, id));
+    return lease || undefined;
+  }
+
+  async getLeasesByProperty(propertyId: number): Promise<Lease[]> {
+    return await db.select().from(leases).where(eq(leases.propertyId, propertyId));
+  }
+
+  async getLeasesByUnit(unitId: number): Promise<Lease[]> {
+    return await db.select().from(leases).where(eq(leases.unitId, unitId));
+  }
+
+  async getLeasesByStatus(status: string): Promise<Lease[]> {
+    return await db.select().from(leases).where(eq(leases.status, status));
+  }
+
+  async createLease(insertLease: InsertLease): Promise<Lease> {
+    const [lease] = await db
+      .insert(leases)
+      .values(insertLease)
+      .returning();
+    return lease;
+  }
+
+  async updateLease(id: number, updateData: Partial<InsertLease>): Promise<Lease | undefined> {
+    const [lease] = await db
+      .update(leases)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(leases.id, id))
+      .returning();
+    return lease || undefined;
+  }
+
+  async deleteLease(id: number): Promise<void> {
+    await db.delete(leases).where(eq(leases.id, id));
+  }
+
+  // Lease Charges
+  async getLeaseCharges(leaseId: number): Promise<LeaseCharge[]> {
+    return await db.select().from(leaseCharges).where(eq(leaseCharges.leaseId, leaseId));
+  }
+
+  async createLeaseCharge(insertCharge: InsertLeaseCharge): Promise<LeaseCharge> {
+    const [charge] = await db
+      .insert(leaseCharges)
+      .values(insertCharge)
+      .returning();
+    return charge;
+  }
+
+  async updateLeaseCharge(id: number, updateData: Partial<InsertLeaseCharge>): Promise<LeaseCharge | undefined> {
+    const [charge] = await db
+      .update(leaseCharges)
+      .set(updateData)
+      .where(eq(leaseCharges.id, id))
+      .returning();
+    return charge || undefined;
+  }
+
+  async deleteLeaseCharge(id: number): Promise<void> {
+    await db.delete(leaseCharges).where(eq(leaseCharges.id, id));
+  }
+
+  // Lease Payments
+  async getLeasePayments(leaseId: number): Promise<LeasePayment[]> {
+    return await db.select().from(leasePayments).where(eq(leasePayments.leaseId, leaseId));
+  }
+
+  async getAllLeasePayments(): Promise<LeasePayment[]> {
+    return await db.select().from(leasePayments);
+  }
+
+  async createLeasePayment(insertPayment: InsertLeasePayment): Promise<LeasePayment> {
+    const [payment] = await db
+      .insert(leasePayments)
+      .values(insertPayment)
+      .returning();
+    return payment;
+  }
+
+  async updateLeasePayment(id: number, updateData: Partial<InsertLeasePayment>): Promise<LeasePayment | undefined> {
+    const [payment] = await db
+      .update(leasePayments)
+      .set(updateData)
+      .where(eq(leasePayments.id, id))
+      .returning();
+    return payment || undefined;
+  }
+
+  async deleteLeasePayment(id: number): Promise<void> {
+    await db.delete(leasePayments).where(eq(leasePayments.id, id));
+  }
+
+  // Terminations
+  async getTerminations(): Promise<Termination[]> {
+    return await db.select().from(terminations);
+  }
+
+  async getTermination(id: number): Promise<Termination | undefined> {
+    const [termination] = await db.select().from(terminations).where(eq(terminations.id, id));
+    return termination || undefined;
+  }
+
+  async getTerminationsByLease(leaseId: number): Promise<Termination[]> {
+    return await db.select().from(terminations).where(eq(terminations.leaseId, leaseId));
+  }
+
+  async getTerminationsByProperty(propertyId: number): Promise<Termination[]> {
+    return await db.select().from(terminations).where(eq(terminations.propertyId, propertyId));
+  }
+
+  async getTerminationsByStatus(status: string): Promise<Termination[]> {
+    return await db.select().from(terminations).where(eq(terminations.status, status));
+  }
+
+  async createTermination(insertTermination: InsertTermination): Promise<Termination> {
+    const [termination] = await db
+      .insert(terminations)
+      .values(insertTermination)
+      .returning();
+    return termination;
+  }
+
+  async updateTermination(id: number, updateData: Partial<InsertTermination>): Promise<Termination | undefined> {
+    const [termination] = await db
+      .update(terminations)
+      .set(updateData)
+      .where(eq(terminations.id, id))
+      .returning();
+    return termination || undefined;
+  }
+
+  async deleteTermination(id: number): Promise<void> {
+    await db.delete(terminations).where(eq(terminations.id, id));
   }
 }
 
