@@ -517,3 +517,92 @@ export const inspectionPhotosRelations = relations(inspectionPhotos, ({ one }) =
     references: [inspectionItems.id],
   }),
 }));
+
+// Violations table
+export const violations = pgTable("violations", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  propertyId: integer("property_id").notNull().references(() => properties.id),
+  unitId: integer("unit_id").references(() => units.id),
+  tenantId: integer("tenant_id").references(() => tenants.id),
+  title: text("title").notNull(),
+  description: text("description"),
+  dateIssued: text("date_issued").notNull(),
+  status: text("status").notNull().default("Open"), // Open, Resolved
+  attachments: text("attachments").array(),
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  resolvedAt: timestamp("resolved_at"),
+});
+
+export const insertViolationSchema = createInsertSchema(violations).omit({
+  id: true,
+  createdAt: true,
+  resolvedAt: true,
+});
+
+export type InsertViolation = z.infer<typeof insertViolationSchema>;
+export type Violation = typeof violations.$inferSelect;
+
+export const violationsRelations = relations(violations, ({ one }) => ({
+  property: one(properties, {
+    fields: [violations.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [violations.unitId],
+    references: [units.id],
+  }),
+  tenant: one(tenants, {
+    fields: [violations.tenantId],
+    references: [tenants.id],
+  }),
+  createdBy: one(users, {
+    fields: [violations.createdById],
+    references: [users.id],
+  }),
+}));
+
+// Complaints table
+export const complaints = pgTable("complaints", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  tenantId: integer("tenant_id").notNull().references(() => tenants.id),
+  propertyId: integer("property_id").notNull().references(() => properties.id),
+  unitId: integer("unit_id").references(() => units.id),
+  category: text("category").notNull(), // Noise, Neighbor, Maintenance, Billing, Other
+  description: text("description").notNull(),
+  priority: text("priority").notNull().default("Normal"), // Low, Normal, High
+  status: text("status").notNull().default("New"), // New, In Progress, Resolved
+  internalNotes: text("internal_notes"),
+  attachments: text("attachments").array(),
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  resolvedAt: timestamp("resolved_at"),
+});
+
+export const insertComplaintSchema = createInsertSchema(complaints).omit({
+  id: true,
+  createdAt: true,
+  resolvedAt: true,
+});
+
+export type InsertComplaint = z.infer<typeof insertComplaintSchema>;
+export type Complaint = typeof complaints.$inferSelect;
+
+export const complaintsRelations = relations(complaints, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [complaints.tenantId],
+    references: [tenants.id],
+  }),
+  property: one(properties, {
+    fields: [complaints.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [complaints.unitId],
+    references: [units.id],
+  }),
+  createdBy: one(users, {
+    fields: [complaints.createdById],
+    references: [users.id],
+  }),
+}));
