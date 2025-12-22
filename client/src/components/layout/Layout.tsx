@@ -85,7 +85,8 @@ const navItems = [
     title: "Leasing",
     items: [
       { title: "Applications", href: "/manager/applications", icon: FileText },
-      { title: "Showings", href: "/manager/showings", icon: Users },
+      { title: "Showings", href: "/manager/showings", icon: Calendar },
+      { title: "Availability", href: "/manager/availability", icon: Settings },
       { title: "Leases", href: "/manager/leases", icon: Key },
       { title: "Terminations", href: "/manager/terminations", icon: FileX },
       { title: "Rent Roll", href: "/manager/rent-roll", icon: ScrollText },
@@ -197,9 +198,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <Inbox className="h-5 w-5" />
               </Link>
             </Button>
-            <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground">
-              <Bell className="h-5 w-5" />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />
+            <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
+              <Link href="/manager/notifications">
+                <Bell className="h-5 w-5" />
+                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />
+              </Link>
             </Button>
             <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
               <Link href="/manager/settings">

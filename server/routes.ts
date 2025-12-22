@@ -4,7 +4,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
 import { storage } from "./storage";
-import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema } from "@shared/schema";
+import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema, insertNotificationSchema, insertManagerAvailabilitySchema, insertManagerBlackoutDateSchema, insertShowingSchema } from "@shared/schema";
 import crypto from "crypto";
 import type { User } from "@shared/schema";
 import { z } from "zod";
@@ -1542,6 +1542,359 @@ export async function registerRoutes(
       res.status(201).json({ success: true, applicationId: application.id });
     } catch (error) {
       res.status(400).json({ error: "Invalid application data" });
+    }
+  });
+
+  // Notifications Routes
+  app.get("/api/notifications", requireAuth, async (req, res) => {
+    try {
+      const notifications = await storage.getNotifications(req.session.userId);
+      res.json(notifications);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  app.get("/api/notifications/unread", requireAuth, async (req, res) => {
+    try {
+      const notifications = await storage.getUnreadNotifications(req.session.userId);
+      res.json(notifications);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  app.patch("/api/notifications/:id/read", requireAuth, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.markNotificationRead(id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to mark notification as read" });
+    }
+  });
+
+  app.post("/api/notifications/mark-all-read", requireAuth, async (req, res) => {
+    try {
+      await storage.markAllNotificationsRead(req.session.userId!);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to mark notifications as read" });
+    }
+  });
+
+  app.delete("/api/notifications/:id", requireAuth, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteNotification(id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete notification" });
+    }
+  });
+
+  // Manager Availability Routes
+  app.get("/api/availability", requireAuth, async (req, res) => {
+    try {
+      const managerId = req.query.managerId ? parseInt(req.query.managerId as string) : req.session.userId!;
+      const availability = await storage.getManagerAvailability(managerId);
+      res.json(availability);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch availability" });
+    }
+  });
+
+  app.post("/api/availability", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertManagerAvailabilitySchema.parse({
+        ...req.body,
+        managerId: req.body.managerId || req.session.userId
+      });
+      const availability = await storage.createManagerAvailability(validatedData);
+      res.status(201).json(availability);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid availability data" });
+    }
+  });
+
+  app.put("/api/availability", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const managerId = req.body.managerId || req.session.userId!;
+      await storage.deleteManagerAvailabilityByManager(managerId);
+      
+      const schedules = req.body.schedules || [];
+      const created = [];
+      
+      for (const schedule of schedules) {
+        const validatedData = insertManagerAvailabilitySchema.parse({
+          ...schedule,
+          managerId
+        });
+        const availability = await storage.createManagerAvailability(validatedData);
+        created.push(availability);
+      }
+      
+      res.json(created);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid availability data" });
+    }
+  });
+
+  app.patch("/api/availability/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const availability = await storage.updateManagerAvailability(id, req.body);
+      if (!availability) {
+        return res.status(404).json({ error: "Availability not found" });
+      }
+      res.json(availability);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update availability" });
+    }
+  });
+
+  app.delete("/api/availability/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteManagerAvailability(id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete availability" });
+    }
+  });
+
+  // Manager Blackout Dates Routes
+  app.get("/api/blackout-dates", requireAuth, async (req, res) => {
+    try {
+      const managerId = req.query.managerId ? parseInt(req.query.managerId as string) : req.session.userId!;
+      const blackoutDates = await storage.getManagerBlackoutDates(managerId);
+      res.json(blackoutDates);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch blackout dates" });
+    }
+  });
+
+  app.post("/api/blackout-dates", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertManagerBlackoutDateSchema.parse({
+        ...req.body,
+        managerId: req.body.managerId || req.session.userId
+      });
+      const blackoutDate = await storage.createManagerBlackoutDate(validatedData);
+      res.status(201).json(blackoutDate);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid blackout date data" });
+    }
+  });
+
+  app.delete("/api/blackout-dates/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteManagerBlackoutDate(id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete blackout date" });
+    }
+  });
+
+  // Showings Routes
+  app.get("/api/showings", requireAuth, async (req, res) => {
+    try {
+      let showings;
+      if (req.query.propertyId) {
+        showings = await storage.getShowingsByProperty(parseInt(req.query.propertyId as string));
+      } else if (req.query.managerId) {
+        showings = await storage.getShowingsByManager(parseInt(req.query.managerId as string));
+      } else if (req.query.date) {
+        showings = await storage.getShowingsByDate(req.query.date as string);
+      } else {
+        showings = await storage.getShowings();
+      }
+      res.json(showings);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch showings" });
+    }
+  });
+
+  app.get("/api/showings/:id", requireAuth, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const showing = await storage.getShowing(id);
+      if (!showing) {
+        return res.status(404).json({ error: "Showing not found" });
+      }
+      res.json(showing);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch showing" });
+    }
+  });
+
+  app.post("/api/showings", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertShowingSchema.parse(req.body);
+      const showing = await storage.createShowing(validatedData);
+      
+      await storage.createNotification({
+        userId: showing.managerId || null,
+        type: "create",
+        entityType: "showing",
+        entityId: showing.id,
+        title: "New Showing Scheduled",
+        message: `A showing for ${showing.prospectName} has been scheduled.`,
+        isRead: false
+      });
+      
+      res.status(201).json(showing);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid showing data" });
+    }
+  });
+
+  app.patch("/api/showings/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const showing = await storage.updateShowing(id, req.body);
+      if (!showing) {
+        return res.status(404).json({ error: "Showing not found" });
+      }
+      res.json(showing);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update showing" });
+    }
+  });
+
+  app.delete("/api/showings/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const showing = await storage.getShowing(id);
+      if (showing) {
+        await storage.createNotification({
+          userId: showing.managerId || null,
+          type: "delete",
+          entityType: "showing",
+          entityId: id,
+          title: "Showing Cancelled",
+          message: `The showing for ${showing.prospectName} has been cancelled.`,
+          isRead: false
+        });
+      }
+      await storage.deleteShowing(id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete showing" });
+    }
+  });
+
+  // Public Booking Routes (No auth required)
+  app.get("/api/public/properties", async (req, res) => {
+    try {
+      const properties = await storage.getProperties();
+      res.json(properties.filter(p => p.status === "Active"));
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch properties" });
+    }
+  });
+
+  app.get("/api/public/properties/:propertyId/units", async (req, res) => {
+    try {
+      const propertyId = parseInt(req.params.propertyId);
+      const units = await storage.getUnitsByProperty(propertyId);
+      res.json(units.filter(u => u.status === "Vacant" || u.status === "Available"));
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch units" });
+    }
+  });
+
+  app.get("/api/public/availability/:managerId", async (req, res) => {
+    try {
+      const managerId = parseInt(req.params.managerId);
+      const availability = await storage.getManagerAvailability(managerId);
+      const blackoutDates = await storage.getManagerBlackoutDates(managerId);
+      const existingShowings = await storage.getShowingsByManager(managerId);
+      
+      res.json({ availability, blackoutDates, existingShowings });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch availability" });
+    }
+  });
+
+  app.post("/api/public/showings", async (req, res) => {
+    try {
+      const { propertyId, unitId, managerId, showingType, scheduledDate, scheduledTime, prospectName, prospectEmail, prospectPhone, prospectNotes } = req.body;
+      
+      const showingData = {
+        propertyId,
+        unitId: unitId || null,
+        managerId: managerId || null,
+        showingType: showingType || "in-person",
+        status: scheduledDate && scheduledTime ? "Scheduled" : "New",
+        scheduledDate: scheduledDate || null,
+        scheduledTime: scheduledTime || null,
+        prospectName,
+        prospectEmail,
+        prospectPhone: prospectPhone || null,
+        prospectNotes: prospectNotes || null,
+        internalNotes: null
+      };
+      
+      const validatedData = insertShowingSchema.parse(showingData);
+      const showing = await storage.createShowing(validatedData);
+      
+      if (showing.managerId) {
+        await storage.createNotification({
+          userId: showing.managerId,
+          type: "create",
+          entityType: "showing",
+          entityId: showing.id,
+          title: "New Showing Booked",
+          message: `${showing.prospectName} has booked a ${showing.showingType} showing for ${showing.scheduledDate} at ${showing.scheduledTime}.`,
+          isRead: false
+        });
+      }
+      
+      res.status(201).json({ success: true, showingId: showing.id });
+    } catch (error) {
+      res.status(400).json({ error: "Invalid showing data" });
+    }
+  });
+
+  // Get managers for public booking (returns managers for a property)
+  app.get("/api/public/properties/:propertyId/managers", async (req, res) => {
+    try {
+      const propertyId = parseInt(req.params.propertyId);
+      const property = await storage.getProperty(propertyId);
+      
+      if (!property) {
+        return res.status(404).json({ error: "Property not found" });
+      }
+      
+      const managers = [];
+      
+      if (property.managerId) {
+        const manager = await storage.getUser(property.managerId);
+        if (manager) {
+          managers.push({
+            id: manager.id,
+            firstName: manager.firstName,
+            lastName: manager.lastName
+          });
+        }
+      }
+      
+      if (managers.length === 0) {
+        const allManagers = await storage.getUsersByRole("manager");
+        for (const m of allManagers.slice(0, 3)) {
+          managers.push({
+            id: m.id,
+            firstName: m.firstName,
+            lastName: m.lastName
+          });
+        }
+      }
+      
+      res.json(managers);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch managers" });
     }
   });
 

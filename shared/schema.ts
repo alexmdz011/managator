@@ -749,3 +749,112 @@ export const applicationActivityLogRelations = relations(applicationActivityLog,
     references: [users.id],
   }),
 }));
+
+// Notifications table
+export const notifications = pgTable("notifications", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  userId: integer("user_id").references(() => users.id),
+  type: text("type").notNull(), // 'create', 'update', 'delete'
+  entityType: text("entity_type").notNull(), // 'property', 'unit', 'tenant', 'maintenance', etc.
+  entityId: integer("entity_id"),
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;
+
+// Manager Availability table (weekly schedule)
+export const managerAvailability = pgTable("manager_availability", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  managerId: integer("manager_id").notNull().references(() => users.id),
+  dayOfWeek: integer("day_of_week").notNull(), // 0=Sunday, 1=Monday, etc.
+  startTime: text("start_time").notNull(), // HH:MM format
+  endTime: text("end_time").notNull(), // HH:MM format
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const insertManagerAvailabilitySchema = createInsertSchema(managerAvailability).omit({
+  id: true,
+});
+
+export type InsertManagerAvailability = z.infer<typeof insertManagerAvailabilitySchema>;
+export type ManagerAvailability = typeof managerAvailability.$inferSelect;
+
+// Manager Blackout Dates table
+export const managerBlackoutDates = pgTable("manager_blackout_dates", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  managerId: integer("manager_id").notNull().references(() => users.id),
+  date: text("date").notNull(), // YYYY-MM-DD format
+  reason: text("reason"),
+});
+
+export const insertManagerBlackoutDateSchema = createInsertSchema(managerBlackoutDates).omit({
+  id: true,
+});
+
+export type InsertManagerBlackoutDate = z.infer<typeof insertManagerBlackoutDateSchema>;
+export type ManagerBlackoutDate = typeof managerBlackoutDates.$inferSelect;
+
+// Showings table
+export const showings = pgTable("showings", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  propertyId: integer("property_id").notNull().references(() => properties.id),
+  unitId: integer("unit_id").references(() => units.id),
+  managerId: integer("manager_id").references(() => users.id),
+  showingType: text("showing_type").notNull().default("in-person"), // 'in-person' or 'virtual'
+  status: text("status").notNull().default("New"), // 'New', 'Scheduled', 'Completed', 'No-Show', 'Cancelled'
+  scheduledDate: text("scheduled_date"), // YYYY-MM-DD format
+  scheduledTime: text("scheduled_time"), // HH:MM format
+  prospectName: text("prospect_name").notNull(),
+  prospectEmail: text("prospect_email").notNull(),
+  prospectPhone: text("prospect_phone"),
+  prospectNotes: text("prospect_notes"),
+  internalNotes: text("internal_notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertShowingSchema = createInsertSchema(showings).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertShowing = z.infer<typeof insertShowingSchema>;
+export type Showing = typeof showings.$inferSelect;
+
+// Showings relations
+export const showingsRelations = relations(showings, ({ one }) => ({
+  property: one(properties, {
+    fields: [showings.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [showings.unitId],
+    references: [units.id],
+  }),
+  manager: one(users, {
+    fields: [showings.managerId],
+    references: [users.id],
+  }),
+}));
+
+export const managerAvailabilityRelations = relations(managerAvailability, ({ one }) => ({
+  manager: one(users, {
+    fields: [managerAvailability.managerId],
+    references: [users.id],
+  }),
+}));
+
+export const managerBlackoutDatesRelations = relations(managerBlackoutDates, ({ one }) => ({
+  manager: one(users, {
+    fields: [managerBlackoutDates.managerId],
+    references: [users.id],
+  }),
+}));

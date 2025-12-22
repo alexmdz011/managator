@@ -3,6 +3,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { 
   Select,
   SelectContent,
@@ -11,7 +13,8 @@ import {
   SelectValue, 
 } from "@/components/ui/select";
 import { 
-  Search, ArrowLeft, MoreHorizontal, Trash2, Eye, CheckCircle2, XCircle, Archive, UserPlus, Clock
+  Search, ArrowLeft, MoreHorizontal, Trash2, Eye, CheckCircle2, XCircle, Archive, UserPlus, Clock, 
+  Plus, Save, Edit2, FileText, Copy, ChevronUp, ChevronDown, X
 } from "lucide-react";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -41,9 +44,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import type { Application, ApplicationActivityLog, Property, Unit, ApplicationForm } from "@shared/schema";
+import type { Application, ApplicationActivityLog, Property, Unit, ApplicationForm, ApplicationFormField } from "@shared/schema";
 
-type ViewMode = 'list' | 'detail';
+type ViewMode = 'list' | 'detail' | 'form-create' | 'form-edit';
 
 interface ApplicationWithLog extends Application {
   activityLog?: ApplicationActivityLog[];
@@ -51,10 +54,49 @@ interface ApplicationWithLog extends Application {
 
 const STATUS_OPTIONS = ['New', 'Approved', 'Rejected', 'Archived'];
 
+const FIELD_TYPES = [
+  { value: 'text', label: 'Text' },
+  { value: 'email', label: 'Email' },
+  { value: 'phone', label: 'Phone' },
+  { value: 'number', label: 'Number' },
+  { value: 'date', label: 'Date' },
+  { value: 'dropdown', label: 'Dropdown' },
+  { value: 'checkbox', label: 'Checkbox' },
+  { value: 'file', label: 'File Upload' },
+];
+
+interface FormField {
+  id?: number;
+  label: string;
+  fieldType: string;
+  isRequired: boolean;
+  options: string[];
+  sortOrder: number;
+}
+
+const initialFormData = {
+  name: "",
+  description: "",
+  propertyId: null as number | null,
+  isPublished: false,
+};
+
+const defaultFields: FormField[] = [
+  { label: "Full Name", fieldType: "text", isRequired: true, options: [], sortOrder: 0 },
+  { label: "Email", fieldType: "email", isRequired: true, options: [], sortOrder: 1 },
+  { label: "Phone", fieldType: "phone", isRequired: true, options: [], sortOrder: 2 },
+  { label: "Date of Birth", fieldType: "date", isRequired: false, options: [], sortOrder: 3 },
+  { label: "Employment Status", fieldType: "dropdown", isRequired: true, options: ["Employed", "Self-Employed", "Unemployed", "Student", "Retired"], sortOrder: 4 },
+  { label: "Monthly Income", fieldType: "number", isRequired: true, options: [], sortOrder: 5 },
+  { label: "ID Document", fieldType: "file", isRequired: true, options: [], sortOrder: 6 },
+];
+
 export default function Applications() {
+  const [mainTab, setMainTab] = useState<'submissions' | 'forms'>('submissions');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [selectedApplication, setSelectedApplication] = useState<ApplicationWithLog | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [formSearchQuery, setFormSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [propertyFilter, setPropertyFilter] = useState<string>("all");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -62,6 +104,16 @@ export default function Applications() {
   const [convertDialogOpen, setConvertDialogOpen] = useState(false);
   const [leaseStart, setLeaseStart] = useState(new Date().toISOString().split('T')[0]);
   const [leaseEnd, setLeaseEnd] = useState(new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
+  
+  const [editingFormId, setEditingFormId] = useState<number | null>(null);
+  const [formData, setFormData] = useState(initialFormData);
+  const [fields, setFields] = useState<FormField[]>([]);
+  const [formDeleteDialogOpen, setFormDeleteDialogOpen] = useState(false);
+  const [formToDelete, setFormToDelete] = useState<number | null>(null);
+  const [newFieldDialogOpen, setNewFieldDialogOpen] = useState(false);
+  const [editingFieldIndex, setEditingFieldIndex] = useState<number | null>(null);
+  const [fieldForm, setFieldForm] = useState<FormField>({ label: "", fieldType: "text", isRequired: false, options: [], sortOrder: 0 });
+  const [optionInput, setOptionInput] = useState("");
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -93,7 +145,7 @@ export default function Applications() {
     }
   });
 
-  const { data: forms = [] } = useQuery<ApplicationForm[]>({
+  const { data: forms = [], isLoading: formsLoading } = useQuery<ApplicationForm[]>({
     queryKey: ['/api/application-forms'],
     queryFn: async () => {
       const res = await fetch('/api/application-forms', { credentials: 'include' });
@@ -154,7 +206,7 @@ export default function Applications() {
       if (!res.ok) throw new Error('Failed to convert application');
       return res.json();
     },
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/applications'] });
       queryClient.invalidateQueries({ queryKey: ['/api/tenants'] });
       toast({ title: "Application converted to tenant" });
@@ -164,6 +216,76 @@ export default function Applications() {
       }
     },
     onError: () => toast({ title: "Failed to convert application", variant: "destructive" })
+  });
+
+  const createFormMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      const res = await fetch('/api/application-forms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create form');
+      return res.json();
+    },
+    onSuccess: async (form) => {
+      if (fields.length > 0) {
+        await fetch(`/api/application-forms/${form.id}/fields`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(fields),
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['/api/application-forms'] });
+      toast({ title: "Application form created" });
+      setViewMode('list');
+      resetFormBuilder();
+    },
+    onError: () => toast({ title: "Failed to create form", variant: "destructive" })
+  });
+
+  const updateFormMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<typeof formData> }) => {
+      const res = await fetch(`/api/application-forms/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update form');
+      return res.json();
+    },
+    onSuccess: async (form) => {
+      await fetch(`/api/application-forms/${form.id}/fields`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(fields),
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/application-forms'] });
+      toast({ title: "Application form updated" });
+      setViewMode('list');
+      resetFormBuilder();
+    },
+    onError: () => toast({ title: "Failed to update form", variant: "destructive" })
+  });
+
+  const deleteFormMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/application-forms/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to delete form');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/application-forms'] });
+      toast({ title: "Application form deleted" });
+      setFormDeleteDialogOpen(false);
+    },
+    onError: () => toast({ title: "Failed to delete form", variant: "destructive" })
   });
 
   const fetchApplicationDetail = async (id: number) => {
@@ -179,13 +301,122 @@ export default function Applications() {
     setViewMode('detail');
   };
 
-  const getPropertyName = (propertyId: number) => {
+  const resetFormBuilder = () => {
+    setFormData(initialFormData);
+    setFields([]);
+    setEditingFormId(null);
+  };
+
+  const handleCreateForm = () => {
+    setFormData(initialFormData);
+    setFields([...defaultFields]);
+    setViewMode('form-create');
+  };
+
+  const handleEditForm = async (id: number) => {
+    const res = await fetch(`/api/application-forms/${id}`, { credentials: 'include' });
+    if (res.ok) {
+      const form = await res.json();
+      setFormData({
+        name: form.name,
+        description: form.description || "",
+        propertyId: form.propertyId,
+        isPublished: form.isPublished,
+      });
+      setFields(form.fields?.map((f: ApplicationFormField, i: number) => ({
+        id: f.id,
+        label: f.label,
+        fieldType: f.fieldType,
+        isRequired: f.isRequired,
+        options: f.options || [],
+        sortOrder: i,
+      })) || []);
+      setEditingFormId(id);
+      setViewMode('form-edit');
+    }
+  };
+
+  const handleSaveForm = () => {
+    if (!formData.name) {
+      toast({ title: "Please enter a form name", variant: "destructive" });
+      return;
+    }
+    if (viewMode === 'form-create') {
+      createFormMutation.mutate(formData);
+    } else if (editingFormId) {
+      updateFormMutation.mutate({ id: editingFormId, data: formData });
+    }
+  };
+
+  const handleAddField = () => {
+    setFieldForm({ label: "", fieldType: "text", isRequired: false, options: [], sortOrder: fields.length });
+    setEditingFieldIndex(null);
+    setNewFieldDialogOpen(true);
+  };
+
+  const handleEditField = (index: number) => {
+    setFieldForm({ ...fields[index] });
+    setEditingFieldIndex(index);
+    setNewFieldDialogOpen(true);
+  };
+
+  const handleSaveField = () => {
+    if (!fieldForm.label) {
+      toast({ title: "Please enter a field label", variant: "destructive" });
+      return;
+    }
+    if (editingFieldIndex !== null) {
+      const updated = [...fields];
+      updated[editingFieldIndex] = { ...fieldForm, sortOrder: editingFieldIndex };
+      setFields(updated);
+    } else {
+      setFields([...fields, { ...fieldForm, sortOrder: fields.length }]);
+    }
+    setNewFieldDialogOpen(false);
+    setOptionInput("");
+  };
+
+  const handleDeleteField = (index: number) => {
+    setFields(fields.filter((_, i) => i !== index).map((f, i) => ({ ...f, sortOrder: i })));
+  };
+
+  const handleAddOption = () => {
+    if (optionInput.trim()) {
+      setFieldForm({ ...fieldForm, options: [...fieldForm.options, optionInput.trim()] });
+      setOptionInput("");
+    }
+  };
+
+  const handleRemoveOption = (index: number) => {
+    setFieldForm({ ...fieldForm, options: fieldForm.options.filter((_, i) => i !== index) });
+  };
+
+  const moveField = (index: number, direction: 'up' | 'down') => {
+    if (direction === 'up' && index > 0) {
+      const updated = [...fields];
+      [updated[index - 1], updated[index]] = [updated[index], updated[index - 1]];
+      setFields(updated.map((f, i) => ({ ...f, sortOrder: i })));
+    } else if (direction === 'down' && index < fields.length - 1) {
+      const updated = [...fields];
+      [updated[index], updated[index + 1]] = [updated[index + 1], updated[index]];
+      setFields(updated.map((f, i) => ({ ...f, sortOrder: i })));
+    }
+  };
+
+  const copyShareLink = (shareToken: string) => {
+    const url = `${window.location.origin}/apply/${shareToken}`;
+    navigator.clipboard.writeText(url);
+    toast({ title: "Link copied to clipboard" });
+  };
+
+  const getPropertyName = (propertyId: number | null) => {
+    if (!propertyId) return "All Properties";
     return properties.find(p => p.id === propertyId)?.name || "Unknown";
   };
 
   const getUnitName = (unitId: number | null) => {
     if (!unitId) return "-";
-    return units.find(u => u.id === unitId)?.name || "Unknown";
+    return units.find(u => u.id === unitId)?.number || "Unknown";
   };
 
   const getFormName = (formId: number) => {
@@ -228,6 +459,10 @@ export default function Applications() {
     const matchesProperty = propertyFilter === 'all' || app.propertyId.toString() === propertyFilter;
     return matchesSearch && matchesStatus && matchesProperty;
   });
+
+  const filteredForms = forms.filter(form => 
+    form.name.toLowerCase().includes(formSearchQuery.toLowerCase())
+  );
 
   const statusCounts = {
     all: applications.length,
@@ -485,148 +720,518 @@ export default function Applications() {
     );
   }
 
-  return (
-    <Layout>
-      <div className="space-y-6" data-testid="applications-list">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">Applications</h1>
-            <p className="text-sm text-muted-foreground">Review and manage tenant applications</p>
+  if (viewMode === 'form-create' || viewMode === 'form-edit') {
+    return (
+      <Layout>
+        <div className="space-y-6" data-testid="application-form-builder">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" onClick={() => { setViewMode('list'); resetFormBuilder(); }} data-testid="button-back">
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <h1 className="text-2xl font-semibold">{viewMode === 'form-create' ? 'Create Application Form' : 'Edit Application Form'}</h1>
+              <p className="text-sm text-muted-foreground">Configure form settings and fields</p>
+            </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-[1fr,400px]">
+            <div className="space-y-6">
+              <Card className="glass-card">
+                <CardHeader>
+                  <CardTitle>Form Settings</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Form Name</Label>
+                    <Input
+                      id="name"
+                      placeholder="e.g. General Application Form"
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      data-testid="input-form-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="description">Description</Label>
+                    <Textarea
+                      id="description"
+                      placeholder="Optional description for applicants"
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      data-testid="input-form-description"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Property</Label>
+                    <Select
+                      value={formData.propertyId?.toString() || "all"}
+                      onValueChange={(value) => setFormData({ ...formData, propertyId: value === "all" ? null : parseInt(value) })}
+                    >
+                      <SelectTrigger data-testid="select-property">
+                        <SelectValue placeholder="Select property" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Properties</SelectItem>
+                        {properties.map(property => (
+                          <SelectItem key={property.id} value={property.id.toString()}>
+                            {property.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label>Published</Label>
+                      <p className="text-xs text-muted-foreground">Make form available for submissions</p>
+                    </div>
+                    <Switch
+                      checked={formData.isPublished}
+                      onCheckedChange={(checked) => setFormData({ ...formData, isPublished: checked })}
+                      data-testid="switch-published"
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="glass-card">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle>Form Fields</CardTitle>
+                    <CardDescription>Add and arrange form fields</CardDescription>
+                  </div>
+                  <Button size="sm" onClick={handleAddField} data-testid="button-add-field">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Field
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  {fields.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-8">No fields added yet</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {fields.map((field, index) => (
+                        <div
+                          key={index}
+                          className="flex items-center gap-3 p-3 rounded-lg border bg-card"
+                          data-testid={`field-item-${index}`}
+                        >
+                          <div className="flex flex-col">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-6 w-6"
+                              onClick={() => moveField(index, 'up')} 
+                              disabled={index === 0}
+                            >
+                              <ChevronUp className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-6 w-6"
+                              onClick={() => moveField(index, 'down')} 
+                              disabled={index === fields.length - 1}
+                            >
+                              <ChevronDown className="h-4 w-4" />
+                            </Button>
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-medium">{field.label}</p>
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                              <span className="capitalize">{field.fieldType}</span>
+                              {field.isRequired && <Badge variant="secondary" className="text-xs">Required</Badge>}
+                            </div>
+                          </div>
+                          <Button variant="ghost" size="icon" onClick={() => handleEditField(index)}>
+                            <Edit2 className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" onClick={() => handleDeleteField(index)}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="space-y-6">
+              <Card className="glass-card">
+                <CardHeader>
+                  <CardTitle>Preview</CardTitle>
+                  <CardDescription>How applicants will see the form</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {formData.name && <h3 className="font-semibold">{formData.name}</h3>}
+                  {formData.description && <p className="text-sm text-muted-foreground">{formData.description}</p>}
+                  <div className="space-y-3 pt-2">
+                    {fields.map((field, index) => (
+                      <div key={index} className="space-y-1">
+                        <Label className="text-xs">
+                          {field.label}
+                          {field.isRequired && <span className="text-destructive ml-1">*</span>}
+                        </Label>
+                        {field.fieldType === 'dropdown' ? (
+                          <Select disabled>
+                            <SelectTrigger className="h-8 text-xs">
+                              <SelectValue placeholder="Select..." />
+                            </SelectTrigger>
+                          </Select>
+                        ) : field.fieldType === 'checkbox' ? (
+                          <div className="flex items-center gap-2">
+                            <input type="checkbox" disabled className="h-4 w-4" />
+                            <span className="text-xs text-muted-foreground">Yes</span>
+                          </div>
+                        ) : field.fieldType === 'file' ? (
+                          <div className="border-2 border-dashed rounded-md p-2 text-center">
+                            <p className="text-xs text-muted-foreground">Click to upload</p>
+                          </div>
+                        ) : (
+                          <Input className="h-8 text-xs" placeholder={field.label} disabled />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => { setViewMode('list'); resetFormBuilder(); }} className="flex-1">
+                  Cancel
+                </Button>
+                <Button onClick={handleSaveForm} className="flex-1" data-testid="button-save-form">
+                  <Save className="h-4 w-4 mr-2" />
+                  Save Form
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+        <Dialog open={newFieldDialogOpen} onOpenChange={setNewFieldDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{editingFieldIndex !== null ? 'Edit Field' : 'Add Field'}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Label</Label>
+                <Input
+                  value={fieldForm.label}
+                  onChange={(e) => setFieldForm({ ...fieldForm, label: e.target.value })}
+                  placeholder="e.g. Full Name"
+                  data-testid="input-field-label"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Type</Label>
+                <Select
+                  value={fieldForm.fieldType}
+                  onValueChange={(value) => setFieldForm({ ...fieldForm, fieldType: value, options: [] })}
+                >
+                  <SelectTrigger data-testid="select-field-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FIELD_TYPES.map(type => (
+                      <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {fieldForm.fieldType === 'dropdown' && (
+                <div className="space-y-2">
+                  <Label>Options</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={optionInput}
+                      onChange={(e) => setOptionInput(e.target.value)}
+                      placeholder="Add option"
+                      onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddOption())}
+                    />
+                    <Button type="button" size="sm" onClick={handleAddOption}>Add</Button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {fieldForm.options.map((option, i) => (
+                      <Badge key={i} variant="secondary" className="flex items-center gap-1">
+                        {option}
+                        <button onClick={() => handleRemoveOption(i)}>
+                          <X className="h-3 w-3" />
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={fieldForm.isRequired}
+                  onCheckedChange={(checked) => setFieldForm({ ...fieldForm, isRequired: checked })}
+                />
+                <Label>Required field</Label>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setNewFieldDialogOpen(false)}>Cancel</Button>
+              <Button onClick={handleSaveField} data-testid="button-save-field">Save Field</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </Layout>
+    );
+  }
+
+  return (
+    <Layout>
+      <div className="space-y-6" data-testid="applications-page">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold">Applications</h1>
+            <p className="text-sm text-muted-foreground">Manage tenant applications and forms</p>
+          </div>
+        </div>
+
+        <Tabs value={mainTab} onValueChange={(v) => setMainTab(v as 'submissions' | 'forms')}>
           <TabsList>
-            <TabsTrigger value="all" data-testid="tab-all">
-              All ({statusCounts.all})
+            <TabsTrigger value="submissions" data-testid="tab-submissions">
+              Submissions
             </TabsTrigger>
-            <TabsTrigger value="New" data-testid="tab-new">
-              New ({statusCounts.New})
-            </TabsTrigger>
-            <TabsTrigger value="Approved" data-testid="tab-approved">
-              Approved ({statusCounts.Approved})
-            </TabsTrigger>
-            <TabsTrigger value="Rejected" data-testid="tab-rejected">
-              Rejected ({statusCounts.Rejected})
-            </TabsTrigger>
-            <TabsTrigger value="Archived" data-testid="tab-archived">
-              Archived ({statusCounts.Archived})
+            <TabsTrigger value="forms" data-testid="tab-forms">
+              Forms
             </TabsTrigger>
           </TabsList>
-        </Tabs>
 
-        <Card className="glass-card">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4 mb-6">
+          <TabsContent value="submissions" className="space-y-6 mt-6">
+            <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+              <TabsList>
+                <TabsTrigger value="all" data-testid="tab-all">
+                  All ({statusCounts.all})
+                </TabsTrigger>
+                <TabsTrigger value="New" data-testid="tab-new">
+                  New ({statusCounts.New})
+                </TabsTrigger>
+                <TabsTrigger value="Approved" data-testid="tab-approved">
+                  Approved ({statusCounts.Approved})
+                </TabsTrigger>
+                <TabsTrigger value="Rejected" data-testid="tab-rejected">
+                  Rejected ({statusCounts.Rejected})
+                </TabsTrigger>
+                <TabsTrigger value="Archived" data-testid="tab-archived">
+                  Archived ({statusCounts.Archived})
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+
+            <Card className="glass-card">
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="relative flex-1 max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by name or email..."
+                      className="pl-9"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      data-testid="input-search"
+                    />
+                  </div>
+                  <Select value={propertyFilter} onValueChange={setPropertyFilter}>
+                    <SelectTrigger className="w-[200px]" data-testid="filter-property">
+                      <SelectValue placeholder="All Properties" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Properties</SelectItem>
+                      {properties.map(property => (
+                        <SelectItem key={property.id} value={property.id.toString()}>
+                          {property.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {isLoading ? (
+                  <div className="text-center py-8 text-muted-foreground">Loading...</div>
+                ) : filteredApplications.length === 0 ? (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground">No applications found</p>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Applicant</TableHead>
+                        <TableHead>Property</TableHead>
+                        <TableHead>Unit</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Submitted</TableHead>
+                        <TableHead className="w-[100px]">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredApplications.map((app) => (
+                        <TableRow key={app.id} data-testid={`application-row-${app.id}`}>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium">{app.applicantName}</p>
+                              <p className="text-sm text-muted-foreground">{app.applicantEmail}</p>
+                            </div>
+                          </TableCell>
+                          <TableCell>{getPropertyName(app.propertyId)}</TableCell>
+                          <TableCell>{getUnitName(app.unitId)}</TableCell>
+                          <TableCell>
+                            <Badge variant={getStatusBadgeVariant(app.status)} className="flex items-center gap-1 w-fit">
+                              {getStatusIcon(app.status)}
+                              {app.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {app.submittedAt ? new Date(app.submittedAt).toLocaleDateString() : '-'}
+                          </TableCell>
+                          <TableCell>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" data-testid={`button-actions-${app.id}`}>
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => handleViewDetail(app.id)}>
+                                  <Eye className="h-4 w-4 mr-2" />
+                                  View Details
+                                </DropdownMenuItem>
+                                {app.status === 'New' && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onClick={() => updateStatusMutation.mutate({ id: app.id, status: 'Approved' })}>
+                                      <CheckCircle2 className="h-4 w-4 mr-2" />
+                                      Approve
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => updateStatusMutation.mutate({ id: app.id, status: 'Rejected' })}>
+                                      <XCircle className="h-4 w-4 mr-2" />
+                                      Reject
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  className="text-destructive"
+                                  onClick={() => {
+                                    setApplicationToDelete(app.id);
+                                    setDeleteDialogOpen(true);
+                                  }}
+                                >
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="forms" className="space-y-6 mt-6">
+            <div className="flex items-center justify-between">
               <div className="relative flex-1 max-w-sm">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search by name or email..."
+                  placeholder="Search forms..."
                   className="pl-9"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  data-testid="input-search"
+                  value={formSearchQuery}
+                  onChange={(e) => setFormSearchQuery(e.target.value)}
+                  data-testid="input-search-forms"
                 />
               </div>
-              <Select value={propertyFilter} onValueChange={setPropertyFilter}>
-                <SelectTrigger className="w-[200px]" data-testid="filter-property">
-                  <SelectValue placeholder="All Properties" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Properties</SelectItem>
-                  {properties.map(property => (
-                    <SelectItem key={property.id} value={property.id.toString()}>
-                      {property.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Button onClick={handleCreateForm} data-testid="button-create-form">
+                <Plus className="mr-2 h-4 w-4" />
+                Create Form
+              </Button>
             </div>
 
-            {isLoading ? (
-              <div className="text-center py-8 text-muted-foreground">Loading...</div>
-            ) : filteredApplications.length === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-muted-foreground">No applications found</p>
-              </div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Applicant</TableHead>
-                    <TableHead>Property</TableHead>
-                    <TableHead>Unit</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Submitted</TableHead>
-                    <TableHead className="w-[100px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredApplications.map((app) => (
-                    <TableRow key={app.id} data-testid={`application-row-${app.id}`}>
-                      <TableCell>
-                        <div>
-                          <p className="font-medium">{app.applicantName}</p>
-                          <p className="text-sm text-muted-foreground">{app.applicantEmail}</p>
-                        </div>
-                      </TableCell>
-                      <TableCell>{getPropertyName(app.propertyId)}</TableCell>
-                      <TableCell>{getUnitName(app.unitId)}</TableCell>
-                      <TableCell>
-                        <Badge variant={getStatusBadgeVariant(app.status)} className="flex items-center gap-1 w-fit">
-                          {getStatusIcon(app.status)}
-                          {app.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {app.submittedAt ? new Date(app.submittedAt).toLocaleDateString() : '-'}
-                      </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" data-testid={`button-actions-${app.id}`}>
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => handleViewDetail(app.id)}>
-                              <Eye className="h-4 w-4 mr-2" />
-                              View Details
-                            </DropdownMenuItem>
-                            {app.status === 'New' && (
-                              <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={() => updateStatusMutation.mutate({ id: app.id, status: 'Approved' })}>
-                                  <CheckCircle2 className="h-4 w-4 mr-2" />
-                                  Approve
+            <Card className="glass-card">
+              <CardContent className="pt-6">
+                {formsLoading ? (
+                  <div className="text-center py-8 text-muted-foreground">Loading...</div>
+                ) : filteredForms.length === 0 ? (
+                  <div className="text-center py-8">
+                    <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                    <p className="text-muted-foreground">No application forms yet</p>
+                    <Button onClick={handleCreateForm} variant="outline" className="mt-4">
+                      Create your first form
+                    </Button>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Form Name</TableHead>
+                        <TableHead>Property</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Created</TableHead>
+                        <TableHead className="w-[100px]">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredForms.map((form) => (
+                        <TableRow key={form.id} data-testid={`form-row-${form.id}`}>
+                          <TableCell className="font-medium">{form.name}</TableCell>
+                          <TableCell>{getPropertyName(form.propertyId)}</TableCell>
+                          <TableCell>
+                            <Badge variant={form.isPublished ? "default" : "secondary"}>
+                              {form.isPublished ? "Published" : "Draft"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {form.createdAt ? new Date(form.createdAt).toLocaleDateString() : '-'}
+                          </TableCell>
+                          <TableCell>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" data-testid={`button-form-actions-${form.id}`}>
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => handleEditForm(form.id)}>
+                                  <Edit2 className="h-4 w-4 mr-2" />
+                                  Edit
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => updateStatusMutation.mutate({ id: app.id, status: 'Rejected' })}>
-                                  <XCircle className="h-4 w-4 mr-2" />
-                                  Reject
+                                {form.isPublished && (
+                                  <DropdownMenuItem onClick={() => copyShareLink(form.shareToken)}>
+                                    <Copy className="h-4 w-4 mr-2" />
+                                    Copy Link
+                                  </DropdownMenuItem>
+                                )}
+                                <DropdownMenuItem
+                                  className="text-destructive"
+                                  onClick={() => {
+                                    setFormToDelete(form.id);
+                                    setFormDeleteDialogOpen(true);
+                                  }}
+                                >
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Delete
                                 </DropdownMenuItem>
-                              </>
-                            )}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-destructive"
-                              onClick={() => {
-                                setApplicationToDelete(app.id);
-                                setDeleteDialogOpen(true);
-                              }}
-                            >
-                              <Trash2 className="h-4 w-4 mr-2" />
-                              Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
 
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
@@ -643,6 +1248,27 @@ export default function Applications() {
               variant="destructive"
               onClick={() => applicationToDelete && deleteMutation.mutate(applicationToDelete)}
               data-testid="button-confirm-delete"
+            >
+              Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={formDeleteDialogOpen} onOpenChange={setFormDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Application Form</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete this form? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFormDeleteDialogOpen(false)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => formToDelete && deleteFormMutation.mutate(formToDelete)}
+              data-testid="button-confirm-form-delete"
             >
               Delete
             </Button>
