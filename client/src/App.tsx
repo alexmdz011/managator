@@ -27,6 +27,9 @@ import Announcements from "@/pages/Announcements";
 import Inspections from "@/pages/Inspections";
 import Violations from "@/pages/Violations";
 import Complaints from "@/pages/Complaints";
+import ApplicationForms from "@/pages/ApplicationForms";
+import Applications from "@/pages/Applications";
+import PublicApplicationForm from "@/pages/PublicApplicationForm";
 
 // Portal Dashboards
 import OwnerDashboard from "@/pages/portals/OwnerDashboard";
@@ -114,6 +117,7 @@ function Router() {
     <Switch>
       {/* Public Routes */}
       <Route path="/login" component={Login} />
+      <Route path="/apply/:shareToken" component={PublicApplicationForm} />
       
       {/* Root redirect based on auth */}
       <Route path="/">
@@ -204,6 +208,16 @@ function Router() {
       <Route path="/manager/complaints">
         <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
           <Complaints />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/application-forms">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <ApplicationForms />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/applications">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Applications />
         </ProtectedRoute>
       </Route>
 
