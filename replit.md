@@ -180,6 +180,28 @@ Property and unit inspections with checklist and photo documentation. Features:
 - API: `/api/inspections` (CRUD), `/api/inspections/:id/items`, `/api/inspections/:id/photos`
 - Manager Portal: `/manager/inspections`
 
+### Violations Module
+Track property and tenant violations. Features:
+- Title and detailed description
+- Linked to property (required), unit (optional), and tenant (optional)
+- Date issued tracking
+- Status: Open, Resolved
+- Attachments support (array of URLs)
+- API: `/api/violations` (CRUD operations)
+- Manager Portal: `/manager/violations`
+
+### Complaints Module
+Manage tenant-submitted complaints. Features:
+- Categories: Noise, Neighbor, Maintenance, Billing, Other
+- Priority levels: Low, Normal, High
+- Status workflow: New → In Progress → Resolved
+- Linked to tenant (required), property (required), and unit (optional)
+- Internal notes for staff (not visible to tenants)
+- Attachments support (array of URLs)
+- API: `/api/complaints` (CRUD operations)
+- Tenant role can create complaints via POST /api/complaints
+- Manager Portal: `/manager/complaints`
+
 ## Notes and TODOs
 
 ### Email Service
