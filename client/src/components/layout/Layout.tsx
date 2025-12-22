@@ -101,6 +101,7 @@ const navItems = [
     title: "Community",
     items: [
       { title: "Tenants", href: "/manager/tenants", icon: Users },
+      { title: "Complaints", href: "/manager/complaints", icon: FileText },
       { title: "Tasks", href: "/manager/tasks", icon: CheckSquare },
       { title: "Inbox", href: "/manager/inbox", icon: Inbox },
       { title: "Announcements", href: "/manager/announcements", icon: Megaphone },
