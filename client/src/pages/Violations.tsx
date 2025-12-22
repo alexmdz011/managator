@@ -212,13 +212,13 @@ export default function Violations() {
   const getUnitLabel = (unitId: number | null) => {
     if (!unitId) return '-';
     const unit = units.find(u => u.id === unitId);
-    return unit?.unitNumber || 'Unknown';
+    return unit?.number || 'Unknown';
   };
 
   const getTenantName = (tenantId: number | null) => {
     if (!tenantId) return '-';
     const tenant = tenants.find(t => t.id === tenantId);
-    return tenant ? `${tenant.firstName} ${tenant.lastName}` : 'Unknown';
+    return tenant?.name || 'Unknown';
   };
 
   const filteredViolations = violations.filter(violation => {
@@ -234,7 +234,7 @@ export default function Violations() {
     : [];
 
   const filteredTenants = formData.propertyId
-    ? tenants.filter(t => t.propertyId === formData.propertyId)
+    ? tenants.filter(t => t.property === properties.find(p => p.id === formData.propertyId)?.name)
     : [];
 
   const getStatusBadge = (status: string) => {
@@ -326,7 +326,7 @@ export default function Violations() {
                         <SelectItem value="none">None</SelectItem>
                         {filteredUnits.map((unit) => (
                           <SelectItem key={unit.id} value={unit.id.toString()}>
-                            {unit.unitNumber}
+                            {unit.number}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -350,7 +350,7 @@ export default function Violations() {
                         <SelectItem value="none">None</SelectItem>
                         {filteredTenants.map((tenant) => (
                           <SelectItem key={tenant.id} value={tenant.id.toString()}>
-                            {tenant.firstName} {tenant.lastName}
+                            {tenant.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
