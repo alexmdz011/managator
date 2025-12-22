@@ -1,0 +1,698 @@
+import Layout from "@/components/layout/Layout";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { 
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue, 
+} from "@/components/ui/select";
+import { 
+  Search, Plus, MoreHorizontal, Trash2, Eye, Calendar, Key, User, DollarSign, Building2, FileText, Edit2, ArrowLeft
+} from "lucide-react";
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import type { Lease, Property, Unit, Tenant } from "@shared/schema";
+
+type ViewMode = 'list' | 'detail' | 'create';
+
+const STATUS_OPTIONS = ['Draft', 'Pending', 'Active', 'Expired', 'Terminated'];
+const LEASE_TYPES = ['Fixed', 'Month-to-Month'];
+
+const getStatusColor = (status: string) => {
+  switch (status) {
+    case 'Active': return 'bg-green-500/10 text-green-500 border-green-500/20';
+    case 'Draft': return 'bg-gray-500/10 text-gray-500 border-gray-500/20';
+    case 'Pending': return 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20';
+    case 'Expired': return 'bg-orange-500/10 text-orange-500 border-orange-500/20';
+    case 'Terminated': return 'bg-red-500/10 text-red-500 border-red-500/20';
+    default: return 'bg-gray-500/10 text-gray-500 border-gray-500/20';
+  }
+};
+
+export default function Leases() {
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const [selectedLease, setSelectedLease] = useState<Lease | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [propertyFilter, setPropertyFilter] = useState<string>("all");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [leaseToDelete, setLeaseToDelete] = useState<number | null>(null);
+
+  const [createForm, setCreateForm] = useState({
+    propertyId: "",
+    unitId: "",
+    tenantName: "",
+    tenantEmail: "",
+    tenantPhone: "",
+    leaseType: "Fixed",
+    startDate: "",
+    endDate: "",
+    monthlyRent: "",
+    securityDeposit: "",
+    rentDueDay: "1",
+    lateFee: "",
+    lateFeeGracePeriod: "5",
+    autoRenew: false,
+    renewalTermMonths: "12",
+    notes: "",
+    status: "Draft"
+  });
+
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: leases = [], isLoading } = useQuery<Lease[]>({
+    queryKey: ['/api/leases'],
+    queryFn: async () => {
+      const res = await fetch('/api/leases', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch leases');
+      return res.json();
+    }
+  });
+
+  const { data: properties = [] } = useQuery<Property[]>({
+    queryKey: ['/api/properties'],
+    queryFn: async () => {
+      const res = await fetch('/api/properties', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch properties');
+      return res.json();
+    }
+  });
+
+  const { data: units = [] } = useQuery<Unit[]>({
+    queryKey: ['/api/units'],
+    queryFn: async () => {
+      const res = await fetch('/api/units', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch units');
+      return res.json();
+    }
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: typeof createForm) => {
+      const res = await fetch('/api/leases', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          propertyId: parseInt(data.propertyId),
+          unitId: parseInt(data.unitId),
+          tenantName: data.tenantName,
+          tenantEmail: data.tenantEmail,
+          tenantPhone: data.tenantPhone || null,
+          leaseType: data.leaseType,
+          startDate: data.startDate,
+          endDate: data.endDate,
+          monthlyRent: parseInt(data.monthlyRent) || 0,
+          securityDeposit: parseInt(data.securityDeposit) || 0,
+          rentDueDay: parseInt(data.rentDueDay) || 1,
+          lateFee: parseInt(data.lateFee) || 0,
+          lateFeeGracePeriod: parseInt(data.lateFeeGracePeriod) || 5,
+          autoRenew: data.autoRenew,
+          renewalTermMonths: parseInt(data.renewalTermMonths) || 12,
+          notes: data.notes || null,
+          status: data.status
+        }),
+      });
+      if (!res.ok) throw new Error('Failed to create lease');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/leases'] });
+      toast({ title: "Lease created successfully" });
+      setViewMode('list');
+      resetCreateForm();
+    },
+    onError: () => {
+      toast({ title: "Failed to create lease", variant: "destructive" });
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<Lease> }) => {
+      const res = await fetch(`/api/leases/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update lease');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/leases'] });
+      toast({ title: "Lease updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update lease", variant: "destructive" });
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/leases/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to delete lease');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/leases'] });
+      toast({ title: "Lease deleted" });
+      setDeleteDialogOpen(false);
+      setLeaseToDelete(null);
+      if (viewMode === 'detail') {
+        setViewMode('list');
+        setSelectedLease(null);
+      }
+    },
+    onError: () => {
+      toast({ title: "Failed to delete lease", variant: "destructive" });
+    }
+  });
+
+  const resetCreateForm = () => {
+    setCreateForm({
+      propertyId: "",
+      unitId: "",
+      tenantName: "",
+      tenantEmail: "",
+      tenantPhone: "",
+      leaseType: "Fixed",
+      startDate: "",
+      endDate: "",
+      monthlyRent: "",
+      securityDeposit: "",
+      rentDueDay: "1",
+      lateFee: "",
+      lateFeeGracePeriod: "5",
+      autoRenew: false,
+      renewalTermMonths: "12",
+      notes: "",
+      status: "Draft"
+    });
+  };
+
+  const getPropertyName = (propertyId: number) => {
+    return properties.find(p => p.id === propertyId)?.name || 'Unknown';
+  };
+
+  const getUnitNumber = (unitId: number) => {
+    return units.find(u => u.id === unitId)?.number || 'Unknown';
+  };
+
+  const filteredUnits = createForm.propertyId 
+    ? units.filter(u => u.propertyId === parseInt(createForm.propertyId))
+    : units;
+
+  const filteredLeases = leases.filter(lease => {
+    const matchesSearch = lease.tenantName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      lease.tenantEmail.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = statusFilter === "all" || lease.status === statusFilter;
+    const matchesProperty = propertyFilter === "all" || lease.propertyId === parseInt(propertyFilter);
+    return matchesSearch && matchesStatus && matchesProperty;
+  });
+
+  const statusCounts = {
+    all: leases.length,
+    Draft: leases.filter(l => l.status === 'Draft').length,
+    Pending: leases.filter(l => l.status === 'Pending').length,
+    Active: leases.filter(l => l.status === 'Active').length,
+    Expired: leases.filter(l => l.status === 'Expired').length,
+    Terminated: leases.filter(l => l.status === 'Terminated').length,
+  };
+
+  const formatCurrency = (amount: number | null) => {
+    if (amount === null || amount === undefined) return '$0';
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 }).format(amount);
+  };
+
+  const formatDate = (date: string | null) => {
+    if (!date) return '-';
+    return new Date(date).toLocaleDateString();
+  };
+
+  if (viewMode === 'create') {
+    return (
+      <Layout>
+        <div className="space-y-6 p-6">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" onClick={() => setViewMode('list')} data-testid="button-back">
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight">Create New Lease</h1>
+              <p className="text-sm text-muted-foreground">Enter the lease details below</p>
+            </div>
+          </div>
+
+          <Card>
+            <CardContent className="pt-6">
+              <form onSubmit={(e) => { e.preventDefault(); createMutation.mutate(createForm); }} className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label>Property *</Label>
+                    <Select value={createForm.propertyId} onValueChange={(v) => setCreateForm(f => ({ ...f, propertyId: v, unitId: "" }))}>
+                      <SelectTrigger data-testid="select-property">
+                        <SelectValue placeholder="Select property" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {properties.map(p => (
+                          <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Unit *</Label>
+                    <Select value={createForm.unitId} onValueChange={(v) => setCreateForm(f => ({ ...f, unitId: v }))} disabled={!createForm.propertyId}>
+                      <SelectTrigger data-testid="select-unit">
+                        <SelectValue placeholder="Select unit" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {filteredUnits.map(u => (
+                          <SelectItem key={u.id} value={String(u.id)}>Unit {u.number}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="border-t pt-6">
+                  <h3 className="text-lg font-medium mb-4">Tenant Information</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                      <Label>Tenant Name *</Label>
+                      <Input value={createForm.tenantName} onChange={(e) => setCreateForm(f => ({ ...f, tenantName: e.target.value }))} data-testid="input-tenant-name" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Email *</Label>
+                      <Input type="email" value={createForm.tenantEmail} onChange={(e) => setCreateForm(f => ({ ...f, tenantEmail: e.target.value }))} data-testid="input-tenant-email" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Phone</Label>
+                      <Input value={createForm.tenantPhone} onChange={(e) => setCreateForm(f => ({ ...f, tenantPhone: e.target.value }))} data-testid="input-tenant-phone" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t pt-6">
+                  <h3 className="text-lg font-medium mb-4">Lease Terms</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="space-y-2">
+                      <Label>Lease Type</Label>
+                      <Select value={createForm.leaseType} onValueChange={(v) => setCreateForm(f => ({ ...f, leaseType: v }))}>
+                        <SelectTrigger data-testid="select-lease-type">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {LEASE_TYPES.map(t => (
+                            <SelectItem key={t} value={t}>{t}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Start Date *</Label>
+                      <Input type="date" value={createForm.startDate} onChange={(e) => setCreateForm(f => ({ ...f, startDate: e.target.value }))} data-testid="input-start-date" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>End Date *</Label>
+                      <Input type="date" value={createForm.endDate} onChange={(e) => setCreateForm(f => ({ ...f, endDate: e.target.value }))} data-testid="input-end-date" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Status</Label>
+                      <Select value={createForm.status} onValueChange={(v) => setCreateForm(f => ({ ...f, status: v }))}>
+                        <SelectTrigger data-testid="select-status">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STATUS_OPTIONS.map(s => (
+                            <SelectItem key={s} value={s}>{s}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t pt-6">
+                  <h3 className="text-lg font-medium mb-4">Financial Terms</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="space-y-2">
+                      <Label>Monthly Rent *</Label>
+                      <Input type="number" value={createForm.monthlyRent} onChange={(e) => setCreateForm(f => ({ ...f, monthlyRent: e.target.value }))} data-testid="input-monthly-rent" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Security Deposit</Label>
+                      <Input type="number" value={createForm.securityDeposit} onChange={(e) => setCreateForm(f => ({ ...f, securityDeposit: e.target.value }))} data-testid="input-security-deposit" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Rent Due Day</Label>
+                      <Select value={createForm.rentDueDay} onValueChange={(v) => setCreateForm(f => ({ ...f, rentDueDay: v }))}>
+                        <SelectTrigger data-testid="select-rent-due-day">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Array.from({ length: 28 }, (_, i) => i + 1).map(d => (
+                            <SelectItem key={d} value={String(d)}>{d}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Late Fee</Label>
+                      <Input type="number" value={createForm.lateFee} onChange={(e) => setCreateForm(f => ({ ...f, lateFee: e.target.value }))} data-testid="input-late-fee" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t pt-6">
+                  <h3 className="text-lg font-medium mb-4">Renewal Settings</h3>
+                  <div className="flex items-center gap-4">
+                    <Switch checked={createForm.autoRenew} onCheckedChange={(v) => setCreateForm(f => ({ ...f, autoRenew: v }))} data-testid="switch-auto-renew" />
+                    <Label>Auto-renew lease</Label>
+                    {createForm.autoRenew && (
+                      <div className="flex items-center gap-2">
+                        <Label>for</Label>
+                        <Input type="number" className="w-20" value={createForm.renewalTermMonths} onChange={(e) => setCreateForm(f => ({ ...f, renewalTermMonths: e.target.value }))} />
+                        <Label>months</Label>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="border-t pt-6">
+                  <div className="space-y-2">
+                    <Label>Notes</Label>
+                    <Textarea value={createForm.notes} onChange={(e) => setCreateForm(f => ({ ...f, notes: e.target.value }))} rows={3} data-testid="textarea-notes" />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-4">
+                  <Button type="button" variant="outline" onClick={() => setViewMode('list')} data-testid="button-cancel">Cancel</Button>
+                  <Button type="submit" disabled={createMutation.isPending} data-testid="button-create-lease">
+                    {createMutation.isPending ? 'Creating...' : 'Create Lease'}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (viewMode === 'detail' && selectedLease) {
+    return (
+      <Layout>
+        <div className="space-y-6 p-6">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" onClick={() => { setViewMode('list'); setSelectedLease(null); }} data-testid="button-back">
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div className="flex-1">
+              <h1 className="text-2xl font-semibold tracking-tight">{selectedLease.tenantName}</h1>
+              <p className="text-sm text-muted-foreground">
+                {getPropertyName(selectedLease.propertyId)} - Unit {getUnitNumber(selectedLease.unitId)}
+              </p>
+            </div>
+            <Badge className={getStatusColor(selectedLease.status)}>{selectedLease.status}</Badge>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle>Lease Details</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Lease Type</p>
+                    <p className="font-medium">{selectedLease.leaseType}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Start Date</p>
+                    <p className="font-medium">{formatDate(selectedLease.startDate)}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">End Date</p>
+                    <p className="font-medium">{formatDate(selectedLease.endDate)}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Auto-Renew</p>
+                    <p className="font-medium">{selectedLease.autoRenew ? `Yes (${selectedLease.renewalTermMonths} months)` : 'No'}</p>
+                  </div>
+                </div>
+
+                <div className="border-t pt-4">
+                  <h4 className="text-sm font-medium mb-3">Financial Terms</h4>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Monthly Rent</p>
+                      <p className="font-medium text-lg">{formatCurrency(selectedLease.monthlyRent)}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Security Deposit</p>
+                      <p className="font-medium">{formatCurrency(selectedLease.securityDeposit)}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Rent Due Day</p>
+                      <p className="font-medium">{selectedLease.rentDueDay}th of month</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Late Fee</p>
+                      <p className="font-medium">{formatCurrency(selectedLease.lateFee)} (after {selectedLease.lateFeeGracePeriod} days)</p>
+                    </div>
+                  </div>
+                </div>
+
+                {selectedLease.notes && (
+                  <div className="border-t pt-4">
+                    <h4 className="text-sm font-medium mb-2">Notes</h4>
+                    <p className="text-sm text-muted-foreground">{selectedLease.notes}</p>
+                  </div>
+                )}
+
+                <div className="flex gap-3 pt-4 border-t">
+                  <Select value={selectedLease.status} onValueChange={(v) => updateMutation.mutate({ id: selectedLease.id, data: { status: v } })}>
+                    <SelectTrigger className="w-40" data-testid="select-update-status">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {STATUS_OPTIONS.map(s => (
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button variant="destructive" size="sm" onClick={() => { setLeaseToDelete(selectedLease.id); setDeleteDialogOpen(true); }} data-testid="button-delete-lease">
+                    <Trash2 className="h-4 w-4 mr-2" /> Delete Lease
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Tenant Information</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <User className="h-4 w-4 text-muted-foreground" />
+                  <span>{selectedLease.tenantName}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <FileText className="h-4 w-4 text-muted-foreground" />
+                  <span>{selectedLease.tenantEmail}</span>
+                </div>
+                {selectedLease.tenantPhone && (
+                  <div className="flex items-center gap-3">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <span>{selectedLease.tenantPhone}</span>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  return (
+    <Layout>
+      <div className="space-y-6 p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Leases</h1>
+            <p className="text-sm text-muted-foreground">Manage property leases and tenant agreements</p>
+          </div>
+          <Button onClick={() => setViewMode('create')} data-testid="button-new-lease">
+            <Plus className="h-4 w-4 mr-2" /> New Lease
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
+          {[
+            { label: 'All', value: 'all', count: statusCounts.all },
+            { label: 'Draft', value: 'Draft', count: statusCounts.Draft },
+            { label: 'Pending', value: 'Pending', count: statusCounts.Pending },
+            { label: 'Active', value: 'Active', count: statusCounts.Active },
+            { label: 'Expired', value: 'Expired', count: statusCounts.Expired },
+            { label: 'Terminated', value: 'Terminated', count: statusCounts.Terminated },
+          ].map(tab => (
+            <Card 
+              key={tab.value} 
+              className={`cursor-pointer transition-colors ${statusFilter === tab.value ? 'ring-2 ring-primary' : 'hover:bg-muted/50'}`}
+              onClick={() => setStatusFilter(tab.value)}
+              data-testid={`filter-${tab.value}`}
+            >
+              <CardContent className="p-4 text-center">
+                <p className="text-2xl font-bold">{tab.count}</p>
+                <p className="text-sm text-muted-foreground">{tab.label}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input placeholder="Search by tenant name or email..." className="pl-10" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} data-testid="input-search" />
+          </div>
+          <Select value={propertyFilter} onValueChange={setPropertyFilter}>
+            <SelectTrigger className="w-full sm:w-48" data-testid="filter-property">
+              <SelectValue placeholder="All Properties" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Properties</SelectItem>
+              {properties.map(p => (
+                <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Card>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Tenant</TableHead>
+                <TableHead>Property / Unit</TableHead>
+                <TableHead>Lease Period</TableHead>
+                <TableHead>Monthly Rent</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="w-12"></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-8">Loading leases...</TableCell>
+                </TableRow>
+              ) : filteredLeases.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                    No leases found. Create your first lease to get started.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredLeases.map(lease => (
+                  <TableRow key={lease.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setSelectedLease(lease); setViewMode('detail'); }} data-testid={`row-lease-${lease.id}`}>
+                    <TableCell>
+                      <div>
+                        <p className="font-medium">{lease.tenantName}</p>
+                        <p className="text-sm text-muted-foreground">{lease.tenantEmail}</p>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div>
+                        <p className="font-medium">{getPropertyName(lease.propertyId)}</p>
+                        <p className="text-sm text-muted-foreground">Unit {getUnitNumber(lease.unitId)}</p>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm">
+                        <p>{formatDate(lease.startDate)}</p>
+                        <p className="text-muted-foreground">to {formatDate(lease.endDate)}</p>
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-medium">{formatCurrency(lease.monthlyRent)}</TableCell>
+                    <TableCell>
+                      <Badge className={getStatusColor(lease.status)}>{lease.status}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                          <Button variant="ghost" size="icon" data-testid={`menu-lease-${lease.id}`}>
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setSelectedLease(lease); setViewMode('detail'); }}>
+                            <Eye className="h-4 w-4 mr-2" /> View Details
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="text-destructive" onClick={(e) => { e.stopPropagation(); setLeaseToDelete(lease.id); setDeleteDialogOpen(true); }}>
+                            <Trash2 className="h-4 w-4 mr-2" /> Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </Card>
+
+        <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete Lease</DialogTitle>
+              <DialogDescription>
+                Are you sure you want to delete this lease? This action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
+              <Button variant="destructive" onClick={() => leaseToDelete && deleteMutation.mutate(leaseToDelete)}>Delete</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </Layout>
+  );
+}
