@@ -85,7 +85,6 @@ const navItems = [
     title: "Leasing",
     items: [
       { title: "Applications", href: "/manager/applications", icon: FileText },
-      { title: "Application Forms", href: "/manager/application-forms", icon: ScrollText },
       { title: "Showings", href: "/manager/showings", icon: Users },
       { title: "Leases", href: "/manager/leases", icon: Key },
       { title: "Terminations", href: "/manager/terminations", icon: FileX },
@@ -182,7 +181,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content - Adjusted margin left to match new sidebar width */}
-      <main className="flex-1 md:ml-[200px] flex flex-col min-h-screen">
+      <main className="flex-1 md:ml-[200px] flex flex-col min-h-screen overflow-auto">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 glass-header px-6">
           <div className="relative flex-1 md:max-w-md">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
