@@ -13,7 +13,7 @@ import {
   SelectValue, 
 } from "@/components/ui/select";
 import { 
-  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, FileText, Copy, Link, GripVertical, X
+  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, FileText, Copy, Link, ChevronUp, ChevronDown, X
 } from "lucide-react";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -399,10 +399,27 @@ export default function ApplicationForms() {
                           className="flex items-center gap-3 p-3 rounded-lg border bg-card"
                           data-testid={`field-item-${index}`}
                         >
-                          <div className="flex flex-col gap-1">
-                            <button onClick={() => moveField(index, 'up')} disabled={index === 0} className="text-muted-foreground hover:text-foreground disabled:opacity-30">
-                              <GripVertical className="h-4 w-4" />
-                            </button>
+                          <div className="flex flex-col">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-6 w-6"
+                              onClick={() => moveField(index, 'up')} 
+                              disabled={index === 0}
+                              data-testid={`button-move-up-${index}`}
+                            >
+                              <ChevronUp className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-6 w-6"
+                              onClick={() => moveField(index, 'down')} 
+                              disabled={index === fields.length - 1}
+                              data-testid={`button-move-down-${index}`}
+                            >
+                              <ChevronDown className="h-4 w-4" />
+                            </Button>
                           </div>
                           <div className="flex-1">
                             <p className="font-medium">{field.label}</p>
