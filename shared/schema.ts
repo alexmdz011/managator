@@ -606,3 +606,146 @@ export const complaintsRelations = relations(complaints, ({ one }) => ({
     references: [users.id],
   }),
 }));
+
+// Application Forms table
+export const applicationForms = pgTable("application_forms", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  description: text("description"),
+  propertyId: integer("property_id").references(() => properties.id),
+  isPublished: boolean("is_published").notNull().default(false),
+  shareToken: text("share_token").notNull(),
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertApplicationFormSchema = createInsertSchema(applicationForms).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertApplicationForm = z.infer<typeof insertApplicationFormSchema>;
+export type ApplicationForm = typeof applicationForms.$inferSelect;
+
+// Application Form Fields table
+export const applicationFormFields = pgTable("application_form_fields", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  formId: integer("form_id").notNull().references(() => applicationForms.id, { onDelete: 'cascade' }),
+  label: text("label").notNull(),
+  fieldType: text("field_type").notNull(),
+  isRequired: boolean("is_required").notNull().default(false),
+  options: text("options").array(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const insertApplicationFormFieldSchema = createInsertSchema(applicationFormFields).omit({
+  id: true,
+});
+
+export type InsertApplicationFormField = z.infer<typeof insertApplicationFormFieldSchema>;
+export type ApplicationFormField = typeof applicationFormFields.$inferSelect;
+
+// Applications table
+export const applications = pgTable("applications", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  formId: integer("form_id").notNull().references(() => applicationForms.id),
+  propertyId: integer("property_id").notNull().references(() => properties.id),
+  unitId: integer("unit_id").references(() => units.id),
+  applicantName: text("applicant_name").notNull(),
+  applicantEmail: text("applicant_email").notNull(),
+  applicantPhone: text("applicant_phone"),
+  status: text("status").notNull().default("New"),
+  responses: text("responses").notNull(),
+  files: text("files").array(),
+  convertedTenantId: integer("converted_tenant_id").references(() => tenants.id),
+  submittedAt: timestamp("submitted_at").defaultNow(),
+  reviewedById: integer("reviewed_by_id").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+});
+
+export const insertApplicationSchema = createInsertSchema(applications).omit({
+  id: true,
+  submittedAt: true,
+  reviewedAt: true,
+});
+
+export type InsertApplication = z.infer<typeof insertApplicationSchema>;
+export type Application = typeof applications.$inferSelect;
+
+// Application Activity Log table
+export const applicationActivityLog = pgTable("application_activity_log", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  applicationId: integer("application_id").notNull().references(() => applications.id, { onDelete: 'cascade' }),
+  action: text("action").notNull(),
+  previousStatus: text("previous_status"),
+  newStatus: text("new_status"),
+  notes: text("notes"),
+  performedById: integer("performed_by_id").references(() => users.id),
+  performedAt: timestamp("performed_at").defaultNow(),
+});
+
+export const insertApplicationActivityLogSchema = createInsertSchema(applicationActivityLog).omit({
+  id: true,
+  performedAt: true,
+});
+
+export type InsertApplicationActivityLog = z.infer<typeof insertApplicationActivityLogSchema>;
+export type ApplicationActivityLog = typeof applicationActivityLog.$inferSelect;
+
+// Relations
+export const applicationFormsRelations = relations(applicationForms, ({ one, many }) => ({
+  property: one(properties, {
+    fields: [applicationForms.propertyId],
+    references: [properties.id],
+  }),
+  createdBy: one(users, {
+    fields: [applicationForms.createdById],
+    references: [users.id],
+  }),
+  fields: many(applicationFormFields),
+  applications: many(applications),
+}));
+
+export const applicationFormFieldsRelations = relations(applicationFormFields, ({ one }) => ({
+  form: one(applicationForms, {
+    fields: [applicationFormFields.formId],
+    references: [applicationForms.id],
+  }),
+}));
+
+export const applicationsRelations = relations(applications, ({ one, many }) => ({
+  form: one(applicationForms, {
+    fields: [applications.formId],
+    references: [applicationForms.id],
+  }),
+  property: one(properties, {
+    fields: [applications.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [applications.unitId],
+    references: [units.id],
+  }),
+  convertedTenant: one(tenants, {
+    fields: [applications.convertedTenantId],
+    references: [tenants.id],
+  }),
+  reviewedBy: one(users, {
+    fields: [applications.reviewedById],
+    references: [users.id],
+  }),
+  activityLog: many(applicationActivityLog),
+}));
+
+export const applicationActivityLogRelations = relations(applicationActivityLog, ({ one }) => ({
+  application: one(applications, {
+    fields: [applicationActivityLog.applicationId],
+    references: [applications.id],
+  }),
+  performedBy: one(users, {
+    fields: [applicationActivityLog.performedById],
+    references: [users.id],
+  }),
+}));

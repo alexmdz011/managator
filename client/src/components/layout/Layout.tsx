@@ -137,7 +137,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen w-full bg-background text-foreground">
       {/* Sidebar - Reduced width by ~20% (w-64 is 16rem/256px -> w-[200px]) */}
       {/* Sidebar - Dark Gradient Background */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar-gradient md:flex text-sidebar-foreground">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col glass-sidebar md:flex text-sidebar-foreground">
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
           <img src={logo_website} alt="Managator" className="h-7 w-auto mr-2 pt-[6px] pb-[6px] pl-[6px] pr-[6px]" />
         </div>
@@ -177,7 +177,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Main Content - Adjusted margin left to match new sidebar width */}
       <main className="flex-1 md:ml-[200px] flex flex-col min-h-screen">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-6 shadow-sm">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 glass-header px-6">
           <div className="relative flex-1 md:max-w-md">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
