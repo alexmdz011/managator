@@ -10,10 +10,10 @@ import {
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams } from "wouter";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle2, Building2 } from "lucide-react";
+import { CheckCircle2, Building2, Upload, X, FileIcon } from "lucide-react";
 
 interface FormField {
   id: number;
@@ -37,10 +37,12 @@ export default function PublicApplicationForm() {
   const { shareToken } = useParams<{ shareToken: string }>();
   const [formData, setFormData] = useState<FormData | null>(null);
   const [responses, setResponses] = useState<Record<string, any>>({});
+  const [fileUploads, setFileUploads] = useState<Record<string, { name: string; data: string }>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fileInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
   const { toast } = useToast();
 
   useEffect(() => {
@@ -79,6 +81,29 @@ export default function PublicApplicationForm() {
     setResponses({ ...responses, [label]: value });
   };
 
+  const handleFileChange = (fieldId: number, label: string, file: File | null) => {
+    if (!file) {
+      const updated = { ...fileUploads };
+      delete updated[label];
+      setFileUploads(updated);
+      setResponses({ ...responses, [label]: '' });
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: "File too large. Maximum size is 5MB.", variant: "destructive" });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const data = e.target?.result as string;
+      setFileUploads({ ...fileUploads, [label]: { name: file.name, data } });
+      setResponses({ ...responses, [label]: file.name });
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -109,6 +134,12 @@ export default function PublicApplicationForm() {
     setIsSubmitting(true);
 
     try {
+      const fileData = Object.entries(fileUploads).map(([label, file]) => ({
+        label,
+        name: file.name,
+        data: file.data,
+      }));
+
       const res = await fetch('/api/public/applications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -119,6 +150,7 @@ export default function PublicApplicationForm() {
           applicantEmail,
           applicantPhone,
           responses,
+          files: fileData,
         }),
       });
 
@@ -186,10 +218,41 @@ export default function PublicApplicationForm() {
           </div>
         );
       case 'file':
+        const uploadedFile = fileUploads[field.label];
         return (
-          <div className="border-2 border-dashed rounded-md p-4 text-center cursor-pointer hover:bg-accent/50">
-            <p className="text-sm text-muted-foreground">Click to upload file</p>
-            <p className="text-xs text-muted-foreground mt-1">File upload coming soon</p>
+          <div className="space-y-2">
+            <input
+              type="file"
+              ref={(el) => { fileInputRefs.current[field.id] = el; }}
+              onChange={(e) => handleFileChange(field.id, field.label, e.target.files?.[0] || null)}
+              className="hidden"
+              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+              data-testid={`file-input-${field.id}`}
+            />
+            {uploadedFile ? (
+              <div className="flex items-center gap-2 p-3 border rounded-md bg-accent/30">
+                <FileIcon className="h-5 w-5 text-muted-foreground" />
+                <span className="flex-1 text-sm truncate">{uploadedFile.name}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6"
+                  onClick={() => handleFileChange(field.id, field.label, null)}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <div 
+                className="border-2 border-dashed rounded-md p-4 text-center cursor-pointer hover:bg-accent/50"
+                onClick={() => fileInputRefs.current[field.id]?.click()}
+              >
+                <Upload className="h-6 w-6 mx-auto text-muted-foreground mb-2" />
+                <p className="text-sm text-muted-foreground">Click to upload file</p>
+                <p className="text-xs text-muted-foreground mt-1">PDF, DOC, or images (max 5MB)</p>
+              </div>
+            )}
           </div>
         );
       default:
