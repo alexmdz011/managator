@@ -84,6 +84,7 @@ const navItems = [
     title: "Leasing",
     items: [
       { title: "Applications", href: "/manager/applications", icon: FileText },
+      { title: "Application Forms", href: "/manager/application-forms", icon: ScrollText },
       { title: "Showings", href: "/manager/showings", icon: Users },
       { title: "Leases", href: "/manager/leases", icon: Key },
       { title: "Terminations", href: "/manager/terminations", icon: FileX },
