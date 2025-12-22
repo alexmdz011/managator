@@ -1035,3 +1035,199 @@ export const terminationsRelations = relations(terminations, ({ one }) => ({
     references: [users.id],
   }),
 }));
+
+// Tasks table
+export const tasks = pgTable("tasks", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  title: text("title").notNull(),
+  description: text("description"),
+  propertyId: integer("property_id").references(() => properties.id),
+  unitId: integer("unit_id").references(() => units.id),
+  category: text("category").notNull().default("General"), // General, Maintenance, Leasing, Accounting, Compliance, Other
+  priority: text("priority").notNull().default("Medium"), // Low, Medium, High, Urgent
+  status: text("status").notNull().default("Open"), // Open, In Progress, Completed, Cancelled, On Hold
+  dueDate: text("due_date"),
+  completedDate: text("completed_date"),
+  assignedToId: integer("assigned_to_id").references(() => users.id),
+  assignedToType: text("assigned_to_type"), // user, vendor
+  vendorId: integer("vendor_id").references(() => vendors.id),
+  relatedMaintenanceId: integer("related_maintenance_id").references(() => maintenanceRequests.id),
+  estimatedHours: integer("estimated_hours"),
+  actualHours: integer("actual_hours"),
+  tags: text("tags").array(),
+  attachments: text("attachments").array(),
+  notes: text("notes"),
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTaskSchema = createInsertSchema(tasks).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTask = z.infer<typeof insertTaskSchema>;
+export type Task = typeof tasks.$inferSelect;
+
+// Payments table (general payment tracking)
+export const payments = pgTable("payments", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  type: text("type").notNull().default("Rent"), // Rent, Deposit, Fee, Utility, Other, Refund
+  propertyId: integer("property_id").references(() => properties.id),
+  unitId: integer("unit_id").references(() => units.id),
+  tenantId: integer("tenant_id").references(() => tenants.id),
+  leaseId: integer("lease_id").references(() => leases.id),
+  amount: integer("amount").notNull(),
+  paidAmount: integer("paid_amount").default(0),
+  dueDate: text("due_date").notNull(),
+  paidDate: text("paid_date"),
+  status: text("status").notNull().default("Pending"), // Pending, Partial, Paid, Late, Overdue, Cancelled, Refunded
+  paymentMethod: text("payment_method"), // Cash, Check, ACH, Credit Card, Wire, Zelle, Other
+  referenceNumber: text("reference_number"),
+  description: text("description"),
+  category: text("category"), // Rent, Security Deposit, Pet Deposit, Late Fee, Application Fee, Move-in Fee, Utility, etc.
+  lateFee: integer("late_fee").default(0),
+  lateFeeApplied: boolean("late_fee_applied").default(false),
+  recurringPaymentId: integer("recurring_payment_id"),
+  invoiceNumber: text("invoice_number"),
+  notes: text("notes"),
+  processedById: integer("processed_by_id").references(() => users.id),
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPaymentSchema = createInsertSchema(payments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+export type Payment = typeof payments.$inferSelect;
+
+// Expenses table
+export const expenses = pgTable("expenses", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  title: text("title").notNull(),
+  description: text("description"),
+  propertyId: integer("property_id").references(() => properties.id),
+  unitId: integer("unit_id").references(() => units.id),
+  category: text("category").notNull().default("General"), // Maintenance, Repair, Utility, Insurance, Tax, Management, Marketing, Legal, Supplies, Other
+  subcategory: text("subcategory"),
+  vendorId: integer("vendor_id").references(() => vendors.id),
+  amount: integer("amount").notNull(),
+  date: text("date").notNull(),
+  paymentMethod: text("payment_method"), // Cash, Check, ACH, Credit Card, Wire, Other
+  paymentStatus: text("payment_status").notNull().default("Pending"), // Pending, Paid, Scheduled, Cancelled
+  referenceNumber: text("reference_number"),
+  invoiceNumber: text("invoice_number"),
+  receiptUrl: text("receipt_url"),
+  attachments: text("attachments").array(),
+  isTaxDeductible: boolean("is_tax_deductible").default(true),
+  taxCategory: text("tax_category"), // Repairs, Maintenance, Professional Services, Utilities, Insurance, etc.
+  isRecurring: boolean("is_recurring").default(false),
+  recurringFrequency: text("recurring_frequency"), // Monthly, Quarterly, Annually
+  relatedMaintenanceId: integer("related_maintenance_id").references(() => maintenanceRequests.id),
+  approvedById: integer("approved_by_id").references(() => users.id),
+  approvedDate: text("approved_date"),
+  notes: text("notes"),
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertExpenseSchema = createInsertSchema(expenses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertExpense = z.infer<typeof insertExpenseSchema>;
+export type Expense = typeof expenses.$inferSelect;
+
+// Tasks relations
+export const tasksRelations = relations(tasks, ({ one }) => ({
+  property: one(properties, {
+    fields: [tasks.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [tasks.unitId],
+    references: [units.id],
+  }),
+  assignedTo: one(users, {
+    fields: [tasks.assignedToId],
+    references: [users.id],
+  }),
+  vendor: one(vendors, {
+    fields: [tasks.vendorId],
+    references: [vendors.id],
+  }),
+  relatedMaintenance: one(maintenanceRequests, {
+    fields: [tasks.relatedMaintenanceId],
+    references: [maintenanceRequests.id],
+  }),
+  createdBy: one(users, {
+    fields: [tasks.createdById],
+    references: [users.id],
+  }),
+}));
+
+// Payments relations
+export const paymentsRelations = relations(payments, ({ one }) => ({
+  property: one(properties, {
+    fields: [payments.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [payments.unitId],
+    references: [units.id],
+  }),
+  tenant: one(tenants, {
+    fields: [payments.tenantId],
+    references: [tenants.id],
+  }),
+  lease: one(leases, {
+    fields: [payments.leaseId],
+    references: [leases.id],
+  }),
+  processedBy: one(users, {
+    fields: [payments.processedById],
+    references: [users.id],
+  }),
+  createdBy: one(users, {
+    fields: [payments.createdById],
+    references: [users.id],
+  }),
+}));
+
+// Expenses relations
+export const expensesRelations = relations(expenses, ({ one }) => ({
+  property: one(properties, {
+    fields: [expenses.propertyId],
+    references: [properties.id],
+  }),
+  unit: one(units, {
+    fields: [expenses.unitId],
+    references: [units.id],
+  }),
+  vendor: one(vendors, {
+    fields: [expenses.vendorId],
+    references: [vendors.id],
+  }),
+  relatedMaintenance: one(maintenanceRequests, {
+    fields: [expenses.relatedMaintenanceId],
+    references: [maintenanceRequests.id],
+  }),
+  approvedBy: one(users, {
+    fields: [expenses.approvedById],
+    references: [users.id],
+  }),
+  createdBy: one(users, {
+    fields: [expenses.createdById],
+    references: [users.id],
+  }),
+}));

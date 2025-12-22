@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -28,7 +28,10 @@ import {
   type Lease, type InsertLease,
   type LeaseCharge, type InsertLeaseCharge,
   type LeasePayment, type InsertLeasePayment,
-  type Termination, type InsertTermination
+  type Termination, type InsertTermination,
+  type Task, type InsertTask,
+  type Payment, type InsertPayment,
+  type Expense, type InsertExpense
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt } from "drizzle-orm";
@@ -256,6 +259,36 @@ export interface IStorage {
   createTermination(termination: InsertTermination): Promise<Termination>;
   updateTermination(id: number, termination: Partial<InsertTermination>): Promise<Termination | undefined>;
   deleteTermination(id: number): Promise<void>;
+
+  // Tasks
+  getTasks(): Promise<Task[]>;
+  getTask(id: number): Promise<Task | undefined>;
+  getTasksByProperty(propertyId: number): Promise<Task[]>;
+  getTasksByAssignee(userId: number): Promise<Task[]>;
+  getTasksByStatus(status: string): Promise<Task[]>;
+  createTask(task: InsertTask): Promise<Task>;
+  updateTask(id: number, task: Partial<InsertTask>): Promise<Task | undefined>;
+  deleteTask(id: number): Promise<void>;
+
+  // Payments
+  getPayments(): Promise<Payment[]>;
+  getPayment(id: number): Promise<Payment | undefined>;
+  getPaymentsByProperty(propertyId: number): Promise<Payment[]>;
+  getPaymentsByTenant(tenantId: number): Promise<Payment[]>;
+  getPaymentsByStatus(status: string): Promise<Payment[]>;
+  createPayment(payment: InsertPayment): Promise<Payment>;
+  updatePayment(id: number, payment: Partial<InsertPayment>): Promise<Payment | undefined>;
+  deletePayment(id: number): Promise<void>;
+
+  // Expenses
+  getExpenses(): Promise<Expense[]>;
+  getExpense(id: number): Promise<Expense | undefined>;
+  getExpensesByProperty(propertyId: number): Promise<Expense[]>;
+  getExpensesByVendor(vendorId: number): Promise<Expense[]>;
+  getExpensesByCategory(category: string): Promise<Expense[]>;
+  createExpense(expense: InsertExpense): Promise<Expense>;
+  updateExpense(id: number, expense: Partial<InsertExpense>): Promise<Expense | undefined>;
+  deleteExpense(id: number): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -1227,6 +1260,135 @@ export class DatabaseStorage implements IStorage {
 
   async deleteTermination(id: number): Promise<void> {
     await db.delete(terminations).where(eq(terminations.id, id));
+  }
+
+  // Tasks
+  async getTasks(): Promise<Task[]> {
+    return await db.select().from(tasks);
+  }
+
+  async getTask(id: number): Promise<Task | undefined> {
+    const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
+    return task || undefined;
+  }
+
+  async getTasksByProperty(propertyId: number): Promise<Task[]> {
+    return await db.select().from(tasks).where(eq(tasks.propertyId, propertyId));
+  }
+
+  async getTasksByAssignee(userId: number): Promise<Task[]> {
+    return await db.select().from(tasks).where(eq(tasks.assignedToId, userId));
+  }
+
+  async getTasksByStatus(status: string): Promise<Task[]> {
+    return await db.select().from(tasks).where(eq(tasks.status, status));
+  }
+
+  async createTask(insertTask: InsertTask): Promise<Task> {
+    const [task] = await db
+      .insert(tasks)
+      .values(insertTask)
+      .returning();
+    return task;
+  }
+
+  async updateTask(id: number, updateData: Partial<InsertTask>): Promise<Task | undefined> {
+    const [task] = await db
+      .update(tasks)
+      .set(updateData)
+      .where(eq(tasks.id, id))
+      .returning();
+    return task || undefined;
+  }
+
+  async deleteTask(id: number): Promise<void> {
+    await db.delete(tasks).where(eq(tasks.id, id));
+  }
+
+  // Payments
+  async getPayments(): Promise<Payment[]> {
+    return await db.select().from(payments);
+  }
+
+  async getPayment(id: number): Promise<Payment | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.id, id));
+    return payment || undefined;
+  }
+
+  async getPaymentsByProperty(propertyId: number): Promise<Payment[]> {
+    return await db.select().from(payments).where(eq(payments.propertyId, propertyId));
+  }
+
+  async getPaymentsByTenant(tenantId: number): Promise<Payment[]> {
+    return await db.select().from(payments).where(eq(payments.tenantId, tenantId));
+  }
+
+  async getPaymentsByStatus(status: string): Promise<Payment[]> {
+    return await db.select().from(payments).where(eq(payments.status, status));
+  }
+
+  async createPayment(insertPayment: InsertPayment): Promise<Payment> {
+    const [payment] = await db
+      .insert(payments)
+      .values(insertPayment)
+      .returning();
+    return payment;
+  }
+
+  async updatePayment(id: number, updateData: Partial<InsertPayment>): Promise<Payment | undefined> {
+    const [payment] = await db
+      .update(payments)
+      .set(updateData)
+      .where(eq(payments.id, id))
+      .returning();
+    return payment || undefined;
+  }
+
+  async deletePayment(id: number): Promise<void> {
+    await db.delete(payments).where(eq(payments.id, id));
+  }
+
+  // Expenses
+  async getExpenses(): Promise<Expense[]> {
+    return await db.select().from(expenses);
+  }
+
+  async getExpense(id: number): Promise<Expense | undefined> {
+    const [expense] = await db.select().from(expenses).where(eq(expenses.id, id));
+    return expense || undefined;
+  }
+
+  async getExpensesByProperty(propertyId: number): Promise<Expense[]> {
+    return await db.select().from(expenses).where(eq(expenses.propertyId, propertyId));
+  }
+
+  async getExpensesByVendor(vendorId: number): Promise<Expense[]> {
+    return await db.select().from(expenses).where(eq(expenses.vendorId, vendorId));
+  }
+
+  async getExpensesByCategory(category: string): Promise<Expense[]> {
+    return await db.select().from(expenses).where(eq(expenses.category, category));
+  }
+
+  async createExpense(insertExpense: InsertExpense): Promise<Expense> {
+    const [expense] = await db
+      .insert(expenses)
+      .values(insertExpense)
+      .returning();
+    return expense;
+  }
+
+  async updateExpense(id: number, updateData: Partial<InsertExpense>): Promise<Expense | undefined> {
+    const [expense] = await db
+      .update(expenses)
+      .set(updateData)
+      .where(eq(expenses.id, id))
+      .returning();
+    return expense || undefined;
+  }
+
+  async deleteExpense(id: number): Promise<void> {
+    await db.delete(expenses).where(eq(expenses.id, id));
   }
 }
 
