@@ -5,14 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth";
-import { Building2, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { useTheme } from "@/components/theme-provider";
+import logoDark from "@/assets/logo-website.png";
+import logoLight from "@/assets/logo-website-light.png";
 
 type ForgotPasswordStep = "email" | "code" | "newPassword" | "success";
 
 export default function Login() {
   const [, setLocation] = useLocation();
   const { user, isLoading: authLoading, login } = useAuth();
+  const { theme } = useTheme();
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -183,11 +187,12 @@ export default function Login() {
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <div className="flex items-center justify-center gap-2 mb-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-                <Building2 className="h-6 w-6 text-primary-foreground" />
-              </div>
-              <span className="text-2xl font-bold">Managator</span>
+            <div className="flex items-center justify-center mb-6">
+              <img 
+                src={theme === 'dark' ? logoDark : logoLight} 
+                alt="Managator" 
+                className="h-10 w-auto" 
+              />
             </div>
             <CardTitle>
               {forgotPasswordStep === "email" && "Reset Password"}
@@ -333,13 +338,14 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-              <Building2 className="h-6 w-6 text-primary-foreground" />
-            </div>
-            <span className="text-2xl font-bold">Managator</span>
+          <div className="flex items-center justify-center mb-6">
+            <img 
+              src={theme === 'dark' ? logoDark : logoLight} 
+              alt="Managator" 
+              className="h-10 w-auto" 
+            />
           </div>
-          <CardTitle>Welcome</CardTitle>
+          <CardTitle>Sign In</CardTitle>
           <CardDescription>Sign in to access your portal</CardDescription>
         </CardHeader>
         <CardContent>

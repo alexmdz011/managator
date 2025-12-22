@@ -58,7 +58,8 @@ import {
 import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/lib/auth";
 
-import logo_website from "@/assets/logo-website.png";
+import logoDark from "@/assets/logo-website.png";
+import logoLight from "@/assets/logo-website-light.png";
 
 const navItems = [
   {
@@ -140,7 +141,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Sidebar - Dark Gradient Background */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col glass-sidebar md:flex text-sidebar-foreground">
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
-          <img src={logo_website} alt="Managator" className="h-7 w-auto mr-2 pt-[6px] pb-[6px] pl-[6px] pr-[6px]" />
+          <img 
+            src={theme === 'dark' ? logoDark : logoLight} 
+            alt="Managator" 
+            className="h-7 w-auto mr-2 pt-[6px] pb-[6px] pl-[6px] pr-[6px]" 
+          />
         </div>
         <ScrollArea className="flex-1 py-4">
           <nav className="space-y-6 px-3">
@@ -160,7 +165,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                           "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
                           isActive
                             ? "bg-primary/10 text-primary"
-                            : "text-sidebar-foreground hover:bg-white/10 hover:text-white"
+                            : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                         )}
                       >
                         <item.icon className="h-4 w-4 shrink-0" />
