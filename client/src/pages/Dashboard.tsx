@@ -1,313 +1,407 @@
 import Layout from "@/components/layout/Layout";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
-  Building2, 
-  Users, 
   Wrench,
-  DollarSign,
-  Calendar as CalendarIcon,
-  ArrowUpRight,
-  ArrowDownRight,
   FileText,
-  AlertCircle
+  FileX,
+  MessageSquare,
+  Waves,
+  Calendar,
+  CheckSquare,
+  DollarSign,
+  ArrowRight
 } from "lucide-react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
-import { Calendar } from "@/components/ui/calendar";
 import { useState, useMemo } from "react";
-import { useProperties, useUnits, useMaintenanceRequests } from "@/lib/api";
-
-const financialData = [
-  { name: "Jan", revenue: 45000, expense: 24000 },
-  { name: "Feb", revenue: 52000, expense: 22000 },
-  { name: "Mar", revenue: 49000, expense: 27000 },
-  { name: "Apr", revenue: 63000, expense: 25000 },
-  { name: "May", revenue: 58000, expense: 32000 },
-  { name: "Jun", revenue: 71000, expense: 28000 },
-];
+import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { DatePicker } from "@/components/ui/date-picker";
+import { useMaintenanceRequests } from "@/lib/api";
+import type { Application, Termination, Complaint, Showing, Task, Lease } from "@shared/schema";
 
 export default function Dashboard() {
-  const [date, setDate] = useState<Date | undefined>(new Date());
-  const { data: properties = [], isLoading: loadingProperties } = useProperties();
-  const { data: units = [], isLoading: loadingUnits } = useUnits();
-  const { data: requests = [], isLoading: loadingRequests } = useMaintenanceRequests();
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
 
-  const stats = useMemo(() => {
-    const totalUnits = units.length;
-    const occupiedUnits = units.filter(u => u.status === "Occupied").length;
-    const vacantUnits = units.filter(u => u.status === "Vacant").length;
-    const occupancyRate = totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 100) : 0;
-    
-    const totalRevenue = units
-      .filter(u => u.status === "Occupied")
-      .reduce((sum, u) => sum + (u.rent || 0), 0);
-    
-    const activeRequests = requests.filter(
-      r => r.status !== "Completed"
-    ).length;
+  const { data: maintenance = [] } = useMaintenanceRequests();
 
-    return {
-      totalRevenue,
-      occupancyRate,
-      activeRequests,
-      vacantUnits
-    };
-  }, [units, requests]);
-
-  const recentActivities = useMemo(() => {
-    const activities = [];
-    
-    const recentRequests = requests.slice(0, 2);
-    for (const req of recentRequests) {
-      activities.push({
-        id: `req-${req.id}`,
-        type: "maintenance",
-        title: req.title,
-        time: "Recently",
-        property: req.property,
-        status: req.status
-      });
+  const { data: applications = [] } = useQuery<Application[]>({
+    queryKey: ['/api/applications'],
+    queryFn: async () => {
+      const res = await fetch('/api/applications', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
     }
-    
-    const recentOccupied = units.filter(u => u.status === "Occupied" && u.tenant && u.tenant !== "-").slice(0, 2);
-    for (const unit of recentOccupied) {
-      activities.push({
-        id: `tenant-${unit.id}`,
-        type: "lease",
-        title: `Active lease - ${unit.tenant}`,
-        time: "Active",
-        property: properties.find(p => p.id === unit.propertyId)?.name || "Property",
-        status: "Active"
-      });
+  });
+
+  const { data: terminations = [] } = useQuery<Termination[]>({
+    queryKey: ['/api/terminations'],
+    queryFn: async () => {
+      const res = await fetch('/api/terminations', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
     }
+  });
 
-    return activities.slice(0, 4);
-  }, [requests, units, properties]);
+  const { data: complaints = [] } = useQuery<Complaint[]>({
+    queryKey: ['/api/complaints'],
+    queryFn: async () => {
+      const res = await fetch('/api/complaints', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
 
-  const isLoading = loadingProperties || loadingUnits || loadingRequests;
+  const { data: showings = [] } = useQuery<Showing[]>({
+    queryKey: ['/api/showings'],
+    queryFn: async () => {
+      const res = await fetch('/api/showings', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
 
-  if (isLoading) {
-    return (
-      <Layout>
-        <div className="space-y-8">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-            <p className="text-muted-foreground mt-2">
-              Welcome back. Loading your portfolio data...
-            </p>
-          </div>
-          <div className="text-center py-10 text-muted-foreground">Loading dashboard...</div>
-        </div>
-      </Layout>
-    );
-  }
+  const { data: tasks = [] } = useQuery<Task[]>({
+    queryKey: ['/api/tasks'],
+    queryFn: async () => {
+      const res = await fetch('/api/tasks', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
+  const { data: leases = [] } = useQuery<Lease[]>({
+    queryKey: ['/api/leases'],
+    queryFn: async () => {
+      const res = await fetch('/api/leases', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
+  const newMaintenance = useMemo(() => 
+    maintenance.filter(m => m.status === 'Pending' || m.status === 'New').slice(0, 5),
+    [maintenance]
+  );
+
+  const newApplications = useMemo(() => 
+    applications.filter(a => a.status === 'Submitted' || a.status === 'Under Review').slice(0, 5),
+    [applications]
+  );
+
+  const newTerminations = useMemo(() => 
+    terminations.filter(t => t.status === 'Pending' || t.status === 'Under Review').slice(0, 5),
+    [terminations]
+  );
+
+  const newComplaints = useMemo(() => 
+    complaints.filter(c => c.status === 'New' || c.status === 'In Progress').slice(0, 5),
+    [complaints]
+  );
+
+  const showingsForDate = useMemo(() => {
+    return showings.filter(s => {
+      if (!s.scheduledDate || s.status === 'Cancelled') return false;
+      const showingDate = s.scheduledDate.split('T')[0];
+      return showingDate === selectedDate;
+    }).slice(0, 5);
+  }, [showings, selectedDate]);
+
+  const tasksDueToday = useMemo(() => {
+    const today = new Date().toISOString().split('T')[0];
+    return tasks.filter(t => t.dueDate === today && t.status !== 'Completed').slice(0, 5);
+  }, [tasks]);
+
+  const rentRollStats = useMemo(() => {
+    const activeLeases = leases.filter(l => l.status === 'Active');
+    const totalRent = activeLeases.reduce((sum, l) => sum + (l.monthlyRent || 0), 0);
+    const expiringIn30Days = activeLeases.filter(l => {
+      if (!l.endDate) return false;
+      const end = new Date(l.endDate);
+      const now = new Date();
+      const diff = (end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
+      return diff > 0 && diff <= 30;
+    }).length;
+    return { activeLeases: activeLeases.length, totalRent, expiringIn30Days };
+  }, [leases]);
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 }).format(amount);
+  };
 
   return (
     <Layout>
-      <div className="space-y-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight" data-testid="heading-dashboard">Dashboard</h1>
-            <p className="text-muted-foreground mt-2">
-              Welcome back. Here's what's happening across your portfolio today.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" className="h-9">
-              <CalendarIcon className="mr-2 h-4 w-4" />
-              {date?.toLocaleDateString()}
-            </Button>
-          </div>
+      <div className="p-6 space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight" data-testid="heading-dashboard">Dashboard</h1>
+          <p className="text-sm text-muted-foreground">Welcome back. Here's what needs your attention.</p>
         </div>
 
-        {/* Calendar and Stats Grid */}
-        <div className="grid gap-6 md:grid-cols-12">
-          {/* Calendar Widget */}
-          <Card className="md:col-span-4 lg:col-span-3 border-sidebar-border/50 h-fit bg-card/50 backdrop-blur">
-            <CardHeader className="pb-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <CalendarIcon className="h-4 w-4 text-primary" />
-                Calendar
+                <Wrench className="h-4 w-4 text-orange-500" />
+                New Maintenance Requests
+              </CardTitle>
+              <Badge variant="secondary">{newMaintenance.length}</Badge>
+            </CardHeader>
+            <CardContent>
+              {newMaintenance.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No new requests</p>
+              ) : (
+                <div className="space-y-3">
+                  {newMaintenance.map(req => (
+                    <Link key={req.id} href="/manager/maintenance" className="block">
+                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`maintenance-${req.id}`}>
+                        <div>
+                          <p className="text-sm font-medium">{req.title}</p>
+                          <p className="text-xs text-muted-foreground">{req.property} • {req.unit}</p>
+                        </div>
+                        <Badge className="text-xs" variant={req.priority === 'Urgent' ? 'destructive' : 'outline'}>
+                          {req.priority}
+                        </Badge>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              <Link href="/manager/maintenance">
+                <Button variant="ghost" size="sm" className="w-full mt-3">
+                  View All <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <FileText className="h-4 w-4 text-blue-500" />
+                New Applications
+              </CardTitle>
+              <Badge variant="secondary">{newApplications.length}</Badge>
+            </CardHeader>
+            <CardContent>
+              {newApplications.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No new applications</p>
+              ) : (
+                <div className="space-y-3">
+                  {newApplications.map(app => (
+                    <Link key={app.id} href="/manager/applications" className="block">
+                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`application-${app.id}`}>
+                        <div>
+                          <p className="text-sm font-medium">{app.applicantName}</p>
+                          <p className="text-xs text-muted-foreground">{app.applicantEmail}</p>
+                        </div>
+                        <Badge className="text-xs" variant="outline">{app.status}</Badge>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              <Link href="/manager/applications">
+                <Button variant="ghost" size="sm" className="w-full mt-3">
+                  View All <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <FileX className="h-4 w-4 text-red-500" />
+                New Terminations
+              </CardTitle>
+              <Badge variant="secondary">{newTerminations.length}</Badge>
+            </CardHeader>
+            <CardContent>
+              {newTerminations.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No pending terminations</p>
+              ) : (
+                <div className="space-y-3">
+                  {newTerminations.map(term => (
+                    <Link key={term.id} href="/manager/terminations" className="block">
+                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`termination-${term.id}`}>
+                        <div>
+                          <p className="text-sm font-medium">{term.reason}</p>
+                          <p className="text-xs text-muted-foreground">Effective: {term.effectiveDate}</p>
+                        </div>
+                        <Badge className="text-xs" variant="outline">{term.status}</Badge>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              <Link href="/manager/terminations">
+                <Button variant="ghost" size="sm" className="w-full mt-3">
+                  View All <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <MessageSquare className="h-4 w-4 text-purple-500" />
+                New Complaints
+              </CardTitle>
+              <Badge variant="secondary">{newComplaints.length}</Badge>
+            </CardHeader>
+            <CardContent>
+              {newComplaints.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No new complaints</p>
+              ) : (
+                <div className="space-y-3">
+                  {newComplaints.map(complaint => (
+                    <Link key={complaint.id} href="/manager/complaints" className="block">
+                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`complaint-${complaint.id}`}>
+                        <div>
+                          <p className="text-sm font-medium">{complaint.category}</p>
+                          <p className="text-xs text-muted-foreground line-clamp-1">{complaint.description}</p>
+                        </div>
+                        <Badge className="text-xs" variant={complaint.priority === 'High' ? 'destructive' : 'outline'}>
+                          {complaint.priority}
+                        </Badge>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              <Link href="/manager/complaints">
+                <Button variant="ghost" size="sm" className="w-full mt-3">
+                  View All <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Waves className="h-4 w-4 text-cyan-500" />
+                Amenity Bookings
+              </CardTitle>
+              <Badge variant="secondary">0</Badge>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">No pending bookings</p>
+              <Link href="/manager/amenities">
+                <Button variant="ghost" size="sm" className="w-full mt-3">
+                  View Amenities <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-green-500" />
+                Showings
+              </CardTitle>
+              <div className="w-36">
+                <DatePicker 
+                  value={selectedDate} 
+                  onChange={(v) => setSelectedDate(v || new Date().toISOString().split('T')[0])} 
+                  placeholder="Select date"
+                />
+              </div>
+            </CardHeader>
+            <CardContent>
+              {showingsForDate.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No showings scheduled for this date</p>
+              ) : (
+                <div className="space-y-3">
+                  {showingsForDate.map(showing => (
+                    <Link key={showing.id} href="/manager/showings" className="block">
+                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`showing-${showing.id}`}>
+                        <div>
+                          <p className="text-sm font-medium">{showing.prospectName}</p>
+                          <p className="text-xs text-muted-foreground">{showing.scheduledTime}</p>
+                        </div>
+                        <Badge className="text-xs" variant="outline">{showing.status}</Badge>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              <Link href="/manager/showings">
+                <Button variant="ghost" size="sm" className="w-full mt-3">
+                  View All <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <CheckSquare className="h-4 w-4 text-yellow-500" />
+                Tasks Due Today
+              </CardTitle>
+              <Badge variant="secondary">{tasksDueToday.length}</Badge>
+            </CardHeader>
+            <CardContent>
+              {tasksDueToday.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No tasks due today</p>
+              ) : (
+                <div className="space-y-3">
+                  {tasksDueToday.map(task => (
+                    <Link key={task.id} href="/manager/tasks" className="block">
+                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`task-${task.id}`}>
+                        <div>
+                          <p className="text-sm font-medium">{task.title}</p>
+                          <p className="text-xs text-muted-foreground">{task.category}</p>
+                        </div>
+                        <Badge className="text-xs" variant={task.priority === 'Urgent' ? 'destructive' : 'outline'}>
+                          {task.priority}
+                        </Badge>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              <Link href="/manager/tasks">
+                <Button variant="ghost" size="sm" className="w-full mt-3">
+                  View All <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card className="md:col-span-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <DollarSign className="h-4 w-4 text-emerald-500" />
+                Rent Roll Overview
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <Calendar
-                mode="single"
-                selected={date}
-                onSelect={setDate}
-                className="rounded-md border border-sidebar-border p-0 w-full flex justify-center"
-              />
-              <div className="mt-4 space-y-3">
-                 <div className="flex items-center gap-3 text-sm">
-                   <div className="w-1 h-8 bg-primary rounded-full" />
-                   <div>
-                     <p className="font-medium">Lease Renewal</p>
-                     <p className="text-xs text-muted-foreground">Unit 4B • 2:00 PM</p>
-                   </div>
-                 </div>
-                 <div className="flex items-center gap-3 text-sm">
-                   <div className="w-1 h-8 bg-orange-500 rounded-full" />
-                   <div>
-                     <p className="font-medium">HVAC Inspection</p>
-                     <p className="text-xs text-muted-foreground">Building A • 4:30 PM</p>
-                   </div>
-                 </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div className="text-center p-4 rounded-lg bg-muted/50">
+                  <p className="text-2xl font-bold">{rentRollStats.activeLeases}</p>
+                  <p className="text-xs text-muted-foreground">Active Leases</p>
+                </div>
+                <div className="text-center p-4 rounded-lg bg-muted/50">
+                  <p className="text-2xl font-bold text-emerald-500">{formatCurrency(rentRollStats.totalRent)}</p>
+                  <p className="text-xs text-muted-foreground">Monthly Revenue</p>
+                </div>
+                <div className="text-center p-4 rounded-lg bg-muted/50">
+                  <p className="text-2xl font-bold text-orange-500">{rentRollStats.expiringIn30Days}</p>
+                  <p className="text-xs text-muted-foreground">Expiring in 30 Days</p>
+                </div>
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Stats Grid */}
-          <div className="md:col-span-8 lg:col-span-9 grid gap-4 md:grid-cols-2 lg:grid-cols-4 content-start">
-          <Card className="bg-gradient-to-br from-card to-card/50 border-sidebar-border/50">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-              <DollarSign className="h-4 w-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid="stat-revenue">${stats.totalRevenue.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground flex items-center mt-1">
-                <span className="text-emerald-500 flex items-center mr-1">
-                  <ArrowUpRight className="h-3 w-3 mr-1" /> +12.5%
-                </span>
-                from last month
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-gradient-to-br from-card to-card/50 border-sidebar-border/50">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Occupancy Rate</CardTitle>
-              <Users className="h-4 w-4 text-blue-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid="stat-occupancy">{stats.occupancyRate}%</div>
-              <p className="text-xs text-muted-foreground flex items-center mt-1">
-                <span className="text-emerald-500 flex items-center mr-1">
-                  <ArrowUpRight className="h-3 w-3 mr-1" /> +2.1%
-                </span>
-                from last month
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-gradient-to-br from-card to-card/50 border-sidebar-border/50">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Active Requests</CardTitle>
-              <Wrench className="h-4 w-4 text-orange-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid="stat-requests">{stats.activeRequests}</div>
-              <p className="text-xs text-muted-foreground flex items-center mt-1">
-                <span className="text-rose-500 flex items-center mr-1">
-                  <ArrowUpRight className="h-3 w-3 mr-1" /> +4
-                </span>
-                since yesterday
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-gradient-to-br from-card to-card/50 border-sidebar-border/50">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Vacant Units</CardTitle>
-              <Building2 className="h-4 w-4 text-purple-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid="stat-vacant">{stats.vacantUnits}</div>
-              <p className="text-xs text-muted-foreground flex items-center mt-1">
-                <span className="text-emerald-500 flex items-center mr-1">
-                  <ArrowDownRight className="h-3 w-3 mr-1" /> -2
-                </span>
-                from last month
-              </p>
-            </CardContent>
-          </Card>
-          
-           {/* Charts Row */}
-           <Card className="col-span-full lg:col-span-4 border-sidebar-border/50">
-            <CardHeader>
-              <CardTitle>Financial Overview</CardTitle>
-              <CardDescription>Revenue vs Expenses</CardDescription>
-            </CardHeader>
-            <CardContent className="pl-2">
-              <ResponsiveContainer width="100%" height={250}>
-                <BarChart data={financialData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                  <XAxis 
-                    dataKey="name" 
-                    stroke="#94a3b8" 
-                    fontSize={12} 
-                    tickLine={false} 
-                    axisLine={false} 
-                  />
-                  <YAxis 
-                    stroke="#94a3b8" 
-                    fontSize={12} 
-                    tickLine={false} 
-                    axisLine={false}
-                    tickFormatter={(value) => `$${value}`} 
-                  />
-                  <Tooltip 
-                    cursor={{fill: 'rgba(255,255,255,0.05)'}}
-                    contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px' }}
-                  />
-                  <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="expense" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <Link href="/manager/rent-roll">
+                <Button variant="ghost" size="sm" className="w-full mt-4">
+                  View Rent Roll <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
+              </Link>
             </CardContent>
           </Card>
         </div>
-        </div>
-
-        {/* Recent Activity */}
-        <Card className="border-sidebar-border/50">
-          <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>Latest updates from across your portfolio</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {recentActivities.length > 0 ? (
-              <div className="space-y-4">
-                {recentActivities.map((activity) => (
-                  <div key={activity.id} className="flex items-center justify-between border-b border-border/50 pb-4 last:border-0 last:pb-0" data-testid={`activity-${activity.id}`}>
-                    <div className="flex items-center gap-4">
-                      <div className={cn(
-                        "flex h-9 w-9 items-center justify-center rounded-full border",
-                        activity.type === "maintenance" && "bg-orange-500/10 border-orange-500/20 text-orange-500",
-                        activity.type === "lease" && "bg-blue-500/10 border-blue-500/20 text-blue-500",
-                        activity.type === "payment" && "bg-emerald-500/10 border-emerald-500/20 text-emerald-500",
-                        activity.type === "violation" && "bg-rose-500/10 border-rose-500/20 text-rose-500",
-                      )}>
-                        {activity.type === "maintenance" && <Wrench className="h-4 w-4" />}
-                        {activity.type === "lease" && <FileText className="h-4 w-4" />}
-                        {activity.type === "payment" && <DollarSign className="h-4 w-4" />}
-                        {activity.type === "violation" && <AlertCircle className="h-4 w-4" />}
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-sm font-medium leading-none">{activity.title}</p>
-                        <p className="text-xs text-muted-foreground">{activity.property}</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs text-muted-foreground">{activity.time}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                No recent activities to display
-              </div>
-            )}
-          </CardContent>
-        </Card>
       </div>
     </Layout>
   );
