@@ -348,12 +348,12 @@ export default function Tasks() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label>Property</Label>
-                    <Select value={createForm.propertyId} onValueChange={(v) => setCreateForm(f => ({ ...f, propertyId: v, unitId: "" }))}>
+                    <Select value={createForm.propertyId || "none"} onValueChange={(v) => setCreateForm(f => ({ ...f, propertyId: v === "none" ? "" : v, unitId: "" }))}>
                       <SelectTrigger data-testid="select-property">
                         <SelectValue placeholder="Select property" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">None</SelectItem>
+                        <SelectItem value="none">None</SelectItem>
                         {properties.map(p => (
                           <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
                         ))}
@@ -362,12 +362,12 @@ export default function Tasks() {
                   </div>
                   <div className="space-y-2">
                     <Label>Unit</Label>
-                    <Select value={createForm.unitId} onValueChange={(v) => setCreateForm(f => ({ ...f, unitId: v }))} disabled={!createForm.propertyId}>
+                    <Select value={createForm.unitId || "none"} onValueChange={(v) => setCreateForm(f => ({ ...f, unitId: v === "none" ? "" : v }))} disabled={!createForm.propertyId}>
                       <SelectTrigger data-testid="select-unit">
                         <SelectValue placeholder="Select unit" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">None</SelectItem>
+                        <SelectItem value="none">None</SelectItem>
                         {filteredUnits.map(u => (
                           <SelectItem key={u.id} value={String(u.id)}>Unit {u.number}</SelectItem>
                         ))}
@@ -376,12 +376,12 @@ export default function Tasks() {
                   </div>
                   <div className="space-y-2">
                     <Label>Assign to Vendor</Label>
-                    <Select value={createForm.vendorId} onValueChange={(v) => setCreateForm(f => ({ ...f, vendorId: v }))}>
+                    <Select value={createForm.vendorId || "none"} onValueChange={(v) => setCreateForm(f => ({ ...f, vendorId: v === "none" ? "" : v }))}>
                       <SelectTrigger data-testid="select-vendor">
                         <SelectValue placeholder="Select vendor" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">None</SelectItem>
+                        <SelectItem value="none">None</SelectItem>
                         {vendors.map(v => (
                           <SelectItem key={v.id} value={String(v.id)}>{v.companyName}</SelectItem>
                         ))}
