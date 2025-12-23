@@ -360,12 +360,12 @@ export default function Payments() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label>Property</Label>
-                    <Select value={createForm.propertyId} onValueChange={(v) => setCreateForm(f => ({ ...f, propertyId: v, unitId: "" }))}>
+                    <Select value={createForm.propertyId || "none"} onValueChange={(v) => setCreateForm(f => ({ ...f, propertyId: v === "none" ? "" : v, unitId: "" }))}>
                       <SelectTrigger data-testid="select-property">
                         <SelectValue placeholder="Select property" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">None</SelectItem>
+                        <SelectItem value="none">None</SelectItem>
                         {properties.map(p => (
                           <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
                         ))}
@@ -374,12 +374,12 @@ export default function Payments() {
                   </div>
                   <div className="space-y-2">
                     <Label>Unit</Label>
-                    <Select value={createForm.unitId} onValueChange={(v) => setCreateForm(f => ({ ...f, unitId: v }))} disabled={!createForm.propertyId}>
+                    <Select value={createForm.unitId || "none"} onValueChange={(v) => setCreateForm(f => ({ ...f, unitId: v === "none" ? "" : v }))} disabled={!createForm.propertyId}>
                       <SelectTrigger data-testid="select-unit">
                         <SelectValue placeholder="Select unit" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">None</SelectItem>
+                        <SelectItem value="none">None</SelectItem>
                         {filteredUnits.map(u => (
                           <SelectItem key={u.id} value={String(u.id)}>Unit {u.number}</SelectItem>
                         ))}
@@ -388,12 +388,12 @@ export default function Payments() {
                   </div>
                   <div className="space-y-2">
                     <Label>Tenant</Label>
-                    <Select value={createForm.tenantId} onValueChange={(v) => setCreateForm(f => ({ ...f, tenantId: v }))}>
+                    <Select value={createForm.tenantId || "none"} onValueChange={(v) => setCreateForm(f => ({ ...f, tenantId: v === "none" ? "" : v }))}>
                       <SelectTrigger data-testid="select-tenant">
                         <SelectValue placeholder="Select tenant" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">None</SelectItem>
+                        <SelectItem value="none">None</SelectItem>
                         {tenants.map(t => (
                           <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
                         ))}
