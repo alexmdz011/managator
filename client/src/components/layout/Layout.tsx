@@ -64,14 +64,12 @@ import logoLight from "@/assets/logo-website-light.png";
 const SIDEBAR_SCROLL_KEY = "sidebar-scroll-position";
 const SIDEBAR_COLLAPSED_KEY = "sidebar-collapsed-groups";
 
+const standaloneItems = [
+  { title: "Dashboard", href: "/manager", icon: LayoutDashboard },
+  { title: "AI Assistant", href: "/manager/ai", icon: Sparkles },
+];
+
 const navItems = [
-  {
-    title: "Home",
-    items: [
-      { title: "Dashboard", href: "/manager", icon: LayoutDashboard },
-      { title: "AI Assistant", href: "/manager/ai", icon: Sparkles },
-    ],
-  },
   {
     title: "Portfolio",
     items: [
@@ -182,14 +180,36 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen w-full bg-background text-foreground">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col glass-sidebar md:flex text-sidebar-foreground">
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
-          <img 
-            src={theme === 'dark' ? logoDark : logoLight} 
-            alt="Managator" 
-            className="h-7 w-auto mr-2 pt-[6px] pb-[6px] pl-[6px] pr-[6px]" 
-          />
+          <Link href="/manager" className="flex items-center">
+            <img 
+              src={theme === 'dark' ? logoDark : logoLight} 
+              alt="Managator" 
+              className="h-7 w-auto mr-2 pt-[6px] pb-[6px] pl-[6px] pr-[6px] hover:opacity-80 transition-opacity" 
+            />
+          </Link>
         </div>
         <ScrollArea className="flex-1 py-4" ref={scrollRef}>
           <nav className="space-y-4 px-3">
+            <div className="space-y-1">
+              {standaloneItems.map((item) => {
+                const isActive = location === item.href;
+                return (
+                  <Link 
+                    key={item.href} 
+                    href={item.href}
+                    className={cn(
+                      "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
+                      isActive
+                        ? "bg-primary/10 text-primary"
+                        : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    )}
+                  >
+                    <item.icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.title}</span>
+                  </Link>
+                );
+              })}
+            </div>
             {navItems.map((group) => {
               const isCollapsed = collapsedGroups[group.title] ?? false;
               const hasActiveItem = group.items.some(item => location === item.href);
