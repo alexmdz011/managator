@@ -1231,3 +1231,124 @@ export const expensesRelations = relations(expenses, ({ one }) => ({
     references: [users.id],
   }),
 }));
+
+// ============================================
+// SUPERADMIN SYSTEM MANAGEMENT
+// ============================================
+
+// Available modules constant
+export const AvailableModules = [
+  "properties",
+  "units",
+  "tenants",
+  "leases",
+  "maintenance",
+  "vendors",
+  "amenities",
+  "parking",
+  "assets",
+  "inspections",
+  "violations",
+  "complaints",
+  "announcements",
+  "showings",
+  "applications",
+  "terminations",
+  "tasks",
+  "payments",
+  "expenses",
+] as const;
+
+export type ModuleName = typeof AvailableModules[number];
+
+// Systems table (multi-tenant organizations)
+export const systems = pgTable("systems", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  planType: text("plan_type").notNull().default("trial"), // 'trial' or 'standard'
+  status: text("status").notNull().default("active"), // 'active', 'suspended', 'cancelled'
+  maxProperties: integer("max_properties").default(5),
+  maxUsers: integer("max_users").default(10),
+  trialEndsAt: timestamp("trial_ends_at"),
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSystemSchema = createInsertSchema(systems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSystem = z.infer<typeof insertSystemSchema>;
+export type System = typeof systems.$inferSelect;
+
+// System Modules table (which modules are enabled per system)
+export const systemModules = pgTable("system_modules", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  systemId: integer("system_id").notNull().references(() => systems.id),
+  moduleName: text("module_name").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSystemModuleSchema = createInsertSchema(systemModules).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSystemModule = z.infer<typeof insertSystemModuleSchema>;
+export type SystemModule = typeof systemModules.$inferSelect;
+
+// Impersonation Logs table (audit trail for superadmin impersonation)
+export const impersonationLogs = pgTable("impersonation_logs", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  superadminId: integer("superadmin_id").notNull().references(() => users.id),
+  targetUserId: integer("target_user_id").notNull().references(() => users.id),
+  reason: text("reason").notNull(),
+  startedAt: timestamp("started_at").defaultNow(),
+  endedAt: timestamp("ended_at"),
+  ipAddress: text("ip_address"),
+});
+
+export const insertImpersonationLogSchema = createInsertSchema(impersonationLogs).omit({
+  id: true,
+  startedAt: true,
+  endedAt: true,
+});
+
+export type InsertImpersonationLog = z.infer<typeof insertImpersonationLogSchema>;
+export type ImpersonationLog = typeof impersonationLogs.$inferSelect;
+
+// Systems relations
+export const systemsRelations = relations(systems, ({ one, many }) => ({
+  createdBy: one(users, {
+    fields: [systems.createdById],
+    references: [users.id],
+  }),
+  modules: many(systemModules),
+}));
+
+// System Modules relations
+export const systemModulesRelations = relations(systemModules, ({ one }) => ({
+  system: one(systems, {
+    fields: [systemModules.systemId],
+    references: [systems.id],
+  }),
+}));
+
+// Impersonation Logs relations
+export const impersonationLogsRelations = relations(impersonationLogs, ({ one }) => ({
+  superadmin: one(users, {
+    fields: [impersonationLogs.superadminId],
+    references: [users.id],
+  }),
+  targetUser: one(users, {
+    fields: [impersonationLogs.targetUserId],
+    references: [users.id],
+  }),
+}));
