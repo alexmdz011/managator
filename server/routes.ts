@@ -2685,6 +2685,82 @@ export async function registerRoutes(
     }
   });
 
+  // Invite verification and acceptance (public endpoint)
+  app.get("/api/invite/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const inviteToken = await storage.getInviteToken(token);
+      
+      if (!inviteToken) {
+        return res.status(404).json({ error: "Invalid invite token" });
+      }
+      
+      if (inviteToken.usedAt) {
+        return res.status(400).json({ error: "Invite token has already been used" });
+      }
+      
+      if (new Date() > inviteToken.expiresAt) {
+        return res.status(400).json({ error: "Invite token has expired" });
+      }
+      
+      res.json({ 
+        valid: true, 
+        email: inviteToken.email, 
+        role: inviteToken.role,
+        systemId: inviteToken.systemId
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to verify invite token" });
+    }
+  });
+
+  app.post("/api/invite/:token/accept", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const { firstName, lastName, password } = req.body;
+      
+      if (!firstName || !lastName || !password) {
+        return res.status(400).json({ error: "First name, last name, and password are required" });
+      }
+      
+      const inviteToken = await storage.getInviteToken(token);
+      
+      if (!inviteToken) {
+        return res.status(404).json({ error: "Invalid invite token" });
+      }
+      
+      if (inviteToken.usedAt) {
+        return res.status(400).json({ error: "Invite token has already been used" });
+      }
+      
+      if (new Date() > inviteToken.expiresAt) {
+        return res.status(400).json({ error: "Invite token has expired" });
+      }
+      
+      const user = await storage.createUser({
+        email: inviteToken.email,
+        firstName,
+        lastName,
+        role: inviteToken.role,
+        password
+      });
+      
+      await storage.createSystemUser({
+        systemId: inviteToken.systemId,
+        userId: user.id,
+        role: inviteToken.role
+      });
+      
+      await storage.useInviteToken(token);
+      
+      const { password: _, ...userWithoutPassword } = user;
+      res.json({ success: true, user: userWithoutPassword });
+    } catch (error) {
+      console.error("Failed to accept invite:", error);
+      res.status(500).json({ error: "Failed to accept invite" });
+    }
+  });
+
   // ============ MESSAGING API ============
   
   // Get user's conversations
