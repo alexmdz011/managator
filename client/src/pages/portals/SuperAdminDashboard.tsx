@@ -5,6 +5,27 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,71 +35,308 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   LayoutDashboard,
   Building2,
   Users,
-  CreditCard,
   Settings,
   ShieldCheck,
   Bell,
   LogOut,
   User,
-  BarChart3,
-  HardHat,
-  TrendingUp,
-  ArrowUpRight
+  Plus,
+  Search,
+  Eye,
+  Pencil,
+  Trash2,
+  Power,
+  UserCog,
+  Package,
+  AlertTriangle
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { useProperties, useUnits, useTenants, useMaintenanceRequests } from "@/lib/api";
-import { useMemo } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import type { System, SystemModule, AvailableModules } from "@shared/schema";
 
 import logo_website from "@/assets/logo-website.png";
 
 const navItems = [
   { title: "Dashboard", href: "/superadmin", icon: LayoutDashboard },
-  { title: "Properties", href: "/superadmin/properties", icon: Building2 },
-  { title: "Users", href: "/superadmin/users", icon: Users },
-  { title: "Vendors", href: "/superadmin/vendors", icon: HardHat },
-  { title: "Billing", href: "/superadmin/billing", icon: CreditCard },
-  { title: "Reports", href: "/superadmin/reports", icon: BarChart3 },
-  { title: "Settings", href: "/superadmin/settings", icon: Settings },
+  { title: "Manager Portal", href: "/manager", icon: Building2 },
 ];
+
+type UserWithoutPassword = {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+  phone: string | null;
+  status: string;
+  avatarUrl: string | null;
+  createdAt: Date | null;
+};
 
 export default function SuperAdminDashboard() {
   const [location] = useLocation();
-  const { user, logout } = useAuth();
-  const { data: properties = [] } = useProperties();
-  const { data: units = [] } = useUnits();
-  const { data: tenants = [] } = useTenants();
-  const { data: requests = [] } = useMaintenanceRequests();
+  const { user, logout, refetch } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
+  const [activeTab, setActiveTab] = useState("systems");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showCreateSystemDialog, setShowCreateSystemDialog] = useState(false);
+  const [showImpersonateDialog, setShowImpersonateDialog] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<UserWithoutPassword | null>(null);
+  const [impersonationReason, setImpersonationReason] = useState("");
+  const [selectedSystem, setSelectedSystem] = useState<System | null>(null);
+  const [showModulesDialog, setShowModulesDialog] = useState(false);
+  
+  const [newSystem, setNewSystem] = useState({
+    name: "",
+    slug: "",
+    planType: "trial",
+    status: "active",
+    maxProperties: 5,
+    maxUsers: 10
+  });
 
-  const stats = useMemo(() => {
-    const activeProperties = properties.filter(p => p.status === "Active");
-    const occupiedUnits = units.filter(u => u.status === "Occupied");
-    const activeTenants = tenants.filter(t => t.status === "Active");
-    const activeRequests = requests.filter(r => r.status !== "Completed");
-    
-    const totalRent = occupiedUnits.reduce((sum, u) => sum + (u.rent || 0), 0);
+  // Fetch systems
+  const { data: systems = [], isLoading: loadingSystems } = useQuery<System[]>({
+    queryKey: ['/api/superadmin/systems'],
+    queryFn: async () => {
+      const res = await fetch('/api/superadmin/systems', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch systems');
+      return res.json();
+    }
+  });
 
-    return {
-      propertyCount: activeProperties.length,
-      unitCount: units.length,
-      tenantCount: activeTenants.length,
-      activeRequests: activeRequests.length,
-      totalMonthlyRevenue: totalRent
-    };
-  }, [properties, units, tenants, requests]);
+  // Fetch users
+  const { data: allUsers = [], isLoading: loadingUsers } = useQuery<UserWithoutPassword[]>({
+    queryKey: ['/api/superadmin/users', searchQuery],
+    queryFn: async () => {
+      const url = searchQuery 
+        ? `/api/superadmin/users?search=${encodeURIComponent(searchQuery)}`
+        : '/api/superadmin/users';
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch users');
+      return res.json();
+    }
+  });
+
+  // Fetch available modules
+  const { data: availableModules = [] } = useQuery<readonly string[]>({
+    queryKey: ['/api/superadmin/available-modules'],
+    queryFn: async () => {
+      const res = await fetch('/api/superadmin/available-modules', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch modules');
+      return res.json();
+    }
+  });
+
+  // Fetch system modules for selected system
+  const { data: systemModules = [] } = useQuery<SystemModule[]>({
+    queryKey: ['/api/superadmin/systems', selectedSystem?.id, 'modules'],
+    queryFn: async () => {
+      if (!selectedSystem) return [];
+      const res = await fetch(`/api/superadmin/systems/${selectedSystem.id}/modules`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch system modules');
+      return res.json();
+    },
+    enabled: !!selectedSystem
+  });
+
+  // Check impersonation status
+  const { data: impersonationStatus } = useQuery({
+    queryKey: ['/api/superadmin/impersonation-status'],
+    queryFn: async () => {
+      const res = await fetch('/api/superadmin/impersonation-status', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch impersonation status');
+      return res.json();
+    }
+  });
+
+  // Create system mutation
+  const createSystemMutation = useMutation({
+    mutationFn: async (data: typeof newSystem) => {
+      const res = await fetch('/api/superadmin/systems', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error('Failed to create system');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/systems'] });
+      setShowCreateSystemDialog(false);
+      setNewSystem({ name: "", slug: "", planType: "trial", status: "active", maxProperties: 5, maxUsers: 10 });
+      toast({ title: "System created successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to create system", variant: "destructive" });
+    }
+  });
+
+  // Update system mutation
+  const updateSystemMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<System> }) => {
+      const res = await fetch(`/api/superadmin/systems/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error('Failed to update system');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/systems'] });
+      toast({ title: "System updated successfully" });
+    }
+  });
+
+  // Delete system mutation
+  const deleteSystemMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/superadmin/systems/${id}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (!res.ok) throw new Error('Failed to delete system');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/systems'] });
+      toast({ title: "System deleted successfully" });
+    }
+  });
+
+  // Toggle module mutation
+  const toggleModuleMutation = useMutation({
+    mutationFn: async ({ systemId, moduleName, enabled }: { systemId: number; moduleName: string; enabled: boolean }) => {
+      const res = await fetch(`/api/superadmin/systems/${systemId}/modules/toggle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ moduleName, enabled })
+      });
+      if (!res.ok) throw new Error('Failed to toggle module');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/systems', selectedSystem?.id, 'modules'] });
+    }
+  });
+
+  // Impersonate user mutation
+  const impersonateMutation = useMutation({
+    mutationFn: async ({ targetUserId, reason }: { targetUserId: number; reason: string }) => {
+      const res = await fetch('/api/superadmin/impersonate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ targetUserId, reason })
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || 'Failed to impersonate user');
+      }
+      return res.json();
+    },
+    onSuccess: async (data) => {
+      setShowImpersonateDialog(false);
+      setSelectedUser(null);
+      setImpersonationReason("");
+      await refetch();
+      toast({ 
+        title: "Impersonation started", 
+        description: `Now viewing as ${data.targetUser.firstName} ${data.targetUser.lastName}` 
+      });
+      // Redirect to the appropriate portal based on the target user's role
+      const role = data.targetUser.role;
+      if (role === 'manager') {
+        window.location.href = '/manager';
+      } else if (role === 'owner') {
+        window.location.href = '/owner';
+      } else if (role === 'vendor') {
+        window.location.href = '/vendor';
+      } else if (role === 'tenant') {
+        window.location.href = '/tenant';
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: error.message, variant: "destructive" });
+    }
+  });
+
+  // Stop impersonation mutation
+  const stopImpersonationMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/superadmin/stop-impersonation', {
+        method: 'POST',
+        credentials: 'include'
+      });
+      if (!res.ok) throw new Error('Failed to stop impersonation');
+      return res.json();
+    },
+    onSuccess: async () => {
+      await refetch();
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/impersonation-status'] });
+      toast({ title: "Impersonation ended" });
+      window.location.href = '/superadmin';
+    }
+  });
 
   const handleLogout = async () => {
     await logout();
   };
 
+  const isModuleEnabled = (moduleName: string) => {
+    const module = systemModules.find(m => m.moduleName === moduleName);
+    return module ? module.enabled : true;
+  };
+
+  const formatModuleName = (name: string) => {
+    return name.charAt(0).toUpperCase() + name.slice(1).replace(/([A-Z])/g, ' $1');
+  };
+
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar-gradient md:flex text-sidebar-foreground">
-        <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
-          <img src={logo_website} alt="Managator" className="h-7 w-auto mr-2" />
+      {/* Impersonation Banner */}
+      {impersonationStatus?.isImpersonating && (
+        <div className="fixed top-0 left-0 right-0 z-50 bg-yellow-500 text-yellow-950 px-4 py-2 flex items-center justify-center gap-4">
+          <AlertTriangle className="h-4 w-4" />
+          <span className="font-medium">You are currently impersonating a user</span>
+          <Button 
+            size="sm" 
+            variant="outline" 
+            className="bg-white hover:bg-yellow-100"
+            onClick={() => stopImpersonationMutation.mutate()}
+          >
+            Stop Impersonation
+          </Button>
         </div>
+      )}
+
+      <aside className={cn(
+        "fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar-gradient md:flex text-sidebar-foreground",
+        impersonationStatus?.isImpersonating && "top-10"
+      )}>
+        <Link href="/superadmin">
+          <div className="flex h-16 items-center px-4 border-b border-sidebar-border cursor-pointer hover:opacity-80">
+            <img src={logo_website} alt="Managator" className="h-7 w-auto mr-2" />
+          </div>
+        </Link>
         <ScrollArea className="flex-1 py-4">
           <nav className="space-y-1 px-3">
             <div className="mb-4 px-2 flex items-center gap-2">
@@ -109,7 +367,10 @@ export default function SuperAdminDashboard() {
         </ScrollArea>
       </aside>
 
-      <main className="flex-1 md:ml-[200px] flex flex-col min-h-screen">
+      <main className={cn(
+        "flex-1 md:ml-[200px] flex flex-col min-h-screen",
+        impersonationStatus?.isImpersonating && "mt-10"
+      )}>
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-6 shadow-sm">
           <div className="flex-1 flex items-center gap-2">
             <Badge className="bg-primary/10 text-primary border-primary/20 hover:bg-primary/20">
@@ -159,154 +420,497 @@ export default function SuperAdminDashboard() {
         </header>
         
         <div className="flex-1 p-6 md:p-8">
-          <div className="space-y-8">
+          <div className="space-y-6">
             <div>
               <h1 className="text-3xl font-bold tracking-tight" data-testid="heading-superadmin-dashboard">
-                Platform Overview
+                SuperAdmin Dashboard
               </h1>
               <p className="text-muted-foreground mt-2">
-                Monitor and manage the entire Managator platform.
+                Manage systems, modules, and users across the platform.
               </p>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Properties</CardTitle>
-                  <Building2 className="h-4 w-4 text-primary" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold" data-testid="stat-properties">{stats.propertyCount}</div>
-                  <p className="text-xs text-muted-foreground">Active listings</p>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Units</CardTitle>
-                  <Building2 className="h-4 w-4 text-blue-500" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold" data-testid="stat-units">{stats.unitCount}</div>
-                  <p className="text-xs text-muted-foreground">Total units</p>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Tenants</CardTitle>
-                  <Users className="h-4 w-4 text-emerald-500" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold" data-testid="stat-tenants">{stats.tenantCount}</div>
-                  <p className="text-xs text-muted-foreground">Active leases</p>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Platform Revenue</CardTitle>
-                  <TrendingUp className="h-4 w-4 text-purple-500" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold" data-testid="stat-revenue">${stats.totalMonthlyRevenue.toLocaleString()}</div>
-                  <p className="text-xs text-muted-foreground flex items-center mt-1">
-                    <span className="text-emerald-500 flex items-center mr-1">
-                      <ArrowUpRight className="h-3 w-3 mr-1" /> +15.3%
-                    </span>
-                    growth
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+              <TabsList className="grid w-full max-w-md grid-cols-3">
+                <TabsTrigger value="systems" data-testid="tab-systems">
+                  <Building2 className="h-4 w-4 mr-2" />
+                  Systems
+                </TabsTrigger>
+                <TabsTrigger value="modules" data-testid="tab-modules">
+                  <Package className="h-4 w-4 mr-2" />
+                  Modules
+                </TabsTrigger>
+                <TabsTrigger value="users" data-testid="tab-users">
+                  <UserCog className="h-4 w-4 mr-2" />
+                  Users
+                </TabsTrigger>
+              </TabsList>
+
+              {/* Systems Tab */}
+              <TabsContent value="systems" className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xl font-semibold">Systems</h2>
+                  <Dialog open={showCreateSystemDialog} onOpenChange={setShowCreateSystemDialog}>
+                    <DialogTrigger asChild>
+                      <Button data-testid="button-create-system">
+                        <Plus className="h-4 w-4 mr-2" />
+                        Create System
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Create New System</DialogTitle>
+                        <DialogDescription>
+                          Create a new tenant system with configurable modules.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="system-name">System Name</Label>
+                          <Input
+                            id="system-name"
+                            value={newSystem.name}
+                            onChange={(e) => setNewSystem({ ...newSystem, name: e.target.value })}
+                            placeholder="Acme Properties"
+                            data-testid="input-system-name"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="system-slug">Slug (URL-friendly)</Label>
+                          <Input
+                            id="system-slug"
+                            value={newSystem.slug}
+                            onChange={(e) => setNewSystem({ ...newSystem, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })}
+                            placeholder="acme-properties"
+                            data-testid="input-system-slug"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="plan-type">Plan Type</Label>
+                          <Select
+                            value={newSystem.planType}
+                            onValueChange={(value) => setNewSystem({ ...newSystem, planType: value })}
+                          >
+                            <SelectTrigger data-testid="select-plan-type">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="trial">Trial</SelectItem>
+                              <SelectItem value="standard">Standard</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="max-properties">Max Properties</Label>
+                            <Input
+                              id="max-properties"
+                              type="number"
+                              value={newSystem.maxProperties}
+                              onChange={(e) => setNewSystem({ ...newSystem, maxProperties: parseInt(e.target.value) || 5 })}
+                              data-testid="input-max-properties"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="max-users">Max Users</Label>
+                            <Input
+                              id="max-users"
+                              type="number"
+                              value={newSystem.maxUsers}
+                              onChange={(e) => setNewSystem({ ...newSystem, maxUsers: parseInt(e.target.value) || 10 })}
+                              data-testid="input-max-users"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setShowCreateSystemDialog(false)}>
+                          Cancel
+                        </Button>
+                        <Button 
+                          onClick={() => createSystemMutation.mutate(newSystem)}
+                          disabled={!newSystem.name || !newSystem.slug || createSystemMutation.isPending}
+                          data-testid="button-submit-system"
+                        >
+                          {createSystemMutation.isPending ? "Creating..." : "Create System"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+
+                <Card>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Name</TableHead>
+                          <TableHead>Slug</TableHead>
+                          <TableHead>Plan</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Limits</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {loadingSystems ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="text-center py-8">
+                              Loading systems...
+                            </TableCell>
+                          </TableRow>
+                        ) : systems.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                              No systems created yet. Click "Create System" to get started.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          systems.map((system) => (
+                            <TableRow key={system.id} data-testid={`row-system-${system.id}`}>
+                              <TableCell className="font-medium">{system.name}</TableCell>
+                              <TableCell className="text-muted-foreground">{system.slug}</TableCell>
+                              <TableCell>
+                                <Badge variant={system.planType === 'trial' ? 'secondary' : 'default'}>
+                                  {system.planType}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant={system.status === 'active' ? 'default' : 'destructive'}>
+                                  {system.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-sm text-muted-foreground">
+                                {system.maxProperties} properties, {system.maxUsers} users
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex items-center justify-end gap-2">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => {
+                                      setSelectedSystem(system);
+                                      setShowModulesDialog(true);
+                                    }}
+                                    data-testid={`button-modules-${system.id}`}
+                                  >
+                                    <Package className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => {
+                                      const newStatus = system.status === 'active' ? 'suspended' : 'active';
+                                      updateSystemMutation.mutate({ id: system.id, data: { status: newStatus } });
+                                    }}
+                                    data-testid={`button-toggle-${system.id}`}
+                                  >
+                                    <Power className={cn("h-4 w-4", system.status === 'active' ? 'text-green-500' : 'text-red-500')} />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => deleteSystemMutation.mutate(system.id)}
+                                    data-testid={`button-delete-${system.id}`}
+                                  >
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Modules Tab */}
+              <TabsContent value="modules" className="space-y-4">
+                <div>
+                  <h2 className="text-xl font-semibold">Module Configuration</h2>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Select a system to configure its available modules.
                   </p>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Open Requests</CardTitle>
-                  <HardHat className="h-4 w-4 text-orange-500" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold" data-testid="stat-requests">{stats.activeRequests}</div>
-                  <p className="text-xs text-muted-foreground">Maintenance tickets</p>
-                </CardContent>
-              </Card>
-            </div>
+                </div>
 
-            <div className="grid gap-6 lg:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Quick Actions</CardTitle>
-                  <CardDescription>Platform management tasks</CardDescription>
-                </CardHeader>
-                <CardContent className="grid gap-3">
-                  <Button className="justify-start" variant="outline" data-testid="button-manage-users">
-                    <Users className="mr-2 h-4 w-4" />
-                    Manage Users
-                  </Button>
-                  <Button className="justify-start" variant="outline" data-testid="button-view-reports">
-                    <BarChart3 className="mr-2 h-4 w-4" />
-                    View Reports
-                  </Button>
-                  <Button className="justify-start" variant="outline" data-testid="button-billing">
-                    <CreditCard className="mr-2 h-4 w-4" />
-                    Billing & Subscriptions
-                  </Button>
-                  <Button className="justify-start" variant="outline" data-testid="button-settings">
-                    <Settings className="mr-2 h-4 w-4" />
-                    Platform Settings
-                  </Button>
-                </CardContent>
-              </Card>
+                <div className="grid gap-4 md:grid-cols-3">
+                  <Card className="md:col-span-1">
+                    <CardHeader>
+                      <CardTitle className="text-base">Select System</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                      {systems.map((system) => (
+                        <Button
+                          key={system.id}
+                          variant={selectedSystem?.id === system.id ? "default" : "outline"}
+                          className="w-full justify-start"
+                          onClick={() => setSelectedSystem(system)}
+                          data-testid={`button-select-system-${system.id}`}
+                        >
+                          <Building2 className="h-4 w-4 mr-2" />
+                          {system.name}
+                        </Button>
+                      ))}
+                      {systems.length === 0 && (
+                        <p className="text-sm text-muted-foreground text-center py-4">
+                          No systems available
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>System Status</CardTitle>
-                  <CardDescription>Platform health and metrics</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 w-2 rounded-full bg-emerald-500" />
-                        <span className="text-sm">API Services</span>
-                      </div>
-                      <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                        Operational
-                      </Badge>
+                  <Card className="md:col-span-2">
+                    <CardHeader>
+                      <CardTitle className="text-base">
+                        {selectedSystem ? `Modules for ${selectedSystem.name}` : 'Modules'}
+                      </CardTitle>
+                      <CardDescription>
+                        Enable or disable modules for this system
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {!selectedSystem ? (
+                        <p className="text-sm text-muted-foreground text-center py-8">
+                          Select a system to configure modules
+                        </p>
+                      ) : (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {availableModules.map((moduleName) => (
+                            <div 
+                              key={moduleName}
+                              className="flex items-center justify-between p-3 rounded-lg border"
+                            >
+                              <Label htmlFor={`module-${moduleName}`} className="capitalize cursor-pointer">
+                                {formatModuleName(moduleName)}
+                              </Label>
+                              <Switch
+                                id={`module-${moduleName}`}
+                                checked={isModuleEnabled(moduleName)}
+                                onCheckedChange={(enabled) => {
+                                  toggleModuleMutation.mutate({
+                                    systemId: selectedSystem.id,
+                                    moduleName,
+                                    enabled
+                                  });
+                                }}
+                                data-testid={`switch-module-${moduleName}`}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+              </TabsContent>
+
+              {/* Users Tab */}
+              <TabsContent value="users" className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xl font-semibold">User Management & Impersonation</h2>
+                </div>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Search Users</CardTitle>
+                    <CardDescription>
+                      Search for users by name or email to impersonate them for support purposes.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="relative mb-4">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        placeholder="Search by name or email..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="pl-10"
+                        data-testid="input-search-users"
+                      />
                     </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 w-2 rounded-full bg-emerald-500" />
-                        <span className="text-sm">Database</span>
-                      </div>
-                      <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                        Operational
-                      </Badge>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 w-2 rounded-full bg-emerald-500" />
-                        <span className="text-sm">Payment Processing</span>
-                      </div>
-                      <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                        Operational
-                      </Badge>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 w-2 rounded-full bg-emerald-500" />
-                        <span className="text-sm">Email Notifications</span>
-                      </div>
-                      <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                        Operational
-                      </Badge>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>User</TableHead>
+                          <TableHead>Email</TableHead>
+                          <TableHead>Role</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {loadingUsers ? (
+                          <TableRow>
+                            <TableCell colSpan={5} className="text-center py-8">
+                              Loading users...
+                            </TableCell>
+                          </TableRow>
+                        ) : allUsers.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                              No users found
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          allUsers.map((u) => (
+                            <TableRow key={u.id} data-testid={`row-user-${u.id}`}>
+                              <TableCell>
+                                <div className="flex items-center gap-3">
+                                  <Avatar className="h-8 w-8">
+                                    <AvatarImage src={u.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.firstName}`} />
+                                    <AvatarFallback>{u.firstName?.charAt(0)}</AvatarFallback>
+                                  </Avatar>
+                                  <span className="font-medium">{u.firstName} {u.lastName}</span>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-muted-foreground">{u.email}</TableCell>
+                              <TableCell>
+                                <Badge variant={u.role === 'superadmin' ? 'default' : 'secondary'}>
+                                  {u.role}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant={u.status === 'active' ? 'outline' : 'destructive'}>
+                                  {u.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {u.role !== 'superadmin' && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedUser(u);
+                                      setShowImpersonateDialog(true);
+                                    }}
+                                    data-testid={`button-impersonate-${u.id}`}
+                                  >
+                                    <Eye className="h-4 w-4 mr-2" />
+                                    Impersonate
+                                  </Button>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
           </div>
         </div>
       </main>
+
+      {/* Impersonate Dialog */}
+      <Dialog open={showImpersonateDialog} onOpenChange={setShowImpersonateDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Impersonate User</DialogTitle>
+            <DialogDescription>
+              You are about to impersonate {selectedUser?.firstName} {selectedUser?.lastName}. 
+              This action will be logged for audit purposes.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="p-4 rounded-lg border bg-muted/50">
+              <div className="flex items-center gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={selectedUser?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${selectedUser?.firstName}`} />
+                  <AvatarFallback>{selectedUser?.firstName?.charAt(0)}</AvatarFallback>
+                </Avatar>
+                <div>
+                  <p className="font-medium">{selectedUser?.firstName} {selectedUser?.lastName}</p>
+                  <p className="text-sm text-muted-foreground">{selectedUser?.email}</p>
+                  <Badge className="mt-1">{selectedUser?.role}</Badge>
+                </div>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reason">Reason for Impersonation *</Label>
+              <Textarea
+                id="reason"
+                value={impersonationReason}
+                onChange={(e) => setImpersonationReason(e.target.value)}
+                placeholder="Enter the reason for impersonating this user (e.g., Support ticket #12345)"
+                rows={3}
+                data-testid="input-impersonation-reason"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setShowImpersonateDialog(false);
+              setSelectedUser(null);
+              setImpersonationReason("");
+            }}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (selectedUser && impersonationReason) {
+                  impersonateMutation.mutate({
+                    targetUserId: selectedUser.id,
+                    reason: impersonationReason
+                  });
+                }
+              }}
+              disabled={!impersonationReason || impersonateMutation.isPending}
+              data-testid="button-confirm-impersonate"
+            >
+              {impersonateMutation.isPending ? "Starting..." : "Start Impersonation"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modules Dialog */}
+      <Dialog open={showModulesDialog} onOpenChange={setShowModulesDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Configure Modules - {selectedSystem?.name}</DialogTitle>
+            <DialogDescription>
+              Enable or disable modules for this system
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="grid gap-3 sm:grid-cols-2 max-h-[400px] overflow-y-auto">
+              {availableModules.map((moduleName) => (
+                <div 
+                  key={moduleName}
+                  className="flex items-center justify-between p-3 rounded-lg border"
+                >
+                  <Label htmlFor={`dialog-module-${moduleName}`} className="capitalize cursor-pointer">
+                    {formatModuleName(moduleName)}
+                  </Label>
+                  <Switch
+                    id={`dialog-module-${moduleName}`}
+                    checked={isModuleEnabled(moduleName)}
+                    onCheckedChange={(enabled) => {
+                      if (selectedSystem) {
+                        toggleModuleMutation.mutate({
+                          systemId: selectedSystem.id,
+                          moduleName,
+                          enabled
+                        });
+                      }
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setShowModulesDialog(false)}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

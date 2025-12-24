@@ -91,6 +91,7 @@ Preferred communication style: Simple, everyday language.
 ## Demo Accounts
 
 The following demo accounts are available for testing (password: `mngtr321`):
+- superadmin@demo.com (SuperAdmin role)
 - owner@demo.com (Owner role)
 - manager@demo.com (Manager role)
 - tenant@demo.com (Tenant role)
@@ -201,6 +202,25 @@ Manage tenant-submitted complaints. Features:
 - API: `/api/complaints` (CRUD operations)
 - Tenant role can create complaints via POST /api/complaints
 - Manager Portal: `/manager/complaints`
+
+### SuperAdmin Portal
+Complete system administration portal for platform-level management. Features:
+- **Systems Management**: Create, view, edit, and delete tenant systems/organizations
+  - System name and URL-friendly slug
+  - Plan types: Trial or Standard
+  - Status: Active, Suspended, Cancelled
+  - Configurable limits (max properties, max users)
+- **Module Configuration**: Enable/disable modules per system
+  - Available modules: properties, units, tenants, leases, maintenance, vendors, amenities, parking, assets, inspections, violations, complaints, announcements, showings, applications, terminations, tasks, payments, expenses
+  - Toggle switches for each module
+- **User Impersonation**: Search and impersonate users for support purposes
+  - User search by name or email
+  - Secure impersonation with required reason
+  - Audit logging of all impersonation sessions
+  - Yellow banner indicator when impersonating
+  - Quick exit button to stop impersonation
+- API: `/api/superadmin/systems`, `/api/superadmin/users`, `/api/superadmin/impersonate`
+- SuperAdmin Portal: `/superadmin`
 
 ## Notes and TODOs
 
