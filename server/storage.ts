@@ -75,6 +75,7 @@ export interface IStorage {
   // Tenants
   getTenants(): Promise<Tenant[]>;
   getTenant(id: number): Promise<Tenant | undefined>;
+  getTenantByUserId(userId: number): Promise<Tenant | undefined>;
   createTenant(tenant: InsertTenant): Promise<Tenant>;
   updateTenant(id: number, tenant: Partial<InsertTenant>): Promise<Tenant | undefined>;
   deleteTenant(id: number): Promise<void>;
@@ -484,6 +485,11 @@ export class DatabaseStorage implements IStorage {
 
   async getTenant(id: number): Promise<Tenant | undefined> {
     const [tenant] = await db.select().from(tenants).where(eq(tenants.id, id));
+    return tenant || undefined;
+  }
+
+  async getTenantByUserId(userId: number): Promise<Tenant | undefined> {
+    const [tenant] = await db.select().from(tenants).where(eq(tenants.userId, userId));
     return tenant || undefined;
   }
 

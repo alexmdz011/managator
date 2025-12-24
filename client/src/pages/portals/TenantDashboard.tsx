@@ -27,12 +27,51 @@ import {
   Calendar,
   DollarSign,
   AlertCircle,
-  Megaphone
+  Megaphone,
+  Loader2
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { useQuery } from "@tanstack/react-query";
 import MessagesPage from "@/pages/MessagesPage";
 
 import logo_website from "@/assets/logo-website.png";
+
+type TenantInfo = {
+  id: number;
+  userId: number | null;
+  name: string;
+  email: string;
+  property: string;
+  unit: string;
+  leaseStart: string;
+  leaseEnd: string;
+  status: string;
+  balance: number | null;
+};
+
+type UnitInfo = {
+  id: number;
+  propertyId: number;
+  number: string;
+  status: string;
+  type: string | null;
+  sqft: number | null;
+  floor: string | null;
+  rent: number | null;
+  rentDueDay: string | null;
+};
+
+type MaintenanceRequest = {
+  id: number;
+  requestId: string;
+  title: string;
+  description: string | null;
+  property: string;
+  unit: string;
+  priority: string;
+  status: string;
+  createdAt: string | null;
+};
 
 const navItems = [
   { title: "Dashboard", href: "/tenant", icon: LayoutDashboard },
@@ -48,11 +87,44 @@ export default function TenantDashboard() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
 
+  const { data: tenantInfo, isLoading: loadingTenant } = useQuery<TenantInfo>({
+    queryKey: ['/api/tenant-portal/my-info'],
+    queryFn: async () => {
+      const res = await fetch('/api/tenant-portal/my-info', { credentials: 'include' });
+      if (!res.ok) return null;
+      return res.json();
+    }
+  });
+
+  const { data: unitInfo, isLoading: loadingUnit } = useQuery<UnitInfo | null>({
+    queryKey: ['/api/tenant-portal/my-unit'],
+    queryFn: async () => {
+      const res = await fetch('/api/tenant-portal/my-unit', { credentials: 'include' });
+      if (!res.ok) return null;
+      return res.json();
+    }
+  });
+
+  const { data: maintenanceRequests = [], isLoading: loadingMaintenance } = useQuery<MaintenanceRequest[]>({
+    queryKey: ['/api/tenant-portal/my-maintenance'],
+    queryFn: async () => {
+      const res = await fetch('/api/tenant-portal/my-maintenance', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
   const handleLogout = async () => {
     await logout();
   };
 
   const isImpersonating = user?.impersonation?.isImpersonating;
+
+  const openRequests = maintenanceRequests.filter(r => r.status !== 'Closed').length;
+  const formatCurrency = (cents: number | null) => {
+    if (cents === null) return '$0.00';
+    return `$${(cents / 100).toFixed(2)}`;
+  };
 
   return (
     <div className={cn("flex min-h-screen w-full bg-background text-foreground", isImpersonating && "pt-10")}>
@@ -151,12 +223,24 @@ export default function TenantDashboard() {
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               <Card className="border-emerald-500/20 bg-emerald-500/5">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Next Payment Due</CardTitle>
-                  <Calendar className="h-4 w-4 text-emerald-500" />
+                  <CardTitle className="text-sm font-medium">My Unit</CardTitle>
+                  <Home className="h-4 w-4 text-emerald-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-emerald-600" data-testid="payment-due-date">Dec 1, 2024</div>
-                  <p className="text-xs text-muted-foreground mt-1">Rent: $2,200.00</p>
+                  {loadingUnit ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : unitInfo ? (
+                    <>
+                      <div className="text-2xl font-bold text-emerald-600" data-testid="unit-number">Unit {unitInfo.number}</div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {unitInfo.type && <span>{unitInfo.type} · </span>}
+                        {unitInfo.sqft && <span>{unitInfo.sqft} sqft</span>}
+                        {!unitInfo.type && !unitInfo.sqft && <span>-</span>}
+                      </p>
+                    </>
+                  ) : (
+                    <div className="text-muted-foreground">No unit assigned</div>
+                  )}
                 </CardContent>
               </Card>
               
@@ -166,10 +250,23 @@ export default function TenantDashboard() {
                   <DollarSign className="h-4 w-4 text-blue-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold" data-testid="account-balance">$0.00</div>
-                  <Badge variant="outline" className="mt-2 bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
-                    Current
-                  </Badge>
+                  {loadingTenant ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <div className="text-2xl font-bold" data-testid="account-balance">
+                        {formatCurrency(tenantInfo?.balance ?? 0)}
+                      </div>
+                      <Badge variant="outline" className={cn(
+                        "mt-2",
+                        (tenantInfo?.balance ?? 0) === 0 
+                          ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                          : "bg-red-500/10 text-red-500 border-red-500/20"
+                      )}>
+                        {(tenantInfo?.balance ?? 0) === 0 ? "Current" : "Balance Due"}
+                      </Badge>
+                    </>
+                  )}
                 </CardContent>
               </Card>
               
@@ -179,8 +276,16 @@ export default function TenantDashboard() {
                   <Wrench className="h-4 w-4 text-orange-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold" data-testid="open-requests">1</div>
-                  <p className="text-xs text-muted-foreground mt-1">Pending maintenance</p>
+                  {loadingMaintenance ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <div className="text-2xl font-bold" data-testid="open-requests">{openRequests}</div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {openRequests === 1 ? 'Pending request' : openRequests > 0 ? 'Pending requests' : 'No pending requests'}
+                      </p>
+                    </>
+                  )}
                 </CardContent>
               </Card>
             </div>

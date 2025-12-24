@@ -2,8 +2,10 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
-import { pool } from "./db";
+import { pool, db } from "./db";
 import { storage } from "./storage";
+import { units as unitsTable, maintenanceRequests as maintenanceRequestsTable } from "@shared/schema";
+import { eq } from "drizzle-orm";
 import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema, insertNotificationSchema, insertManagerAvailabilitySchema, insertManagerBlackoutDateSchema, insertShowingSchema, insertLeaseSchema, insertLeaseChargeSchema, insertLeasePaymentSchema, insertTerminationSchema, insertTaskSchema, insertPaymentSchema, insertExpenseSchema, insertSystemSchema, AvailableModules } from "@shared/schema";
 import crypto from "crypto";
 import type { User } from "@shared/schema";
@@ -518,6 +520,72 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete tenant" });
+    }
+  });
+
+  // Tenant Portal - Get current tenant's data
+  app.get("/api/tenant-portal/my-info", requireRole("tenant"), async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const tenant = await storage.getTenantByUserId(userId);
+      if (!tenant) {
+        return res.status(404).json({ error: "Tenant profile not found" });
+      }
+      res.json(tenant);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch tenant info" });
+    }
+  });
+
+  app.get("/api/tenant-portal/my-unit", requireRole("tenant"), async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const tenant = await storage.getTenantByUserId(userId);
+      if (!tenant) {
+        return res.json(null);
+      }
+      const units = await storage.getUnitsByTenant(tenant.id);
+      res.json(units.length > 0 ? units[0] : null);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch unit info" });
+    }
+  });
+
+  app.get("/api/tenant-portal/my-maintenance", requireRole("tenant"), async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const requests = await db.select().from(maintenanceRequestsTable).where(eq(maintenanceRequestsTable.requestorId, userId));
+      res.json(requests);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch maintenance requests" });
+    }
+  });
+
+  // Vendor Portal - Get current vendor's data
+  app.get("/api/vendor-portal/my-info", requireRole("vendor"), async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const vendor = await storage.getVendorByUserId(userId);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+      res.json(vendor);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vendor info" });
+    }
+  });
+
+  app.get("/api/vendor-portal/my-work-orders", requireRole("vendor"), async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const vendor = await storage.getVendorByUserId(userId);
+      if (!vendor) {
+        return res.json([]);
+      }
+      const workOrders = await storage.getMaintenanceRequestsByVendor(vendor.id);
+      res.json(workOrders);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch work orders" });
     }
   });
 
