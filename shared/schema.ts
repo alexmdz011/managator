@@ -1352,3 +1352,148 @@ export const impersonationLogsRelations = relations(impersonationLogs, ({ one })
     references: [users.id],
   }),
 }));
+
+// System Users (linking users to systems)
+export const systemUsers = pgTable("system_users", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  systemId: integer("system_id").notNull().references(() => systems.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  role: text("role").notNull(), // manager, owner, vendor, tenant
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSystemUserSchema = createInsertSchema(systemUsers).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertSystemUser = z.infer<typeof insertSystemUserSchema>;
+export type SystemUser = typeof systemUsers.$inferSelect;
+
+// Invite Tokens for inviting users
+export const inviteTokens = pgTable("invite_tokens", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  systemId: integer("system_id").notNull().references(() => systems.id),
+  email: text("email").notNull(),
+  role: text("role").notNull(),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertInviteTokenSchema = createInsertSchema(inviteTokens).omit({
+  id: true,
+  createdAt: true,
+  usedAt: true,
+});
+
+export type InsertInviteToken = z.infer<typeof insertInviteTokenSchema>;
+export type InviteToken = typeof inviteTokens.$inferSelect;
+
+// Messaging - Conversations
+export const conversations = pgTable("conversations", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  subject: text("subject"),
+  maintenanceRequestId: integer("maintenance_request_id").references(() => maintenanceRequests.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertConversationSchema = createInsertSchema(conversations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertConversation = z.infer<typeof insertConversationSchema>;
+export type Conversation = typeof conversations.$inferSelect;
+
+// Messaging - Conversation Participants
+export const conversationParticipants = pgTable("conversation_participants", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  conversationId: integer("conversation_id").notNull().references(() => conversations.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  lastReadAt: timestamp("last_read_at"),
+  joinedAt: timestamp("joined_at").defaultNow(),
+});
+
+export const insertConversationParticipantSchema = createInsertSchema(conversationParticipants).omit({
+  id: true,
+  joinedAt: true,
+});
+
+export type InsertConversationParticipant = z.infer<typeof insertConversationParticipantSchema>;
+export type ConversationParticipant = typeof conversationParticipants.$inferSelect;
+
+// Messaging - Messages
+export const messages = pgTable("messages", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  conversationId: integer("conversation_id").notNull().references(() => conversations.id),
+  senderId: integer("sender_id").notNull().references(() => users.id),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type Message = typeof messages.$inferSelect;
+
+// Messaging Relations
+export const conversationsRelations = relations(conversations, ({ one, many }) => ({
+  maintenanceRequest: one(maintenanceRequests, {
+    fields: [conversations.maintenanceRequestId],
+    references: [maintenanceRequests.id],
+  }),
+  participants: many(conversationParticipants),
+  messages: many(messages),
+}));
+
+export const conversationParticipantsRelations = relations(conversationParticipants, ({ one }) => ({
+  conversation: one(conversations, {
+    fields: [conversationParticipants.conversationId],
+    references: [conversations.id],
+  }),
+  user: one(users, {
+    fields: [conversationParticipants.userId],
+    references: [users.id],
+  }),
+}));
+
+export const messagesRelations = relations(messages, ({ one }) => ({
+  conversation: one(conversations, {
+    fields: [messages.conversationId],
+    references: [conversations.id],
+  }),
+  sender: one(users, {
+    fields: [messages.senderId],
+    references: [users.id],
+  }),
+}));
+
+export const systemUsersRelations = relations(systemUsers, ({ one }) => ({
+  system: one(systems, {
+    fields: [systemUsers.systemId],
+    references: [systems.id],
+  }),
+  user: one(users, {
+    fields: [systemUsers.userId],
+    references: [users.id],
+  }),
+}));
+
+export const inviteTokensRelations = relations(inviteTokens, ({ one }) => ({
+  system: one(systems, {
+    fields: [inviteTokens.systemId],
+    references: [systems.id],
+  }),
+  createdBy: one(users, {
+    fields: [inviteTokens.createdById],
+    references: [users.id],
+  }),
+}));

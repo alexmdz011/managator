@@ -131,6 +131,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const { theme, setTheme } = useTheme();
   const { user, logout } = useAuth();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const isImpersonating = user?.impersonation?.isImpersonating;
   
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => {
     try {
@@ -177,8 +178,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-screen w-full bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col glass-sidebar md:flex text-sidebar-foreground">
+    <div className={cn("flex min-h-screen w-full bg-background text-foreground", isImpersonating && "pt-10")}>
+      <aside className={cn("fixed left-0 z-30 hidden w-[200px] flex-col glass-sidebar md:flex text-sidebar-foreground", isImpersonating ? "top-10 bottom-0" : "inset-y-0")}>
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
           <Link href="/manager" className="flex items-center">
             <img 

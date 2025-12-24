@@ -137,6 +137,21 @@ export async function registerRoutes(
       return res.status(401).json({ error: "User not found" });
     }
 
+    const session = req.session as any;
+    let impersonation = null;
+    
+    if (session.impersonating && session.impersonatorId) {
+      const impersonator = await storage.getUser(session.impersonatorId);
+      if (impersonator) {
+        impersonation = {
+          isImpersonating: true,
+          impersonatorId: session.impersonatorId,
+          impersonatorName: `${impersonator.firstName} ${impersonator.lastName}`,
+          impersonatorEmail: impersonator.email
+        };
+      }
+    }
+
     res.json({
       id: user.id,
       email: user.email,
@@ -145,6 +160,7 @@ export async function registerRoutes(
       role: user.role,
       phone: user.phone,
       avatarUrl: user.avatarUrl,
+      impersonation
     });
   });
 
@@ -2577,6 +2593,308 @@ export async function registerRoutes(
       res.json(logs);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch impersonation logs" });
+    }
+  });
+
+  // SuperAdmin - User Management (Create users linked to systems)
+  app.post("/api/superadmin/create-user", requireRole("superadmin"), async (req, res) => {
+    try {
+      const { systemId, email, firstName, lastName, role, password } = req.body;
+      
+      if (!systemId || !email || !firstName || !lastName || !role || !password) {
+        return res.status(400).json({ error: "All fields are required" });
+      }
+      
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ error: "User with this email already exists" });
+      }
+      
+      const user = await storage.createUser({
+        email,
+        firstName,
+        lastName,
+        role,
+        password
+      });
+      
+      await storage.createSystemUser({
+        systemId,
+        userId: user.id,
+        role
+      });
+      
+      const { password: _, ...userWithoutPassword } = user;
+      res.json({ success: true, user: userWithoutPassword });
+    } catch (error) {
+      console.error("Failed to create user:", error);
+      res.status(500).json({ error: "Failed to create user" });
+    }
+  });
+
+  app.post("/api/superadmin/invite-user", requireRole("superadmin"), async (req, res) => {
+    try {
+      const { systemId, email, role } = req.body;
+      
+      if (!systemId || !email || !role) {
+        return res.status(400).json({ error: "System ID, email, and role are required" });
+      }
+      
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ error: "User with this email already exists" });
+      }
+      
+      const token = crypto.randomBytes(32).toString('hex');
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      
+      const inviteToken = await storage.createInviteToken({
+        systemId,
+        email,
+        role,
+        token,
+        expiresAt,
+        createdById: req.session.userId!
+      });
+      
+      res.json({ success: true, inviteToken, inviteUrl: `/invite/${token}` });
+    } catch (error) {
+      console.error("Failed to create invite:", error);
+      res.status(500).json({ error: "Failed to create invite" });
+    }
+  });
+
+  app.get("/api/superadmin/system-users/:systemId", requireRole("superadmin"), async (req, res) => {
+    try {
+      const systemId = parseInt(req.params.systemId);
+      const systemUsersList = await storage.getSystemUsers(systemId);
+      
+      const usersWithDetails = await Promise.all(
+        systemUsersList.map(async (su) => {
+          const user = await storage.getUser(su.userId);
+          return {
+            ...su,
+            user: user ? { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, role: user.role } : null
+          };
+        })
+      );
+      
+      res.json(usersWithDetails);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch system users" });
+    }
+  });
+
+  // ============ MESSAGING API ============
+  
+  // Get user's conversations
+  app.get("/api/messages/conversations", requireAuth, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const convos = await storage.getConversations(userId);
+      
+      const convosWithDetails = await Promise.all(
+        convos.map(async (conv) => {
+          const participants = await storage.getConversationParticipants(conv.id);
+          const participantUsers = await Promise.all(
+            participants.map(async (p) => {
+              const user = await storage.getUser(p.userId);
+              return user ? { id: user.id, firstName: user.firstName, lastName: user.lastName, role: user.role } : null;
+            })
+          );
+          const msgs = await storage.getMessages(conv.id);
+          const lastMessage = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+          const unreadCount = participants.find(p => p.userId === userId)?.lastReadAt
+            ? msgs.filter(m => m.createdAt && m.createdAt > (participants.find(p => p.userId === userId)?.lastReadAt || new Date(0))).length
+            : msgs.length;
+          
+          return {
+            ...conv,
+            participants: participantUsers.filter(Boolean),
+            lastMessage,
+            unreadCount
+          };
+        })
+      );
+      
+      res.json(convosWithDetails);
+    } catch (error) {
+      console.error("Failed to fetch conversations:", error);
+      res.status(500).json({ error: "Failed to fetch conversations" });
+    }
+  });
+
+  // Get messages in a conversation
+  app.get("/api/messages/conversations/:id", requireAuth, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const userId = req.session.userId!;
+      
+      const isParticipant = await storage.isUserInConversation(conversationId, userId);
+      if (!isParticipant) {
+        return res.status(403).json({ error: "You are not a participant in this conversation" });
+      }
+      
+      const conversation = await storage.getConversation(conversationId);
+      const messages = await storage.getMessages(conversationId);
+      const participants = await storage.getConversationParticipants(conversationId);
+      
+      const messagesWithSender = await Promise.all(
+        messages.map(async (msg) => {
+          const sender = await storage.getUser(msg.senderId);
+          return {
+            ...msg,
+            sender: sender ? { id: sender.id, firstName: sender.firstName, lastName: sender.lastName, role: sender.role } : null
+          };
+        })
+      );
+      
+      const participantUsers = await Promise.all(
+        participants.map(async (p) => {
+          const user = await storage.getUser(p.userId);
+          return user ? { id: user.id, firstName: user.firstName, lastName: user.lastName, role: user.role } : null;
+        })
+      );
+      
+      await storage.updateLastRead(conversationId, userId);
+      
+      res.json({
+        ...conversation,
+        messages: messagesWithSender,
+        participants: participantUsers.filter(Boolean)
+      });
+    } catch (error) {
+      console.error("Failed to fetch conversation:", error);
+      res.status(500).json({ error: "Failed to fetch conversation" });
+    }
+  });
+
+  // Start a new conversation
+  app.post("/api/messages/conversations", requireAuth, async (req, res) => {
+    try {
+      const { recipientId, subject, content, maintenanceRequestId } = req.body;
+      const senderId = req.session.userId!;
+      const senderUser = await storage.getUser(senderId);
+      const recipientUser = await storage.getUser(recipientId);
+      
+      if (!recipientUser || !senderUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      // Access control for messaging
+      const senderRole = senderUser.role;
+      const recipientRole = recipientUser.role;
+      
+      // Tenants can only message managers
+      if (senderRole === 'tenant' && recipientRole !== 'manager' && recipientRole !== 'superadmin') {
+        return res.status(403).json({ error: "Tenants can only message managers" });
+      }
+      
+      // Vendors can only message managers or tenants linked to their work orders
+      if (senderRole === 'vendor') {
+        if (recipientRole !== 'manager' && recipientRole !== 'superadmin') {
+          if (recipientRole === 'tenant') {
+            if (!maintenanceRequestId) {
+              return res.status(403).json({ error: "Vendors must specify a maintenance request to message tenants" });
+            }
+            const maintenanceRequest = await storage.getMaintenanceRequest(maintenanceRequestId);
+            if (!maintenanceRequest || maintenanceRequest.vendorId !== senderId) {
+              return res.status(403).json({ error: "Vendor can only message tenants linked to their assigned work orders" });
+            }
+          } else {
+            return res.status(403).json({ error: "Vendors can only message managers or tenants linked to their work orders" });
+          }
+        }
+      }
+      
+      const conversation = await storage.createConversation({
+        subject: subject || null,
+        maintenanceRequestId: maintenanceRequestId || null
+      });
+      
+      await storage.addConversationParticipant({ conversationId: conversation.id, userId: senderId });
+      await storage.addConversationParticipant({ conversationId: conversation.id, userId: recipientId });
+      
+      if (content) {
+        await storage.createMessage({
+          conversationId: conversation.id,
+          senderId,
+          content
+        });
+      }
+      
+      res.json(conversation);
+    } catch (error) {
+      console.error("Failed to create conversation:", error);
+      res.status(500).json({ error: "Failed to create conversation" });
+    }
+  });
+
+  // Send a message
+  app.post("/api/messages/conversations/:id/messages", requireAuth, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const { content } = req.body;
+      const senderId = req.session.userId!;
+      
+      if (!content) {
+        return res.status(400).json({ error: "Message content is required" });
+      }
+      
+      const isParticipant = await storage.isUserInConversation(conversationId, senderId);
+      if (!isParticipant) {
+        return res.status(403).json({ error: "You are not a participant in this conversation" });
+      }
+      
+      const message = await storage.createMessage({
+        conversationId,
+        senderId,
+        content
+      });
+      
+      const sender = await storage.getUser(senderId);
+      
+      res.json({
+        ...message,
+        sender: sender ? { id: sender.id, firstName: sender.firstName, lastName: sender.lastName, role: sender.role } : null
+      });
+    } catch (error) {
+      console.error("Failed to send message:", error);
+      res.status(500).json({ error: "Failed to send message" });
+    }
+  });
+
+  // Get messageable users based on role
+  app.get("/api/messages/available-recipients", requireAuth, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      let recipients: Array<{ id: number; email: string; firstName: string; lastName: string; role: string }> = [];
+      
+      if (user.role === 'manager' || user.role === 'superadmin') {
+        const allUsers = await storage.getAllUsers();
+        recipients = allUsers
+          .filter(u => u.id !== userId)
+          .map(({ password, ...u }) => u);
+      } else if (user.role === 'tenant') {
+        const managers = await storage.getUsersByRole('manager');
+        const superadmins = await storage.getUsersByRole('superadmin');
+        recipients = [...managers, ...superadmins].map(({ password, ...u }) => u);
+      } else if (user.role === 'vendor') {
+        const managers = await storage.getUsersByRole('manager');
+        const superadmins = await storage.getUsersByRole('superadmin');
+        recipients = [...managers, ...superadmins].map(({ password, ...u }) => u);
+      }
+      
+      res.json(recipients);
+    } catch (error) {
+      console.error("Failed to fetch available recipients:", error);
+      res.status(500).json({ error: "Failed to fetch available recipients" });
     }
   });
 

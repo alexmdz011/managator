@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -34,7 +34,12 @@ import {
   type Expense, type InsertExpense,
   type System, type InsertSystem,
   type SystemModule, type InsertSystemModule,
-  type ImpersonationLog, type InsertImpersonationLog
+  type ImpersonationLog, type InsertImpersonationLog,
+  type SystemUser, type InsertSystemUser,
+  type InviteToken, type InsertInviteToken,
+  type Conversation, type InsertConversation,
+  type ConversationParticipant, type InsertConversationParticipant,
+  type Message, type InsertMessage
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt, or, ilike, isNull } from "drizzle-orm";
@@ -319,6 +324,36 @@ export interface IStorage {
   // User search (for impersonation)
   searchUsers(query: string): Promise<User[]>;
   getAllUsers(): Promise<User[]>;
+
+  // System Users (linking users to systems)
+  getSystemUsers(systemId: number): Promise<SystemUser[]>;
+  getSystemUsersByUser(userId: number): Promise<SystemUser[]>;
+  createSystemUser(systemUser: InsertSystemUser): Promise<SystemUser>;
+  deleteSystemUser(id: number): Promise<void>;
+
+  // Invite Tokens
+  getInviteToken(token: string): Promise<InviteToken | undefined>;
+  getInviteTokensBySystem(systemId: number): Promise<InviteToken[]>;
+  createInviteToken(inviteToken: InsertInviteToken): Promise<InviteToken>;
+  useInviteToken(token: string): Promise<InviteToken | undefined>;
+
+  // Messaging - Conversations
+  getConversations(userId: number): Promise<Conversation[]>;
+  getConversation(id: number): Promise<Conversation | undefined>;
+  createConversation(conversation: InsertConversation): Promise<Conversation>;
+  updateConversation(id: number, conversation: Partial<InsertConversation>): Promise<Conversation | undefined>;
+
+  // Conversation Participants
+  getConversationParticipants(conversationId: number): Promise<ConversationParticipant[]>;
+  addConversationParticipant(participant: InsertConversationParticipant): Promise<ConversationParticipant>;
+  removeConversationParticipant(conversationId: number, userId: number): Promise<void>;
+  updateLastRead(conversationId: number, userId: number): Promise<void>;
+  isUserInConversation(conversationId: number, userId: number): Promise<boolean>;
+
+  // Messages
+  getMessages(conversationId: number): Promise<Message[]>;
+  getMessage(id: number): Promise<Message | undefined>;
+  createMessage(message: InsertMessage): Promise<Message>;
 }
 
 const SALT_ROUNDS = 10;
@@ -1555,6 +1590,143 @@ export class DatabaseStorage implements IStorage {
 
   async getAllUsers(): Promise<User[]> {
     return await db.select().from(users);
+  }
+
+  // System Users (linking users to systems)
+  async getSystemUsers(systemId: number): Promise<SystemUser[]> {
+    return await db.select().from(systemUsers).where(eq(systemUsers.systemId, systemId));
+  }
+
+  async getSystemUsersByUser(userId: number): Promise<SystemUser[]> {
+    return await db.select().from(systemUsers).where(eq(systemUsers.userId, userId));
+  }
+
+  async createSystemUser(systemUser: InsertSystemUser): Promise<SystemUser> {
+    const [created] = await db.insert(systemUsers).values(systemUser).returning();
+    return created;
+  }
+
+  async deleteSystemUser(id: number): Promise<void> {
+    await db.delete(systemUsers).where(eq(systemUsers.id, id));
+  }
+
+  // Invite Tokens
+  async getInviteToken(token: string): Promise<InviteToken | undefined> {
+    const [inviteToken] = await db.select().from(inviteTokens).where(eq(inviteTokens.token, token));
+    return inviteToken || undefined;
+  }
+
+  async getInviteTokensBySystem(systemId: number): Promise<InviteToken[]> {
+    return await db.select().from(inviteTokens).where(eq(inviteTokens.systemId, systemId));
+  }
+
+  async createInviteToken(inviteToken: InsertInviteToken): Promise<InviteToken> {
+    const [created] = await db.insert(inviteTokens).values(inviteToken).returning();
+    return created;
+  }
+
+  async useInviteToken(token: string): Promise<InviteToken | undefined> {
+    const [updated] = await db
+      .update(inviteTokens)
+      .set({ usedAt: new Date() })
+      .where(eq(inviteTokens.token, token))
+      .returning();
+    return updated || undefined;
+  }
+
+  // Messaging - Conversations
+  async getConversations(userId: number): Promise<Conversation[]> {
+    const participantConversations = await db.select({ conversationId: conversationParticipants.conversationId })
+      .from(conversationParticipants)
+      .where(eq(conversationParticipants.userId, userId));
+    
+    if (participantConversations.length === 0) return [];
+    
+    const conversationIds = participantConversations.map(p => p.conversationId);
+    const result: Conversation[] = [];
+    
+    for (const id of conversationIds) {
+      const [conv] = await db.select().from(conversations).where(eq(conversations.id, id));
+      if (conv) result.push(conv);
+    }
+    
+    return result;
+  }
+
+  async getConversation(id: number): Promise<Conversation | undefined> {
+    const [conversation] = await db.select().from(conversations).where(eq(conversations.id, id));
+    return conversation || undefined;
+  }
+
+  async createConversation(conversation: InsertConversation): Promise<Conversation> {
+    const [created] = await db.insert(conversations).values(conversation).returning();
+    return created;
+  }
+
+  async updateConversation(id: number, conversationData: Partial<InsertConversation>): Promise<Conversation | undefined> {
+    const [updated] = await db
+      .update(conversations)
+      .set({ ...conversationData, updatedAt: new Date() })
+      .where(eq(conversations.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  // Conversation Participants
+  async getConversationParticipants(conversationId: number): Promise<ConversationParticipant[]> {
+    return await db.select().from(conversationParticipants)
+      .where(eq(conversationParticipants.conversationId, conversationId));
+  }
+
+  async addConversationParticipant(participant: InsertConversationParticipant): Promise<ConversationParticipant> {
+    const [created] = await db.insert(conversationParticipants).values(participant).returning();
+    return created;
+  }
+
+  async removeConversationParticipant(conversationId: number, userId: number): Promise<void> {
+    await db.delete(conversationParticipants)
+      .where(and(
+        eq(conversationParticipants.conversationId, conversationId),
+        eq(conversationParticipants.userId, userId)
+      ));
+  }
+
+  async updateLastRead(conversationId: number, userId: number): Promise<void> {
+    await db.update(conversationParticipants)
+      .set({ lastReadAt: new Date() })
+      .where(and(
+        eq(conversationParticipants.conversationId, conversationId),
+        eq(conversationParticipants.userId, userId)
+      ));
+  }
+
+  async isUserInConversation(conversationId: number, userId: number): Promise<boolean> {
+    const [participant] = await db.select().from(conversationParticipants)
+      .where(and(
+        eq(conversationParticipants.conversationId, conversationId),
+        eq(conversationParticipants.userId, userId)
+      ));
+    return !!participant;
+  }
+
+  // Messages
+  async getMessages(conversationId: number): Promise<Message[]> {
+    return await db.select().from(messages)
+      .where(eq(messages.conversationId, conversationId))
+      .orderBy(messages.createdAt);
+  }
+
+  async getMessage(id: number): Promise<Message | undefined> {
+    const [message] = await db.select().from(messages).where(eq(messages.id, id));
+    return message || undefined;
+  }
+
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const [created] = await db.insert(messages).values(message).returning();
+    await db.update(conversations)
+      .set({ updatedAt: new Date() })
+      .where(eq(conversations.id, message.conversationId));
+    return created;
   }
 }
 
