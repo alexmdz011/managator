@@ -31,6 +31,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { useMaintenanceRequests } from "@/lib/api";
 import { useMemo } from "react";
+import MessagesPage from "@/pages/MessagesPage";
 
 import logo_website from "@/assets/logo-website.png";
 
@@ -148,7 +149,10 @@ export default function VendorDashboard() {
         </header>
         
         <div className="flex-1 p-6 md:p-8">
-          <div className="space-y-8">
+          {location === "/vendor/messages" ? (
+            <MessagesPage />
+          ) : (
+            <div className="space-y-8">
             <div>
               <h1 className="text-3xl font-bold tracking-tight" data-testid="heading-vendor-dashboard">
                 Welcome, {user?.firstName}
@@ -247,6 +251,7 @@ export default function VendorDashboard() {
               </CardContent>
             </Card>
           </div>
+          )}
         </div>
       </main>
     </div>
