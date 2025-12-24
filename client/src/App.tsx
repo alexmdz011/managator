@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import NotFound from "@/pages/not-found";
 
 // Auth Pages
@@ -350,6 +351,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <TooltipProvider>
+          <ImpersonationBanner />
           <Toaster />
           <Router />
         </TooltipProvider>

@@ -1,6 +1,13 @@
 import { createContext, useContext, ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+export interface ImpersonationInfo {
+  isImpersonating: boolean;
+  impersonatorId: number;
+  impersonatorName: string;
+  impersonatorEmail: string;
+}
+
 export interface AuthUser {
   id: number;
   email: string;
@@ -9,6 +16,7 @@ export interface AuthUser {
   role: string;
   phone?: string;
   avatarUrl?: string;
+  impersonation?: ImpersonationInfo | null;
 }
 
 interface AuthContextType {

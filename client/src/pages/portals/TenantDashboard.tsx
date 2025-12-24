@@ -26,7 +26,8 @@ import {
   User,
   Calendar,
   DollarSign,
-  AlertCircle
+  AlertCircle,
+  Megaphone
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
@@ -39,6 +40,7 @@ const navItems = [
   { title: "Maintenance", href: "/tenant/maintenance", icon: Wrench },
   { title: "Documents", href: "/tenant/documents", icon: FileText },
   { title: "Messages", href: "/tenant/messages", icon: MessageSquare },
+  { title: "Announcements", href: "/tenant/announcements", icon: Megaphone },
 ];
 
 export default function TenantDashboard() {
@@ -49,9 +51,11 @@ export default function TenantDashboard() {
     await logout();
   };
 
+  const isImpersonating = user?.impersonation?.isImpersonating;
+
   return (
-    <div className="flex min-h-screen w-full bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar-gradient md:flex text-sidebar-foreground">
+    <div className={cn("flex min-h-screen w-full bg-background text-foreground", isImpersonating && "pt-10")}>
+      <aside className={cn("fixed left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar-gradient md:flex text-sidebar-foreground", isImpersonating ? "top-10 bottom-0" : "inset-y-0")}>
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
           <img src={logo_website} alt="Managator" className="h-7 w-auto mr-2" />
         </div>
