@@ -4,6 +4,14 @@ const DEMO_PASSWORD = "mngtr321";
 
 const demoAccounts = [
   {
+    email: "superadmin@demo.com",
+    password: DEMO_PASSWORD,
+    firstName: "Demo",
+    lastName: "SuperAdmin",
+    role: "superadmin" as const,
+    phone: "555-0000",
+  },
+  {
     email: "owner@demo.com",
     password: DEMO_PASSWORD,
     firstName: "Demo",
