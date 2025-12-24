@@ -100,6 +100,8 @@ export default function SuperAdminDashboard() {
   const [impersonationReason, setImpersonationReason] = useState("");
   const [selectedSystem, setSelectedSystem] = useState<System | null>(null);
   const [showModulesDialog, setShowModulesDialog] = useState(false);
+  const [showCreateUserDialog, setShowCreateUserDialog] = useState(false);
+  const [showInviteUserDialog, setShowInviteUserDialog] = useState(false);
   
   const [newSystem, setNewSystem] = useState({
     name: "",
@@ -108,6 +110,21 @@ export default function SuperAdminDashboard() {
     status: "active",
     maxProperties: 5,
     maxUsers: 10
+  });
+
+  const [newUser, setNewUser] = useState({
+    systemId: 0,
+    email: "",
+    firstName: "",
+    lastName: "",
+    role: "tenant",
+    password: ""
+  });
+
+  const [inviteData, setInviteData] = useState({
+    systemId: 0,
+    email: "",
+    role: "tenant"
   });
 
   // Fetch systems
@@ -294,6 +311,60 @@ export default function SuperAdminDashboard() {
       queryClient.invalidateQueries({ queryKey: ['/api/superadmin/impersonation-status'] });
       toast({ title: "Impersonation ended" });
       window.location.href = '/superadmin';
+    }
+  });
+
+  // Create user mutation
+  const createUserMutation = useMutation({
+    mutationFn: async (data: typeof newUser) => {
+      const res = await fetch('/api/superadmin/create-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to create user');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/users'] });
+      setShowCreateUserDialog(false);
+      setNewUser({ systemId: 0, email: "", firstName: "", lastName: "", role: "tenant", password: "" });
+      toast({ title: "User created successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: error.message, variant: "destructive" });
+    }
+  });
+
+  // Invite user mutation
+  const inviteUserMutation = useMutation({
+    mutationFn: async (data: typeof inviteData) => {
+      const res = await fetch('/api/superadmin/invite-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to send invite');
+      }
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setShowInviteUserDialog(false);
+      setInviteData({ systemId: 0, email: "", role: "tenant" });
+      toast({ 
+        title: "Invitation sent",
+        description: `Invite link: ${window.location.origin}${data.inviteUrl}`
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: error.message, variant: "destructive" });
     }
   });
 
@@ -710,6 +781,16 @@ export default function SuperAdminDashboard() {
               <TabsContent value="users" className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-xl font-semibold">User Management & Impersonation</h2>
+                  <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setShowInviteUserDialog(true)} data-testid="button-invite-user">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Invite User
+                    </Button>
+                    <Button onClick={() => setShowCreateUserDialog(true)} data-testid="button-create-user">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Create User
+                    </Button>
+                  </div>
                 </div>
 
                 <Card>
@@ -907,6 +988,183 @@ export default function SuperAdminDashboard() {
           <DialogFooter>
             <Button onClick={() => setShowModulesDialog(false)}>
               Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create User Dialog */}
+      <Dialog open={showCreateUserDialog} onOpenChange={setShowCreateUserDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create New User</DialogTitle>
+            <DialogDescription>
+              Create a new user and link them to a system.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="user-system">System</Label>
+              <Select
+                value={newUser.systemId.toString()}
+                onValueChange={(val) => setNewUser({ ...newUser, systemId: parseInt(val) })}
+              >
+                <SelectTrigger id="user-system" data-testid="select-user-system">
+                  <SelectValue placeholder="Select a system" />
+                </SelectTrigger>
+                <SelectContent>
+                  {systems.map((system) => (
+                    <SelectItem key={system.id} value={system.id.toString()}>
+                      {system.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="user-firstName">First Name</Label>
+                <Input
+                  id="user-firstName"
+                  value={newUser.firstName}
+                  onChange={(e) => setNewUser({ ...newUser, firstName: e.target.value })}
+                  placeholder="John"
+                  data-testid="input-user-firstName"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="user-lastName">Last Name</Label>
+                <Input
+                  id="user-lastName"
+                  value={newUser.lastName}
+                  onChange={(e) => setNewUser({ ...newUser, lastName: e.target.value })}
+                  placeholder="Doe"
+                  data-testid="input-user-lastName"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="user-email">Email</Label>
+              <Input
+                id="user-email"
+                type="email"
+                value={newUser.email}
+                onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                placeholder="john@example.com"
+                data-testid="input-user-email"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="user-password">Password</Label>
+              <Input
+                id="user-password"
+                type="password"
+                value={newUser.password}
+                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                placeholder="Enter password"
+                data-testid="input-user-password"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="user-role">Role</Label>
+              <Select
+                value={newUser.role}
+                onValueChange={(val) => setNewUser({ ...newUser, role: val })}
+              >
+                <SelectTrigger id="user-role" data-testid="select-user-role">
+                  <SelectValue placeholder="Select role" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="manager">Manager</SelectItem>
+                  <SelectItem value="owner">Owner</SelectItem>
+                  <SelectItem value="tenant">Tenant</SelectItem>
+                  <SelectItem value="vendor">Vendor</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCreateUserDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => createUserMutation.mutate(newUser)}
+              disabled={!newUser.systemId || !newUser.email || !newUser.firstName || !newUser.lastName || !newUser.password || createUserMutation.isPending}
+              data-testid="button-confirm-create-user"
+            >
+              {createUserMutation.isPending ? "Creating..." : "Create User"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Invite User Dialog */}
+      <Dialog open={showInviteUserDialog} onOpenChange={setShowInviteUserDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Invite User</DialogTitle>
+            <DialogDescription>
+              Send an invitation email to a new user.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="invite-system">System</Label>
+              <Select
+                value={inviteData.systemId.toString()}
+                onValueChange={(val) => setInviteData({ ...inviteData, systemId: parseInt(val) })}
+              >
+                <SelectTrigger id="invite-system" data-testid="select-invite-system">
+                  <SelectValue placeholder="Select a system" />
+                </SelectTrigger>
+                <SelectContent>
+                  {systems.map((system) => (
+                    <SelectItem key={system.id} value={system.id.toString()}>
+                      {system.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="invite-email">Email</Label>
+              <Input
+                id="invite-email"
+                type="email"
+                value={inviteData.email}
+                onChange={(e) => setInviteData({ ...inviteData, email: e.target.value })}
+                placeholder="user@example.com"
+                data-testid="input-invite-email"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="invite-role">Role</Label>
+              <Select
+                value={inviteData.role}
+                onValueChange={(val) => setInviteData({ ...inviteData, role: val })}
+              >
+                <SelectTrigger id="invite-role" data-testid="select-invite-role">
+                  <SelectValue placeholder="Select role" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="manager">Manager</SelectItem>
+                  <SelectItem value="owner">Owner</SelectItem>
+                  <SelectItem value="tenant">Tenant</SelectItem>
+                  <SelectItem value="vendor">Vendor</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowInviteUserDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => inviteUserMutation.mutate(inviteData)}
+              disabled={!inviteData.systemId || !inviteData.email || inviteUserMutation.isPending}
+              data-testid="button-confirm-invite-user"
+            >
+              {inviteUserMutation.isPending ? "Sending..." : "Send Invitation"}
             </Button>
           </DialogFooter>
         </DialogContent>
