@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -31,10 +31,13 @@ import {
   type Termination, type InsertTermination,
   type Task, type InsertTask,
   type Payment, type InsertPayment,
-  type Expense, type InsertExpense
+  type Expense, type InsertExpense,
+  type System, type InsertSystem,
+  type SystemModule, type InsertSystemModule,
+  type ImpersonationLog, type InsertImpersonationLog
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gt } from "drizzle-orm";
+import { eq, and, gt, or, ilike, isNull } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 export interface IStorage {
@@ -289,6 +292,33 @@ export interface IStorage {
   createExpense(expense: InsertExpense): Promise<Expense>;
   updateExpense(id: number, expense: Partial<InsertExpense>): Promise<Expense | undefined>;
   deleteExpense(id: number): Promise<void>;
+
+  // Systems (SuperAdmin)
+  getSystems(): Promise<System[]>;
+  getSystem(id: number): Promise<System | undefined>;
+  getSystemBySlug(slug: string): Promise<System | undefined>;
+  createSystem(system: InsertSystem): Promise<System>;
+  updateSystem(id: number, system: Partial<InsertSystem>): Promise<System | undefined>;
+  deleteSystem(id: number): Promise<void>;
+
+  // System Modules
+  getSystemModules(systemId: number): Promise<SystemModule[]>;
+  getSystemModule(id: number): Promise<SystemModule | undefined>;
+  createSystemModule(module: InsertSystemModule): Promise<SystemModule>;
+  updateSystemModule(id: number, module: Partial<InsertSystemModule>): Promise<SystemModule | undefined>;
+  deleteSystemModule(id: number): Promise<void>;
+  toggleSystemModule(systemId: number, moduleName: string, enabled: boolean): Promise<SystemModule | undefined>;
+
+  // Impersonation Logs
+  getImpersonationLogs(): Promise<ImpersonationLog[]>;
+  getImpersonationLog(id: number): Promise<ImpersonationLog | undefined>;
+  getActiveImpersonation(superadminId: number): Promise<ImpersonationLog | undefined>;
+  createImpersonationLog(log: InsertImpersonationLog): Promise<ImpersonationLog>;
+  endImpersonation(id: number): Promise<ImpersonationLog | undefined>;
+
+  // User search (for impersonation)
+  searchUsers(query: string): Promise<User[]>;
+  getAllUsers(): Promise<User[]>;
 }
 
 const SALT_ROUNDS = 10;
@@ -1389,6 +1419,142 @@ export class DatabaseStorage implements IStorage {
 
   async deleteExpense(id: number): Promise<void> {
     await db.delete(expenses).where(eq(expenses.id, id));
+  }
+
+  // Systems (SuperAdmin)
+  async getSystems(): Promise<System[]> {
+    return await db.select().from(systems);
+  }
+
+  async getSystem(id: number): Promise<System | undefined> {
+    const [system] = await db.select().from(systems).where(eq(systems.id, id));
+    return system || undefined;
+  }
+
+  async getSystemBySlug(slug: string): Promise<System | undefined> {
+    const [system] = await db.select().from(systems).where(eq(systems.slug, slug));
+    return system || undefined;
+  }
+
+  async createSystem(insertSystem: InsertSystem): Promise<System> {
+    const [system] = await db
+      .insert(systems)
+      .values(insertSystem)
+      .returning();
+    return system;
+  }
+
+  async updateSystem(id: number, updateData: Partial<InsertSystem>): Promise<System | undefined> {
+    const [system] = await db
+      .update(systems)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(systems.id, id))
+      .returning();
+    return system || undefined;
+  }
+
+  async deleteSystem(id: number): Promise<void> {
+    await db.delete(systemModules).where(eq(systemModules.systemId, id));
+    await db.delete(systems).where(eq(systems.id, id));
+  }
+
+  // System Modules
+  async getSystemModules(systemId: number): Promise<SystemModule[]> {
+    return await db.select().from(systemModules).where(eq(systemModules.systemId, systemId));
+  }
+
+  async getSystemModule(id: number): Promise<SystemModule | undefined> {
+    const [module] = await db.select().from(systemModules).where(eq(systemModules.id, id));
+    return module || undefined;
+  }
+
+  async createSystemModule(insertModule: InsertSystemModule): Promise<SystemModule> {
+    const [module] = await db
+      .insert(systemModules)
+      .values(insertModule)
+      .returning();
+    return module;
+  }
+
+  async updateSystemModule(id: number, updateData: Partial<InsertSystemModule>): Promise<SystemModule | undefined> {
+    const [module] = await db
+      .update(systemModules)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(systemModules.id, id))
+      .returning();
+    return module || undefined;
+  }
+
+  async deleteSystemModule(id: number): Promise<void> {
+    await db.delete(systemModules).where(eq(systemModules.id, id));
+  }
+
+  async toggleSystemModule(systemId: number, moduleName: string, enabled: boolean): Promise<SystemModule | undefined> {
+    const [existing] = await db.select().from(systemModules)
+      .where(and(eq(systemModules.systemId, systemId), eq(systemModules.moduleName, moduleName)));
+    
+    if (existing) {
+      const [updated] = await db
+        .update(systemModules)
+        .set({ enabled, updatedAt: new Date() })
+        .where(eq(systemModules.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(systemModules)
+        .values({ systemId, moduleName, enabled })
+        .returning();
+      return created;
+    }
+  }
+
+  // Impersonation Logs
+  async getImpersonationLogs(): Promise<ImpersonationLog[]> {
+    return await db.select().from(impersonationLogs);
+  }
+
+  async getImpersonationLog(id: number): Promise<ImpersonationLog | undefined> {
+    const [log] = await db.select().from(impersonationLogs).where(eq(impersonationLogs.id, id));
+    return log || undefined;
+  }
+
+  async getActiveImpersonation(superadminId: number): Promise<ImpersonationLog | undefined> {
+    const [log] = await db.select().from(impersonationLogs)
+      .where(and(eq(impersonationLogs.superadminId, superadminId), isNull(impersonationLogs.endedAt)));
+    return log || undefined;
+  }
+
+  async createImpersonationLog(insertLog: InsertImpersonationLog): Promise<ImpersonationLog> {
+    const [log] = await db
+      .insert(impersonationLogs)
+      .values(insertLog)
+      .returning();
+    return log;
+  }
+
+  async endImpersonation(id: number): Promise<ImpersonationLog | undefined> {
+    const [log] = await db
+      .update(impersonationLogs)
+      .set({ endedAt: new Date() })
+      .where(eq(impersonationLogs.id, id))
+      .returning();
+    return log || undefined;
+  }
+
+  // User search (for impersonation)
+  async searchUsers(query: string): Promise<User[]> {
+    const searchPattern = `%${query}%`;
+    return await db.select().from(users)
+      .where(or(
+        ilike(users.email, searchPattern),
+        ilike(users.firstName, searchPattern),
+        ilike(users.lastName, searchPattern)
+      ));
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
   }
 }
 
