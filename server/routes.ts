@@ -4,7 +4,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
 import { storage } from "./storage";
-import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema, insertNotificationSchema, insertManagerAvailabilitySchema, insertManagerBlackoutDateSchema, insertShowingSchema, insertLeaseSchema, insertLeaseChargeSchema, insertLeasePaymentSchema, insertTerminationSchema, insertTaskSchema, insertPaymentSchema, insertExpenseSchema } from "@shared/schema";
+import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema, insertNotificationSchema, insertManagerAvailabilitySchema, insertManagerBlackoutDateSchema, insertShowingSchema, insertLeaseSchema, insertLeaseChargeSchema, insertLeasePaymentSchema, insertTerminationSchema, insertTaskSchema, insertPaymentSchema, insertExpenseSchema, insertSystemSchema, AvailableModules } from "@shared/schema";
 import crypto from "crypto";
 import type { User } from "@shared/schema";
 import { z } from "zod";
@@ -2354,6 +2354,229 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete expense" });
+    }
+  });
+
+  // ========== SUPERADMIN ROUTES ==========
+
+  // Systems CRUD
+  app.get("/api/superadmin/systems", requireRole("superadmin"), async (req, res) => {
+    try {
+      const systemsList = await storage.getSystems();
+      res.json(systemsList);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch systems" });
+    }
+  });
+
+  app.get("/api/superadmin/systems/:id", requireRole("superadmin"), async (req, res) => {
+    try {
+      const system = await storage.getSystem(parseInt(req.params.id));
+      if (!system) {
+        return res.status(404).json({ error: "System not found" });
+      }
+      res.json(system);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch system" });
+    }
+  });
+
+  app.post("/api/superadmin/systems", requireRole("superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertSystemSchema.parse({
+        ...req.body,
+        createdById: req.session.userId
+      });
+      const system = await storage.createSystem(validatedData);
+      
+      // Initialize all modules as enabled by default for new systems
+      for (const moduleName of AvailableModules) {
+        await storage.toggleSystemModule(system.id, moduleName, true);
+      }
+      
+      res.status(201).json(system);
+    } catch (error) {
+      console.error("Failed to create system:", error);
+      res.status(400).json({ error: "Failed to create system" });
+    }
+  });
+
+  app.patch("/api/superadmin/systems/:id", requireRole("superadmin"), async (req, res) => {
+    try {
+      const system = await storage.updateSystem(parseInt(req.params.id), req.body);
+      if (!system) {
+        return res.status(404).json({ error: "System not found" });
+      }
+      res.json(system);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update system" });
+    }
+  });
+
+  app.delete("/api/superadmin/systems/:id", requireRole("superadmin"), async (req, res) => {
+    try {
+      await storage.deleteSystem(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete system" });
+    }
+  });
+
+  // System Modules
+  app.get("/api/superadmin/systems/:systemId/modules", requireRole("superadmin"), async (req, res) => {
+    try {
+      const modules = await storage.getSystemModules(parseInt(req.params.systemId));
+      res.json(modules);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch system modules" });
+    }
+  });
+
+  app.post("/api/superadmin/systems/:systemId/modules/toggle", requireRole("superadmin"), async (req, res) => {
+    try {
+      const { moduleName, enabled } = req.body;
+      const module = await storage.toggleSystemModule(
+        parseInt(req.params.systemId),
+        moduleName,
+        enabled
+      );
+      res.json(module);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to toggle module" });
+    }
+  });
+
+  // Available modules list
+  app.get("/api/superadmin/available-modules", requireRole("superadmin"), async (req, res) => {
+    res.json(AvailableModules);
+  });
+
+  // User Search and Management (for impersonation)
+  app.get("/api/superadmin/users", requireRole("superadmin"), async (req, res) => {
+    try {
+      const { search } = req.query;
+      let usersList;
+      if (search && typeof search === 'string' && search.length > 0) {
+        usersList = await storage.searchUsers(search);
+      } else {
+        usersList = await storage.getAllUsers();
+      }
+      // Filter out password from response
+      const sanitizedUsers = usersList.map(({ password, ...user }) => user);
+      res.json(sanitizedUsers);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  // Impersonation routes
+  app.post("/api/superadmin/impersonate", requireRole("superadmin"), async (req, res) => {
+    try {
+      const { targetUserId, reason } = req.body;
+      
+      if (!targetUserId || !reason) {
+        return res.status(400).json({ error: "Target user ID and reason are required" });
+      }
+      
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ error: "Target user not found" });
+      }
+      
+      // Prevent impersonating other superadmins
+      if (targetUser.role === "superadmin") {
+        return res.status(403).json({ error: "Cannot impersonate other superadmins" });
+      }
+      
+      // Check if already impersonating someone
+      const existingImpersonation = await storage.getActiveImpersonation(req.session.userId!);
+      if (existingImpersonation) {
+        return res.status(400).json({ error: "Already impersonating a user. Stop impersonation first." });
+      }
+      
+      // Create impersonation log
+      const impersonationLog = await storage.createImpersonationLog({
+        superadminId: req.session.userId!,
+        targetUserId,
+        reason,
+        ipAddress: req.ip || req.socket.remoteAddress || null
+      });
+      
+      // Store original session info
+      const originalUserId = req.session.userId;
+      const originalUserRole = req.session.userRole;
+      
+      // Switch session to target user
+      req.session.userId = targetUser.id;
+      req.session.userRole = targetUser.role;
+      (req.session as any).impersonating = true;
+      (req.session as any).impersonatorId = originalUserId;
+      (req.session as any).impersonatorRole = originalUserRole;
+      (req.session as any).impersonationLogId = impersonationLog.id;
+      
+      res.json({
+        success: true,
+        message: `Now impersonating ${targetUser.firstName} ${targetUser.lastName}`,
+        targetUser: {
+          id: targetUser.id,
+          email: targetUser.email,
+          firstName: targetUser.firstName,
+          lastName: targetUser.lastName,
+          role: targetUser.role
+        },
+        impersonationLogId: impersonationLog.id
+      });
+    } catch (error) {
+      console.error("Impersonation failed:", error);
+      res.status(500).json({ error: "Failed to impersonate user" });
+    }
+  });
+
+  app.post("/api/superadmin/stop-impersonation", requireAuth, async (req, res) => {
+    try {
+      const session = req.session as any;
+      
+      if (!session.impersonating) {
+        return res.status(400).json({ error: "Not currently impersonating anyone" });
+      }
+      
+      // End the impersonation log
+      if (session.impersonationLogId) {
+        await storage.endImpersonation(session.impersonationLogId);
+      }
+      
+      // Restore original session
+      req.session.userId = session.impersonatorId;
+      req.session.userRole = session.impersonatorRole;
+      delete session.impersonating;
+      delete session.impersonatorId;
+      delete session.impersonatorRole;
+      delete session.impersonationLogId;
+      
+      res.json({ success: true, message: "Impersonation ended" });
+    } catch (error) {
+      console.error("Failed to stop impersonation:", error);
+      res.status(500).json({ error: "Failed to stop impersonation" });
+    }
+  });
+
+  // Check impersonation status
+  app.get("/api/superadmin/impersonation-status", requireAuth, async (req, res) => {
+    const session = req.session as any;
+    res.json({
+      isImpersonating: !!session.impersonating,
+      impersonatorId: session.impersonatorId || null,
+      impersonatorRole: session.impersonatorRole || null
+    });
+  });
+
+  // Impersonation logs (audit trail)
+  app.get("/api/superadmin/impersonation-logs", requireRole("superadmin"), async (req, res) => {
+    try {
+      const logs = await storage.getImpersonationLogs();
+      res.json(logs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch impersonation logs" });
     }
   });
 
