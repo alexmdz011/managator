@@ -26,14 +26,41 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
-  MessageSquare
+  MessageSquare,
+  Loader2
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { useMaintenanceRequests } from "@/lib/api";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import MessagesPage from "@/pages/MessagesPage";
 
 import logo_website from "@/assets/logo-website.png";
+
+type VendorInfo = {
+  id: number;
+  userId: number | null;
+  companyName: string;
+  contactName: string | null;
+  email: string | null;
+  phone: string | null;
+  serviceTypes: string[] | null;
+  hourlyRate: number | null;
+  isInternal: boolean | null;
+  status: string;
+};
+
+type WorkOrder = {
+  id: number;
+  requestId: string;
+  title: string;
+  description: string | null;
+  property: string;
+  unit: string;
+  priority: string;
+  status: string;
+  scheduledDate: string | null;
+  createdAt: string | null;
+};
 
 const navItems = [
   { title: "Dashboard", href: "/vendor", icon: LayoutDashboard },
@@ -47,20 +74,37 @@ const navItems = [
 export default function VendorDashboard() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
-  const { data: requests = [] } = useMaintenanceRequests();
+
+  const { data: vendorInfo, isLoading: loadingVendor } = useQuery<VendorInfo>({
+    queryKey: ['/api/vendor-portal/my-info'],
+    queryFn: async () => {
+      const res = await fetch('/api/vendor-portal/my-info', { credentials: 'include' });
+      if (!res.ok) return null;
+      return res.json();
+    }
+  });
+
+  const { data: workOrders = [], isLoading: loadingOrders } = useQuery<WorkOrder[]>({
+    queryKey: ['/api/vendor-portal/my-work-orders'],
+    queryFn: async () => {
+      const res = await fetch('/api/vendor-portal/my-work-orders', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
 
   const stats = useMemo(() => {
-    const activeOrders = requests.filter(r => r.status === "In Progress" || r.status === "Scheduled");
-    const pendingOrders = requests.filter(r => r.status === "Pending");
-    const completedOrders = requests.filter(r => r.status === "Completed");
+    const assignedOrders = workOrders.filter(r => r.status === "Assigned");
+    const scheduledOrders = workOrders.filter(r => r.status === "Scheduled");
+    const closedOrders = workOrders.filter(r => r.status === "Closed");
     
     return {
-      activeCount: activeOrders.length,
-      pendingCount: pendingOrders.length,
-      completedCount: completedOrders.length,
-      totalEarnings: 4250
+      assignedCount: assignedOrders.length,
+      scheduledCount: scheduledOrders.length,
+      closedCount: closedOrders.length,
+      totalOrders: workOrders.length
     };
-  }, [requests]);
+  }, [workOrders]);
 
   const handleLogout = async () => {
     await logout();
@@ -165,45 +209,69 @@ export default function VendorDashboard() {
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <Card className="border-orange-500/20 bg-orange-500/5">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Active Orders</CardTitle>
-                  <Clock className="h-4 w-4 text-orange-500" />
+                  <CardTitle className="text-sm font-medium">Assigned Orders</CardTitle>
+                  <AlertCircle className="h-4 w-4 text-orange-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold" data-testid="stat-active">{stats.activeCount}</div>
-                  <p className="text-xs text-muted-foreground">In progress</p>
+                  {loadingOrders ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <div className="text-2xl font-bold" data-testid="stat-assigned">{stats.assignedCount}</div>
+                      <p className="text-xs text-muted-foreground">Awaiting scheduling</p>
+                    </>
+                  )}
                 </CardContent>
               </Card>
               
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Pending</CardTitle>
-                  <AlertCircle className="h-4 w-4 text-yellow-500" />
+                  <CardTitle className="text-sm font-medium">Scheduled</CardTitle>
+                  <Clock className="h-4 w-4 text-blue-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold" data-testid="stat-pending">{stats.pendingCount}</div>
-                  <p className="text-xs text-muted-foreground">Awaiting acceptance</p>
+                  {loadingOrders ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <div className="text-2xl font-bold" data-testid="stat-scheduled">{stats.scheduledCount}</div>
+                      <p className="text-xs text-muted-foreground">Work scheduled</p>
+                    </>
+                  )}
                 </CardContent>
               </Card>
               
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Completed</CardTitle>
+                  <CardTitle className="text-sm font-medium">Closed</CardTitle>
                   <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold" data-testid="stat-completed">{stats.completedCount}</div>
-                  <p className="text-xs text-muted-foreground">This month</p>
+                  {loadingOrders ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <div className="text-2xl font-bold" data-testid="stat-closed">{stats.closedCount}</div>
+                      <p className="text-xs text-muted-foreground">Completed work</p>
+                    </>
+                  )}
                 </CardContent>
               </Card>
               
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Earnings</CardTitle>
-                  <DollarSign className="h-4 w-4 text-emerald-500" />
+                  <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+                  <Wrench className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold" data-testid="stat-earnings">${stats.totalEarnings.toLocaleString()}</div>
-                  <p className="text-xs text-muted-foreground">This month</p>
+                  {loadingOrders ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <div className="text-2xl font-bold" data-testid="stat-total">{stats.totalOrders}</div>
+                      <p className="text-xs text-muted-foreground">All time</p>
+                    </>
+                  )}
                 </CardContent>
               </Card>
             </div>
@@ -214,40 +282,51 @@ export default function VendorDashboard() {
                 <CardDescription>Your latest assigned jobs</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {requests.slice(0, 4).map((request) => (
-                    <div key={request.id} className="flex items-center justify-between border-b pb-4 last:border-0 last:pb-0">
-                      <div className="flex items-center gap-4">
-                        <div className={cn(
-                          "flex h-9 w-9 items-center justify-center rounded-full",
-                          request.priority === "Urgent" ? "bg-rose-500/10 text-rose-500" :
-                          request.priority === "High" ? "bg-orange-500/10 text-orange-500" :
-                          "bg-blue-500/10 text-blue-500"
-                        )}>
-                          <Wrench className="h-4 w-4" />
+                {loadingOrders ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {workOrders.slice(0, 5).map((order) => (
+                      <div key={order.id} className="flex items-center justify-between border-b pb-4 last:border-0 last:pb-0">
+                        <div className="flex items-center gap-4">
+                          <div className={cn(
+                            "flex h-9 w-9 items-center justify-center rounded-full",
+                            order.priority === "Emergency" ? "bg-rose-500/10 text-rose-500" :
+                            order.priority === "High" ? "bg-orange-500/10 text-orange-500" :
+                            order.priority === "Medium" ? "bg-yellow-500/10 text-yellow-500" :
+                            "bg-blue-500/10 text-blue-500"
+                          )}>
+                            <Wrench className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium">{order.title}</p>
+                            <p className="text-xs text-muted-foreground">{order.property} - Unit {order.unit}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-sm font-medium">{request.title}</p>
-                          <p className="text-xs text-muted-foreground">{request.property} - Unit {request.unit}</p>
+                        <div className="text-right">
+                          <Badge variant="outline" className={
+                            order.status === "Scheduled" ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
+                            order.status === "Assigned" ? "bg-orange-500/10 text-orange-500 border-orange-500/20" :
+                            order.status === "Closed" ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" :
+                            "bg-gray-500/10 text-gray-500 border-gray-500/20"
+                          }>
+                            {order.status}
+                          </Badge>
+                          {order.scheduledDate && (
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {new Date(order.scheduledDate).toLocaleDateString()}
+                            </p>
+                          )}
                         </div>
                       </div>
-                      <div className="text-right">
-                        <Badge variant="outline" className={
-                          request.status === "In Progress" ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
-                          request.status === "Pending" ? "bg-orange-500/10 text-orange-500 border-orange-500/20" :
-                          request.status === "Completed" ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" :
-                          ""
-                        }>
-                          {request.status}
-                        </Badge>
-                        <p className="text-xs text-muted-foreground mt-1">{request.date}</p>
-                      </div>
-                    </div>
-                  ))}
-                  {requests.length === 0 && (
-                    <p className="text-center text-muted-foreground py-4">No work orders assigned yet</p>
-                  )}
-                </div>
+                    ))}
+                    {workOrders.length === 0 && (
+                      <p className="text-center text-muted-foreground py-4">No work orders assigned yet</p>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
