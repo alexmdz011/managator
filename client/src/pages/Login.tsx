@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/lib/auth";
 import { ArrowLeft } from "lucide-react";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
@@ -26,6 +27,7 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loginData, setLoginData] = useState({ email: "", password: "" });
+  const [rememberMe, setRememberMe] = useState(false);
 
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [forgotPasswordStep, setForgotPasswordStep] = useState<ForgotPasswordStep>("email");
@@ -40,7 +42,7 @@ export default function Login() {
     setIsLoading(true);
     
     try {
-      const user = await login(loginData.email, loginData.password);
+      const user = await login(loginData.email, loginData.password, rememberMe);
       redirectToPortal(user.role);
     } catch (err: any) {
       setError(err.message || "Login failed");
@@ -184,29 +186,30 @@ export default function Login() {
 
   if (showForgotPassword) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center">
-            <div className="flex items-center justify-center mb-6">
-              <img 
-                src={theme === 'dark' ? logoDark : logoLight} 
-                alt="Managator" 
-                className="h-10 w-auto" 
-              />
-            </div>
-            <CardTitle>
-              {forgotPasswordStep === "email" && "Reset Password"}
-              {forgotPasswordStep === "code" && "Enter Code"}
-              {forgotPasswordStep === "newPassword" && "New Password"}
-              {forgotPasswordStep === "success" && "Success!"}
-            </CardTitle>
-            <CardDescription>
-              {forgotPasswordStep === "email" && "Enter your email to receive a reset code"}
-              {forgotPasswordStep === "code" && "Enter the 6-digit code sent to your email"}
-              {forgotPasswordStep === "newPassword" && "Enter your new password"}
-              {forgotPasswordStep === "success" && "Your password has been reset"}
-            </CardDescription>
-          </CardHeader>
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <div className="w-full max-w-sm">
+          <div className="flex items-center justify-center mb-8">
+            <img 
+              src={theme === 'dark' ? logoDark : logoLight} 
+              alt="Managator" 
+              className="h-5 w-auto" 
+            />
+          </div>
+          <Card className="border-0 shadow-lg">
+            <CardHeader className="text-center pb-2">
+              <CardTitle className="text-lg">
+                {forgotPasswordStep === "email" && "Reset Password"}
+                {forgotPasswordStep === "code" && "Enter Code"}
+                {forgotPasswordStep === "newPassword" && "New Password"}
+                {forgotPasswordStep === "success" && "Success!"}
+              </CardTitle>
+              <CardDescription>
+                {forgotPasswordStep === "email" && "Enter your email to receive a reset code"}
+                {forgotPasswordStep === "code" && "Enter the 6-digit code sent to your email"}
+                {forgotPasswordStep === "newPassword" && "Enter your new password"}
+                {forgotPasswordStep === "success" && "Your password has been reset"}
+              </CardDescription>
+            </CardHeader>
           <CardContent>
             {forgotPasswordStep === "email" && (
               <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
@@ -329,69 +332,84 @@ export default function Login() {
               </div>
             )}
           </CardContent>
-        </Card>
+          </Card>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="flex items-center justify-center mb-6">
-            <img 
-              src={theme === 'dark' ? logoDark : logoLight} 
-              alt="Managator" 
-              className="h-10 w-auto" 
-            />
-          </div>
-          <CardTitle>Sign In</CardTitle>
-          <CardDescription>Sign in to access your portal</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="login-email">Email</Label>
-              <Input
-                id="login-email"
-                type="email"
-                placeholder="name@example.com"
-                value={loginData.email}
-                onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
-                required
-                data-testid="input-login-email"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="login-password">Password</Label>
-              <Input
-                id="login-password"
-                type="password"
-                value={loginData.password}
-                onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
-                required
-                data-testid="input-login-password"
-              />
-            </div>
-            {error && <p className="text-sm text-destructive" data-testid="error-message">{error}</p>}
-            <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-login">
-              {isLoading ? "Signing in..." : "Sign In"}
-            </Button>
-            <Button 
-              type="button" 
-              variant="link" 
-              className="w-full" 
-              onClick={() => setShowForgotPassword(true)}
-              data-testid="button-forgot-password"
-            >
-              Forgot your password?
-            </Button>
-          </form>
-          <p className="text-xs text-muted-foreground text-center mt-4">
-            Need an account? Contact your property manager or administrator.
-          </p>
-        </CardContent>
-      </Card>
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <div className="w-full max-w-sm">
+        <div className="flex items-center justify-center mb-8">
+          <img 
+            src={theme === 'dark' ? logoDark : logoLight} 
+            alt="Managator" 
+            className="h-5 w-auto" 
+          />
+        </div>
+        <Card className="border-0 shadow-lg">
+          <CardContent className="pt-6">
+            <form onSubmit={handleLogin} className="space-y-5">
+              <div className="space-y-2">
+                <Label htmlFor="login-email" className="text-sm font-medium">Email</Label>
+                <Input
+                  id="login-email"
+                  type="email"
+                  placeholder="name@example.com"
+                  value={loginData.email}
+                  onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
+                  required
+                  className="h-11"
+                  data-testid="input-login-email"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="login-password" className="text-sm font-medium">Password</Label>
+                <Input
+                  id="login-password"
+                  type="password"
+                  placeholder="Enter your password"
+                  value={loginData.password}
+                  onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
+                  required
+                  className="h-11"
+                  data-testid="input-login-password"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <Checkbox 
+                    id="remember-me" 
+                    checked={rememberMe}
+                    onCheckedChange={(checked) => setRememberMe(checked === true)}
+                    data-testid="checkbox-remember-me"
+                  />
+                  <Label htmlFor="remember-me" className="text-sm font-normal cursor-pointer">
+                    Keep me signed in
+                  </Label>
+                </div>
+                <Button 
+                  type="button" 
+                  variant="link" 
+                  className="p-0 h-auto text-sm" 
+                  onClick={() => setShowForgotPassword(true)}
+                  data-testid="button-forgot-password"
+                >
+                  Forgot password?
+                </Button>
+              </div>
+              {error && <p className="text-sm text-destructive" data-testid="error-message">{error}</p>}
+              <Button type="submit" className="w-full h-11" disabled={isLoading} data-testid="button-login">
+                {isLoading ? "Signing in..." : "Continue"}
+              </Button>
+            </form>
+            <p className="text-xs text-muted-foreground text-center mt-6">
+              Need an account? Contact your property manager.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
