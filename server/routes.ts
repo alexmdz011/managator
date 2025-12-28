@@ -91,6 +91,7 @@ export async function registerRoutes(
   app.post("/api/auth/login", async (req, res) => {
     try {
       const data = loginSchema.parse(req.body);
+      const rememberMe = req.body.rememberMe === true;
       
       const user = await storage.getUserByEmail(data.email);
       if (!user) {
@@ -104,6 +105,10 @@ export async function registerRoutes(
 
       req.session.userId = user.id;
       req.session.userRole = user.role;
+
+      if (rememberMe) {
+        req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000;
+      }
 
       res.json({
         id: user.id,
