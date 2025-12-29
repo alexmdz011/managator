@@ -65,14 +65,10 @@ import { useAuth } from "@/lib/auth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import type { System, SystemModule, AvailableModules } from "@shared/schema";
+import type { System, SystemModule, SubscriptionPackage } from "@shared/schema";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 import logo_website from "@/assets/logo-website.png";
-
-const navItems = [
-  { title: "Dashboard", href: "/superadmin", icon: LayoutDashboard },
-  { title: "Manager Portal", href: "/manager", icon: Building2 },
-];
 
 type UserWithoutPassword = {
   id: number;
@@ -102,6 +98,19 @@ export default function SuperAdminDashboard() {
   const [showModulesDialog, setShowModulesDialog] = useState(false);
   const [showCreateUserDialog, setShowCreateUserDialog] = useState(false);
   const [showInviteUserDialog, setShowInviteUserDialog] = useState(false);
+  const [showSystemSettings, setShowSystemSettings] = useState(false);
+  const [showCreatePackageDialog, setShowCreatePackageDialog] = useState(false);
+  const [editingSystem, setEditingSystem] = useState<Partial<System>>({});
+
+  const [newPackage, setNewPackage] = useState({
+    name: "",
+    description: "",
+    maxUnits: 10,
+    enabledModules: [] as string[],
+    monthlyPrice: 0,
+    yearlyPrice: 0,
+    isActive: true
+  });
   
   const [newSystem, setNewSystem] = useState({
     name: "",
@@ -182,6 +191,16 @@ export default function SuperAdminDashboard() {
     }
   });
 
+  // Fetch subscription packages
+  const { data: packages = [], isLoading: loadingPackages } = useQuery<SubscriptionPackage[]>({
+    queryKey: ['/api/superadmin/packages'],
+    queryFn: async () => {
+      const res = await fetch('/api/superadmin/packages', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch packages');
+      return res.json();
+    }
+  });
+
   // Create system mutation
   const createSystemMutation = useMutation({
     mutationFn: async (data: typeof newSystem) => {
@@ -235,6 +254,44 @@ export default function SuperAdminDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/superadmin/systems'] });
       toast({ title: "System deleted successfully" });
+    }
+  });
+
+  // Create package mutation
+  const createPackageMutation = useMutation({
+    mutationFn: async (data: typeof newPackage) => {
+      const res = await fetch('/api/superadmin/packages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error('Failed to create package');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/packages'] });
+      setShowCreatePackageDialog(false);
+      setNewPackage({ name: "", description: "", maxUnits: 10, enabledModules: [], monthlyPrice: 0, yearlyPrice: 0, isActive: true });
+      toast({ title: "Package created successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to create package", variant: "destructive" });
+    }
+  });
+
+  // Delete package mutation
+  const deletePackageMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/superadmin/packages/${id}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (!res.ok) throw new Error('Failed to delete package');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/packages'] });
+      toast({ title: "Package deleted successfully" });
     }
   });
 
@@ -399,47 +456,8 @@ export default function SuperAdminDashboard() {
         </div>
       )}
 
-      <aside className={cn(
-        "fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar-gradient md:flex text-sidebar-foreground",
-        impersonationStatus?.isImpersonating && "top-10"
-      )}>
-        <Link href="/superadmin">
-          <div className="flex h-16 items-center px-4 border-b border-sidebar-border cursor-pointer hover:opacity-80">
-            <img src={logo_website} alt="Managator" className="h-7 w-auto mr-2" />
-          </div>
-        </Link>
-        <ScrollArea className="flex-1 py-4">
-          <nav className="space-y-1 px-3">
-            <div className="mb-4 px-2 flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-primary" />
-              <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                SuperAdmin
-              </span>
-            </div>
-            {navItems.map((item) => {
-              const isActive = location === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-primary/10 text-primary"
-                      : "text-sidebar-foreground hover:bg-white/10 hover:text-white"
-                  )}
-                >
-                  <item.icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.title}</span>
-                </Link>
-              );
-            })}
-          </nav>
-        </ScrollArea>
-      </aside>
-
       <main className={cn(
-        "flex-1 md:ml-[200px] flex flex-col min-h-screen",
+        "flex-1 flex flex-col min-h-screen",
         impersonationStatus?.isImpersonating && "mt-10"
       )}>
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-6 shadow-sm">
@@ -502,13 +520,17 @@ export default function SuperAdminDashboard() {
             </div>
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-              <TabsList className="grid w-full max-w-md grid-cols-3">
+              <TabsList className="grid w-full max-w-lg grid-cols-4">
                 <TabsTrigger value="systems" data-testid="tab-systems">
                   <Building2 className="h-4 w-4 mr-2" />
                   Systems
                 </TabsTrigger>
-                <TabsTrigger value="modules" data-testid="tab-modules">
+                <TabsTrigger value="packages" data-testid="tab-packages">
                   <Package className="h-4 w-4 mr-2" />
+                  Packages
+                </TabsTrigger>
+                <TabsTrigger value="modules" data-testid="tab-modules">
+                  <Settings className="h-4 w-4 mr-2" />
                   Modules
                 </TabsTrigger>
                 <TabsTrigger value="users" data-testid="tab-users">
@@ -661,11 +683,20 @@ export default function SuperAdminDashboard() {
                                     size="icon"
                                     onClick={() => {
                                       setSelectedSystem(system);
-                                      setShowModulesDialog(true);
+                                      setEditingSystem({
+                                        ...system,
+                                        organizationName: system.organizationName || '',
+                                        organizationAddress: system.organizationAddress || '',
+                                        organizationPhone: system.organizationPhone || '',
+                                        organizationEmail: system.organizationEmail || '',
+                                        defaultTheme: system.defaultTheme || 'system',
+                                        packageId: system.packageId || undefined
+                                      });
+                                      setShowSystemSettings(true);
                                     }}
-                                    data-testid={`button-modules-${system.id}`}
+                                    data-testid={`button-settings-${system.id}`}
                                   >
-                                    <Package className="h-4 w-4" />
+                                    <Settings className="h-4 w-4" />
                                   </Button>
                                   <Button
                                     variant="ghost"
@@ -687,6 +718,185 @@ export default function SuperAdminDashboard() {
                                     <Trash2 className="h-4 w-4 text-destructive" />
                                   </Button>
                                 </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Packages Tab */}
+              <TabsContent value="packages" className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-xl font-semibold">Subscription Packages</h2>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Configure subscription packages with module limits and pricing.
+                    </p>
+                  </div>
+                  <Dialog open={showCreatePackageDialog} onOpenChange={setShowCreatePackageDialog}>
+                    <DialogTrigger asChild>
+                      <Button data-testid="button-create-package">
+                        <Plus className="h-4 w-4 mr-2" />
+                        Create Package
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl">
+                      <DialogHeader>
+                        <DialogTitle>Create Subscription Package</DialogTitle>
+                        <DialogDescription>
+                          Define package limits, enabled modules, and pricing.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="package-name">Package Name</Label>
+                            <Input
+                              id="package-name"
+                              value={newPackage.name}
+                              onChange={(e) => setNewPackage({ ...newPackage, name: e.target.value })}
+                              placeholder="Starter Plan"
+                              data-testid="input-package-name"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="max-units">Max Units</Label>
+                            <Input
+                              id="max-units"
+                              type="number"
+                              value={newPackage.maxUnits}
+                              onChange={(e) => setNewPackage({ ...newPackage, maxUnits: parseInt(e.target.value) || 10 })}
+                              data-testid="input-max-units"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="package-description">Description</Label>
+                          <Textarea
+                            id="package-description"
+                            value={newPackage.description}
+                            onChange={(e) => setNewPackage({ ...newPackage, description: e.target.value })}
+                            placeholder="Package description..."
+                            data-testid="input-package-description"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="monthly-price">Monthly Price (cents)</Label>
+                            <Input
+                              id="monthly-price"
+                              type="number"
+                              value={newPackage.monthlyPrice}
+                              onChange={(e) => setNewPackage({ ...newPackage, monthlyPrice: parseInt(e.target.value) || 0 })}
+                              data-testid="input-monthly-price"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="yearly-price">Yearly Price (cents)</Label>
+                            <Input
+                              id="yearly-price"
+                              type="number"
+                              value={newPackage.yearlyPrice}
+                              onChange={(e) => setNewPackage({ ...newPackage, yearlyPrice: parseInt(e.target.value) || 0 })}
+                              data-testid="input-yearly-price"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Enabled Modules</Label>
+                          <div className="grid grid-cols-3 gap-2">
+                            {availableModules.map((mod) => (
+                              <div key={mod} className="flex items-center space-x-2">
+                                <Switch
+                                  checked={newPackage.enabledModules.includes(mod)}
+                                  onCheckedChange={(checked) => {
+                                    if (checked) {
+                                      setNewPackage({ ...newPackage, enabledModules: [...newPackage.enabledModules, mod] });
+                                    } else {
+                                      setNewPackage({ ...newPackage, enabledModules: newPackage.enabledModules.filter(m => m !== mod) });
+                                    }
+                                  }}
+                                  data-testid={`switch-module-${mod}`}
+                                />
+                                <Label className="text-sm capitalize">{formatModuleName(mod)}</Label>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setShowCreatePackageDialog(false)}>
+                          Cancel
+                        </Button>
+                        <Button
+                          onClick={() => createPackageMutation.mutate(newPackage)}
+                          disabled={!newPackage.name || createPackageMutation.isPending}
+                          data-testid="button-submit-package"
+                        >
+                          {createPackageMutation.isPending ? "Creating..." : "Create Package"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+
+                <Card>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Name</TableHead>
+                          <TableHead>Max Units</TableHead>
+                          <TableHead>Modules</TableHead>
+                          <TableHead>Pricing</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {loadingPackages ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="text-center py-8">
+                              Loading packages...
+                            </TableCell>
+                          </TableRow>
+                        ) : packages.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                              No packages created yet. Click "Create Package" to get started.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          packages.map((pkg) => (
+                            <TableRow key={pkg.id} data-testid={`row-package-${pkg.id}`}>
+                              <TableCell className="font-medium">{pkg.name}</TableCell>
+                              <TableCell>{pkg.maxUnits} units</TableCell>
+                              <TableCell>
+                                <span className="text-sm text-muted-foreground">
+                                  {pkg.enabledModules?.length || 0} modules
+                                </span>
+                              </TableCell>
+                              <TableCell className="text-sm">
+                                ${(pkg.monthlyPrice / 100).toFixed(2)}/mo
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant={pkg.isActive ? "default" : "secondary"}>
+                                  {pkg.isActive ? "Active" : "Inactive"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => deletePackageMutation.mutate(pkg.id)}
+                                  data-testid={`button-delete-package-${pkg.id}`}
+                                >
+                                  <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
                               </TableCell>
                             </TableRow>
                           ))
@@ -1169,6 +1379,249 @@ export default function SuperAdminDashboard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* System Settings Sheet */}
+      <Sheet open={showSystemSettings} onOpenChange={setShowSystemSettings}>
+        <SheetContent className="sm:max-w-xl overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle>System Settings - {selectedSystem?.name}</SheetTitle>
+            <SheetDescription>
+              Configure modules, theme, organization details, and billing.
+            </SheetDescription>
+          </SheetHeader>
+
+          <Tabs defaultValue="general" className="mt-6">
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="general">General</TabsTrigger>
+              <TabsTrigger value="modules">Modules</TabsTrigger>
+              <TabsTrigger value="organization">Organization</TabsTrigger>
+              <TabsTrigger value="billing">Billing</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="general" className="space-y-4 mt-4">
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-system-name">System Name</Label>
+                  <Input
+                    id="edit-system-name"
+                    value={editingSystem.name || ''}
+                    onChange={(e) => setEditingSystem({ ...editingSystem, name: e.target.value })}
+                    data-testid="input-edit-system-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-default-theme">Default Theme</Label>
+                  <Select
+                    value={editingSystem.defaultTheme || 'system'}
+                    onValueChange={(value) => setEditingSystem({ ...editingSystem, defaultTheme: value })}
+                  >
+                    <SelectTrigger data-testid="select-default-theme">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="system">System</SelectItem>
+                      <SelectItem value="light">Light</SelectItem>
+                      <SelectItem value="dark">Dark</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-plan-type">Plan Type</Label>
+                  <Select
+                    value={editingSystem.planType || 'trial'}
+                    onValueChange={(value) => setEditingSystem({ ...editingSystem, planType: value })}
+                  >
+                    <SelectTrigger data-testid="select-edit-plan-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="trial">Trial</SelectItem>
+                      <SelectItem value="standard">Standard</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-max-properties">Max Properties</Label>
+                    <Input
+                      id="edit-max-properties"
+                      type="number"
+                      value={editingSystem.maxProperties || 5}
+                      onChange={(e) => setEditingSystem({ ...editingSystem, maxProperties: parseInt(e.target.value) || 5 })}
+                      data-testid="input-edit-max-properties"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-max-users">Max Users</Label>
+                    <Input
+                      id="edit-max-users"
+                      type="number"
+                      value={editingSystem.maxUsers || 10}
+                      onChange={(e) => setEditingSystem({ ...editingSystem, maxUsers: parseInt(e.target.value) || 10 })}
+                      data-testid="input-edit-max-users"
+                    />
+                  </div>
+                </div>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="modules" className="space-y-4 mt-4">
+              <div className="grid gap-3 sm:grid-cols-2 max-h-[400px] overflow-y-auto">
+                {availableModules.map((moduleName) => (
+                  <div 
+                    key={moduleName}
+                    className="flex items-center justify-between p-3 rounded-lg border"
+                  >
+                    <Label htmlFor={`sheet-module-${moduleName}`} className="capitalize cursor-pointer">
+                      {formatModuleName(moduleName)}
+                    </Label>
+                    <Switch
+                      id={`sheet-module-${moduleName}`}
+                      checked={isModuleEnabled(moduleName)}
+                      onCheckedChange={(enabled) => {
+                        if (selectedSystem) {
+                          toggleModuleMutation.mutate({
+                            systemId: selectedSystem.id,
+                            moduleName,
+                            enabled
+                          });
+                        }
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </TabsContent>
+
+            <TabsContent value="organization" className="space-y-4 mt-4">
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="org-name">Organization Name</Label>
+                  <Input
+                    id="org-name"
+                    value={editingSystem.organizationName || ''}
+                    onChange={(e) => setEditingSystem({ ...editingSystem, organizationName: e.target.value })}
+                    placeholder="Acme Properties Inc."
+                    data-testid="input-org-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-address">Address</Label>
+                  <Textarea
+                    id="org-address"
+                    value={editingSystem.organizationAddress || ''}
+                    onChange={(e) => setEditingSystem({ ...editingSystem, organizationAddress: e.target.value })}
+                    placeholder="123 Main Street, City, State, ZIP"
+                    data-testid="input-org-address"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="org-phone">Phone</Label>
+                    <Input
+                      id="org-phone"
+                      value={editingSystem.organizationPhone || ''}
+                      onChange={(e) => setEditingSystem({ ...editingSystem, organizationPhone: e.target.value })}
+                      placeholder="(555) 123-4567"
+                      data-testid="input-org-phone"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="org-email">Email</Label>
+                    <Input
+                      id="org-email"
+                      type="email"
+                      value={editingSystem.organizationEmail || ''}
+                      onChange={(e) => setEditingSystem({ ...editingSystem, organizationEmail: e.target.value })}
+                      placeholder="contact@acme.com"
+                      data-testid="input-org-email"
+                    />
+                  </div>
+                </div>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="billing" className="space-y-4 mt-4">
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="system-package">Subscription Package</Label>
+                  <Select
+                    value={editingSystem.packageId?.toString() || ''}
+                    onValueChange={(value) => setEditingSystem({ ...editingSystem, packageId: value ? parseInt(value) : undefined })}
+                  >
+                    <SelectTrigger data-testid="select-system-package">
+                      <SelectValue placeholder="Select a package" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">No package</SelectItem>
+                      {packages.map((pkg) => (
+                        <SelectItem key={pkg.id} value={pkg.id.toString()}>
+                          {pkg.name} - ${(pkg.monthlyPrice / 100).toFixed(2)}/mo ({pkg.maxUnits} units)
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="system-status">Status</Label>
+                  <Select
+                    value={editingSystem.status || 'active'}
+                    onValueChange={(value) => setEditingSystem({ ...editingSystem, status: value })}
+                  >
+                    <SelectTrigger data-testid="select-system-status">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="suspended">Suspended</SelectItem>
+                      <SelectItem value="cancelled">Cancelled</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {selectedSystem?.createdAt && (
+                  <div className="p-4 bg-muted rounded-lg">
+                    <p className="text-sm text-muted-foreground">
+                      Created: {new Date(selectedSystem.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+
+          <div className="flex justify-end gap-2 mt-6">
+            <Button variant="outline" onClick={() => setShowSystemSettings(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (selectedSystem) {
+                  updateSystemMutation.mutate({
+                    id: selectedSystem.id,
+                    data: {
+                      name: editingSystem.name,
+                      planType: editingSystem.planType,
+                      status: editingSystem.status,
+                      maxProperties: editingSystem.maxProperties,
+                      maxUsers: editingSystem.maxUsers,
+                      defaultTheme: editingSystem.defaultTheme,
+                      organizationName: editingSystem.organizationName,
+                      organizationAddress: editingSystem.organizationAddress,
+                      organizationPhone: editingSystem.organizationPhone,
+                      organizationEmail: editingSystem.organizationEmail,
+                      packageId: editingSystem.packageId
+                    }
+                  });
+                  setShowSystemSettings(false);
+                }
+              }}
+              data-testid="button-save-system-settings"
+            >
+              Save Changes
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

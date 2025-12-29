@@ -2540,6 +2540,58 @@ export async function registerRoutes(
     res.json(AvailableModules);
   });
 
+  // Subscription Packages
+  app.get("/api/superadmin/packages", requireRole("superadmin"), async (req, res) => {
+    try {
+      const packages = await storage.getSubscriptionPackages();
+      res.json(packages);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch subscription packages" });
+    }
+  });
+
+  app.get("/api/superadmin/packages/:id", requireRole("superadmin"), async (req, res) => {
+    try {
+      const pkg = await storage.getSubscriptionPackage(parseInt(req.params.id));
+      if (!pkg) {
+        return res.status(404).json({ error: "Package not found" });
+      }
+      res.json(pkg);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch package" });
+    }
+  });
+
+  app.post("/api/superadmin/packages", requireRole("superadmin"), async (req, res) => {
+    try {
+      const pkg = await storage.createSubscriptionPackage(req.body);
+      res.status(201).json(pkg);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to create package" });
+    }
+  });
+
+  app.patch("/api/superadmin/packages/:id", requireRole("superadmin"), async (req, res) => {
+    try {
+      const pkg = await storage.updateSubscriptionPackage(parseInt(req.params.id), req.body);
+      if (!pkg) {
+        return res.status(404).json({ error: "Package not found" });
+      }
+      res.json(pkg);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update package" });
+    }
+  });
+
+  app.delete("/api/superadmin/packages/:id", requireRole("superadmin"), async (req, res) => {
+    try {
+      await storage.deleteSubscriptionPackage(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete package" });
+    }
+  });
+
   // User Search and Management (for impersonation)
   app.get("/api/superadmin/users", requireRole("superadmin"), async (req, res) => {
     try {
