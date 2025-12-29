@@ -204,12 +204,24 @@ Manage tenant-submitted complaints. Features:
 - Manager Portal: `/manager/complaints`
 
 ### SuperAdmin Portal
-Complete system administration portal for platform-level management. Features:
+Complete system administration portal for platform-level management (sidebar-free design). Features:
 - **Systems Management**: Create, view, edit, and delete tenant systems/organizations
   - System name and URL-friendly slug
   - Plan types: Trial or Standard
   - Status: Active, Suspended, Cancelled
   - Configurable limits (max properties, max users)
+  - Settings button opens detailed system configuration sheet
+- **System Settings Sheet**: Click the settings icon on any system to configure:
+  - **General Tab**: System name, default theme (light/dark/system), plan type, property/user limits
+  - **Modules Tab**: Enable/disable individual modules per system
+  - **Organization Tab**: Organization name, address, phone, email
+  - **Billing Tab**: Assign subscription package, manage status
+- **Subscription Packages**: Create and manage subscription packages
+  - Package name and description
+  - Max units limit
+  - Enabled modules selection (limit which modules are available)
+  - Monthly and yearly pricing (stored in cents)
+  - Active/inactive status
 - **Module Configuration**: Enable/disable modules per system
   - Available modules: properties, units, tenants, leases, maintenance, vendors, amenities, parking, assets, inspections, violations, complaints, announcements, showings, applications, terminations, tasks, payments, expenses
   - Toggle switches for each module
@@ -219,7 +231,7 @@ Complete system administration portal for platform-level management. Features:
   - Audit logging of all impersonation sessions
   - Yellow banner indicator when impersonating
   - Quick exit button to stop impersonation
-- API: `/api/superadmin/systems`, `/api/superadmin/users`, `/api/superadmin/impersonate`
+- API: `/api/superadmin/systems`, `/api/superadmin/users`, `/api/superadmin/impersonate`, `/api/superadmin/packages`
 - SuperAdmin Portal: `/superadmin`
 
 ## Notes and TODOs

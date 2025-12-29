@@ -1270,6 +1270,12 @@ export const systems = pgTable("systems", {
   status: text("status").notNull().default("active"), // 'active', 'suspended', 'cancelled'
   maxProperties: integer("max_properties").default(5),
   maxUsers: integer("max_users").default(10),
+  defaultTheme: text("default_theme").default("system"), // 'light', 'dark', 'system'
+  organizationName: text("organization_name"),
+  organizationAddress: text("organization_address"),
+  organizationPhone: text("organization_phone"),
+  organizationEmail: text("organization_email"),
+  packageId: integer("package_id"),
   trialEndsAt: timestamp("trial_ends_at"),
   createdById: integer("created_by_id").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
@@ -1303,6 +1309,29 @@ export const insertSystemModuleSchema = createInsertSchema(systemModules).omit({
 
 export type InsertSystemModule = z.infer<typeof insertSystemModuleSchema>;
 export type SystemModule = typeof systemModules.$inferSelect;
+
+// Subscription Packages table
+export const subscriptionPackages = pgTable("subscription_packages", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  description: text("description"),
+  maxUnits: integer("max_units").notNull().default(10),
+  enabledModules: text("enabled_modules").array().notNull().default([]),
+  monthlyPrice: integer("monthly_price").notNull().default(0),
+  yearlyPrice: integer("yearly_price").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSubscriptionPackageSchema = createInsertSchema(subscriptionPackages).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSubscriptionPackage = z.infer<typeof insertSubscriptionPackageSchema>;
+export type SubscriptionPackage = typeof subscriptionPackages.$inferSelect;
 
 // Impersonation Logs table (audit trail for superadmin impersonation)
 export const impersonationLogs = pgTable("impersonation_logs", {

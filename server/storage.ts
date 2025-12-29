@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages, subscriptionPackages,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -39,7 +39,8 @@ import {
   type InviteToken, type InsertInviteToken,
   type Conversation, type InsertConversation,
   type ConversationParticipant, type InsertConversationParticipant,
-  type Message, type InsertMessage
+  type Message, type InsertMessage,
+  type SubscriptionPackage, type InsertSubscriptionPackage
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt, or, ilike, isNull } from "drizzle-orm";
@@ -314,6 +315,13 @@ export interface IStorage {
   updateSystemModule(id: number, module: Partial<InsertSystemModule>): Promise<SystemModule | undefined>;
   deleteSystemModule(id: number): Promise<void>;
   toggleSystemModule(systemId: number, moduleName: string, enabled: boolean): Promise<SystemModule | undefined>;
+
+  // Subscription Packages
+  getSubscriptionPackages(): Promise<SubscriptionPackage[]>;
+  getSubscriptionPackage(id: number): Promise<SubscriptionPackage | undefined>;
+  createSubscriptionPackage(pkg: InsertSubscriptionPackage): Promise<SubscriptionPackage>;
+  updateSubscriptionPackage(id: number, pkg: Partial<InsertSubscriptionPackage>): Promise<SubscriptionPackage | undefined>;
+  deleteSubscriptionPackage(id: number): Promise<void>;
 
   // Impersonation Logs
   getImpersonationLogs(): Promise<ImpersonationLog[]>;
@@ -1548,6 +1556,34 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return created;
     }
+  }
+
+  // Subscription Packages
+  async getSubscriptionPackages(): Promise<SubscriptionPackage[]> {
+    return await db.select().from(subscriptionPackages);
+  }
+
+  async getSubscriptionPackage(id: number): Promise<SubscriptionPackage | undefined> {
+    const [pkg] = await db.select().from(subscriptionPackages).where(eq(subscriptionPackages.id, id));
+    return pkg || undefined;
+  }
+
+  async createSubscriptionPackage(insertPkg: InsertSubscriptionPackage): Promise<SubscriptionPackage> {
+    const [pkg] = await db.insert(subscriptionPackages).values(insertPkg).returning();
+    return pkg;
+  }
+
+  async updateSubscriptionPackage(id: number, updateData: Partial<InsertSubscriptionPackage>): Promise<SubscriptionPackage | undefined> {
+    const [pkg] = await db
+      .update(subscriptionPackages)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(subscriptionPackages.id, id))
+      .returning();
+    return pkg || undefined;
+  }
+
+  async deleteSubscriptionPackage(id: number): Promise<void> {
+    await db.delete(subscriptionPackages).where(eq(subscriptionPackages.id, id));
   }
 
   // Impersonation Logs
