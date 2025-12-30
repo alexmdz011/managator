@@ -59,7 +59,11 @@ import {
   Power,
   UserCog,
   Package,
-  AlertTriangle
+  AlertTriangle,
+  Copy,
+  Mail,
+  CheckCircle,
+  Link as LinkIcon
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -135,6 +139,12 @@ export default function SuperAdminDashboard() {
     email: "",
     role: "tenant"
   });
+
+  const [inviteResult, setInviteResult] = useState<{
+    fullInviteUrl: string;
+    emailSent: boolean;
+  } | null>(null);
+  const [copiedInviteLink, setCopiedInviteLink] = useState(false);
 
   // Fetch systems
   const { data: systems = [], isLoading: loadingSystems } = useQuery<System[]>({
@@ -399,7 +409,7 @@ export default function SuperAdminDashboard() {
 
   // Invite user mutation
   const inviteUserMutation = useMutation({
-    mutationFn: async (data: typeof inviteData) => {
+    mutationFn: async (data: typeof inviteData & { sendEmail?: boolean }) => {
       const res = await fetch('/api/superadmin/invite-user', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -412,18 +422,51 @@ export default function SuperAdminDashboard() {
       }
       return res.json();
     },
-    onSuccess: (data) => {
-      setShowInviteUserDialog(false);
-      setInviteData({ systemId: 0, email: "", role: "tenant" });
-      toast({ 
-        title: "Invitation sent",
-        description: `Invite link: ${window.location.origin}${data.inviteUrl}`
+    onSuccess: (data, variables) => {
+      setInviteResult({
+        fullInviteUrl: data.fullInviteUrl,
+        emailSent: data.emailSent
       });
+      if (variables.sendEmail) {
+        if (data.emailSent) {
+          toast({ 
+            title: "Invitation email sent!",
+            description: `An invitation has been sent to ${inviteData.email}`
+          });
+        } else {
+          toast({ 
+            title: "Email could not be sent",
+            description: "The invite link was created but the email failed to send. You can copy the link instead.",
+            variant: "destructive"
+          });
+        }
+      } else {
+        toast({ 
+          title: "Invite link created",
+          description: "You can now copy the link to share with the user."
+        });
+      }
     },
     onError: (error: Error) => {
       toast({ title: error.message, variant: "destructive" });
     }
   });
+
+  const handleCopyInviteLink = async () => {
+    if (inviteResult?.fullInviteUrl) {
+      await navigator.clipboard.writeText(inviteResult.fullInviteUrl);
+      setCopiedInviteLink(true);
+      toast({ title: "Link copied to clipboard!" });
+      setTimeout(() => setCopiedInviteLink(false), 2000);
+    }
+  };
+
+  const resetInviteDialog = () => {
+    setShowInviteUserDialog(false);
+    setInviteData({ systemId: 0, email: "", role: "tenant" });
+    setInviteResult(null);
+    setCopiedInviteLink(false);
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -1309,74 +1352,156 @@ export default function SuperAdminDashboard() {
       </Dialog>
 
       {/* Invite User Dialog */}
-      <Dialog open={showInviteUserDialog} onOpenChange={setShowInviteUserDialog}>
-        <DialogContent>
+      <Dialog open={showInviteUserDialog} onOpenChange={(open) => {
+        if (!open) resetInviteDialog();
+        else setShowInviteUserDialog(true);
+      }}>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Invite User</DialogTitle>
             <DialogDescription>
-              Send an invitation email to a new user.
+              {inviteResult 
+                ? "Share the invitation link or send it via email."
+                : "Create an invitation for a new user."
+              }
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="invite-system">System</Label>
-              <Select
-                value={inviteData.systemId.toString()}
-                onValueChange={(val) => setInviteData({ ...inviteData, systemId: parseInt(val) })}
-              >
-                <SelectTrigger id="invite-system" data-testid="select-invite-system">
-                  <SelectValue placeholder="Select a system" />
-                </SelectTrigger>
-                <SelectContent>
-                  {systems.map((system) => (
-                    <SelectItem key={system.id} value={system.id.toString()}>
-                      {system.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          
+          {!inviteResult ? (
+            <>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="invite-system">System</Label>
+                  <Select
+                    value={inviteData.systemId.toString()}
+                    onValueChange={(val) => setInviteData({ ...inviteData, systemId: parseInt(val) })}
+                  >
+                    <SelectTrigger id="invite-system" data-testid="select-invite-system">
+                      <SelectValue placeholder="Select a system" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {systems.map((system) => (
+                        <SelectItem key={system.id} value={system.id.toString()}>
+                          {system.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="invite-email">Email</Label>
+                  <Input
+                    id="invite-email"
+                    type="email"
+                    value={inviteData.email}
+                    onChange={(e) => setInviteData({ ...inviteData, email: e.target.value })}
+                    placeholder="user@example.com"
+                    data-testid="input-invite-email"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="invite-role">Role</Label>
+                  <Select
+                    value={inviteData.role}
+                    onValueChange={(val) => setInviteData({ ...inviteData, role: val })}
+                  >
+                    <SelectTrigger id="invite-role" data-testid="select-invite-role">
+                      <SelectValue placeholder="Select role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="manager">Manager</SelectItem>
+                      <SelectItem value="owner">Owner</SelectItem>
+                      <SelectItem value="tenant">Tenant</SelectItem>
+                      <SelectItem value="vendor">Vendor</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <DialogFooter className="flex-col sm:flex-row gap-2">
+                <Button variant="outline" onClick={resetInviteDialog}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => inviteUserMutation.mutate({ ...inviteData, sendEmail: false })}
+                  disabled={!inviteData.systemId || !inviteData.email || inviteUserMutation.isPending}
+                  data-testid="button-get-invite-link"
+                >
+                  <LinkIcon className="mr-2 h-4 w-4" />
+                  {inviteUserMutation.isPending ? "Creating..." : "Get Link"}
+                </Button>
+                <Button
+                  onClick={() => inviteUserMutation.mutate({ ...inviteData, sendEmail: true })}
+                  disabled={!inviteData.systemId || !inviteData.email || inviteUserMutation.isPending}
+                  data-testid="button-send-invite-email"
+                >
+                  <Mail className="mr-2 h-4 w-4" />
+                  {inviteUserMutation.isPending ? "Sending..." : "Send Email"}
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <div className="space-y-4 py-4">
+              <div className="flex items-center gap-2 p-3 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800">
+                <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
+                <span className="text-sm text-green-700 dark:text-green-300">
+                  {inviteResult.emailSent 
+                    ? `Invitation email sent to ${inviteData.email}`
+                    : "Invite link created successfully"
+                  }
+                </span>
+              </div>
+              
+              <div className="space-y-2">
+                <Label>Invite Link</Label>
+                <div className="flex gap-2">
+                  <Input
+                    value={inviteResult.fullInviteUrl}
+                    readOnly
+                    className="font-mono text-xs bg-muted"
+                    data-testid="input-invite-url"
+                  />
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={handleCopyInviteLink}
+                    data-testid="button-copy-invite-link"
+                  >
+                    {copiedInviteLink ? (
+                      <CheckCircle className="h-4 w-4 text-green-600" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  This link expires in 7 days
+                </p>
+              </div>
+
+              {!inviteResult.emailSent && (
+                <Button
+                  className="w-full"
+                  onClick={() => {
+                    const newInviteData = { ...inviteData, sendEmail: true };
+                    setInviteResult(null);
+                    inviteUserMutation.mutate(newInviteData);
+                  }}
+                  disabled={inviteUserMutation.isPending}
+                  data-testid="button-send-email-now"
+                >
+                  <Mail className="mr-2 h-4 w-4" />
+                  Send Email Now
+                </Button>
+              )}
+
+              <DialogFooter>
+                <Button onClick={resetInviteDialog}>
+                  Done
+                </Button>
+              </DialogFooter>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="invite-email">Email</Label>
-              <Input
-                id="invite-email"
-                type="email"
-                value={inviteData.email}
-                onChange={(e) => setInviteData({ ...inviteData, email: e.target.value })}
-                placeholder="user@example.com"
-                data-testid="input-invite-email"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="invite-role">Role</Label>
-              <Select
-                value={inviteData.role}
-                onValueChange={(val) => setInviteData({ ...inviteData, role: val })}
-              >
-                <SelectTrigger id="invite-role" data-testid="select-invite-role">
-                  <SelectValue placeholder="Select role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="manager">Manager</SelectItem>
-                  <SelectItem value="owner">Owner</SelectItem>
-                  <SelectItem value="tenant">Tenant</SelectItem>
-                  <SelectItem value="vendor">Vendor</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowInviteUserDialog(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => inviteUserMutation.mutate(inviteData)}
-              disabled={!inviteData.systemId || !inviteData.email || inviteUserMutation.isPending}
-              data-testid="button-confirm-invite-user"
-            >
-              {inviteUserMutation.isPending ? "Sending..." : "Send Invitation"}
-            </Button>
-          </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
 
