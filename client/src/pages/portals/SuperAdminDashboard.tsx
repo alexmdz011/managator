@@ -122,7 +122,8 @@ export default function SuperAdminDashboard() {
     planType: "trial",
     status: "active",
     maxProperties: 5,
-    maxUsers: 10
+    maxUsers: 10,
+    includeSampleData: false
   });
 
   const [newUser, setNewUser] = useState({
@@ -226,7 +227,7 @@ export default function SuperAdminDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/superadmin/systems'] });
       setShowCreateSystemDialog(false);
-      setNewSystem({ name: "", slug: "", planType: "trial", status: "active", maxProperties: 5, maxUsers: 10 });
+      setNewSystem({ name: "", slug: "", planType: "trial", status: "active", maxProperties: 5, maxUsers: 10, includeSampleData: false });
       toast({ title: "System created successfully" });
     },
     onError: () => {
@@ -625,7 +626,7 @@ export default function SuperAdminDashboard() {
                           <Label htmlFor="plan-type">Plan Type</Label>
                           <Select
                             value={newSystem.planType}
-                            onValueChange={(value) => setNewSystem({ ...newSystem, planType: value })}
+                            onValueChange={(value) => setNewSystem({ ...newSystem, planType: value, includeSampleData: false })}
                           >
                             <SelectTrigger data-testid="select-plan-type">
                               <SelectValue />
@@ -636,6 +637,24 @@ export default function SuperAdminDashboard() {
                             </SelectContent>
                           </Select>
                         </div>
+                        {newSystem.planType === "trial" && (
+                          <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+                            <Switch
+                              id="include-sample-data"
+                              checked={newSystem.includeSampleData}
+                              onCheckedChange={(checked) => setNewSystem({ ...newSystem, includeSampleData: checked })}
+                              data-testid="switch-include-sample-data"
+                            />
+                            <div className="flex-1">
+                              <Label htmlFor="include-sample-data" className="cursor-pointer">
+                                Include sample data
+                              </Label>
+                              <p className="text-xs text-muted-foreground mt-0.5">
+                                Pre-populate with example properties, units, and tenants for testing
+                              </p>
+                            </div>
+                          </div>
+                        )}
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-2">
                             <Label htmlFor="max-properties">Max Properties</Label>
