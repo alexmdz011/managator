@@ -60,6 +60,169 @@ function requireRole(...roles: string[]) {
   };
 }
 
+// Helper function to seed a system with sample data for trial accounts
+async function seedSystemWithSampleData(systemId: number, storage: any) {
+  try {
+    // Create sample properties
+    const property1 = await storage.createProperty({
+      name: "Sample Apartments",
+      address: "123 Demo Street",
+      city: "San Francisco",
+      state: "CA",
+      zip: "94102",
+      country: "USA",
+      units: 8,
+      occupancy: 75,
+      status: "Active",
+      type: "Apartment Building",
+      yearBuilt: "2015",
+      manager: "Property Manager",
+      internalCode: "DEMO-001",
+      rentDueDay: "1st",
+      allowOnlinePayments: true,
+      allowMaintenanceRequests: true
+    });
+
+    const property2 = await storage.createProperty({
+      name: "Demo Townhomes",
+      address: "456 Sample Ave",
+      city: "San Francisco",
+      state: "CA",
+      zip: "94103",
+      country: "USA",
+      units: 4,
+      occupancy: 50,
+      status: "Active",
+      type: "Townhouse",
+      yearBuilt: "2018",
+      manager: "Property Manager",
+      internalCode: "DEMO-002",
+      rentDueDay: "5th",
+      allowOnlinePayments: true,
+      allowMaintenanceRequests: true
+    });
+
+    // Create sample units for property 1
+    const unit1 = await storage.createUnit({
+      propertyId: property1.id,
+      number: "101",
+      type: "1 Bedroom",
+      sqft: 750,
+      rent: 200000, // $2000 in cents
+      status: "Occupied",
+      floor: "1",
+      rentDueDay: "1st"
+    });
+
+    const unit2 = await storage.createUnit({
+      propertyId: property1.id,
+      number: "102",
+      type: "2 Bedroom",
+      sqft: 1100,
+      rent: 280000, // $2800 in cents
+      status: "Vacant",
+      floor: "1",
+      rentDueDay: "1st"
+    });
+
+    const unit3 = await storage.createUnit({
+      propertyId: property1.id,
+      number: "201",
+      type: "Studio",
+      sqft: 500,
+      rent: 150000, // $1500 in cents
+      status: "Occupied",
+      floor: "2",
+      rentDueDay: "1st"
+    });
+
+    // Create sample units for property 2
+    await storage.createUnit({
+      propertyId: property2.id,
+      number: "A",
+      type: "3 Bedroom",
+      sqft: 1800,
+      rent: 350000, // $3500 in cents
+      status: "Vacant",
+      floor: "1",
+      rentDueDay: "5th"
+    });
+
+    await storage.createUnit({
+      propertyId: property2.id,
+      number: "B",
+      type: "3 Bedroom",
+      sqft: 1800,
+      rent: 350000,
+      status: "Occupied",
+      floor: "1",
+      rentDueDay: "5th"
+    });
+
+    // Create sample tenants
+    await storage.createTenant({
+      name: "John Doe",
+      email: "john.doe@example.com",
+      phone: "555-1234",
+      property: property1.name,
+      propertyId: property1.id,
+      unit: unit1.number,
+      unitId: unit1.id,
+      leaseStart: "2024-01-01",
+      leaseEnd: "2024-12-31",
+      status: "Active",
+      balance: 0
+    });
+
+    await storage.createTenant({
+      name: "Jane Smith",
+      email: "jane.smith@example.com",
+      phone: "555-5678",
+      property: property1.name,
+      propertyId: property1.id,
+      unit: unit3.number,
+      unitId: unit3.id,
+      leaseStart: "2024-03-01",
+      leaseEnd: "2025-02-28",
+      status: "Active",
+      balance: 150000 // $1500 balance due
+    });
+
+    // Create sample maintenance request
+    await storage.createMaintenanceRequest({
+      requestId: `MR-${Date.now()}`,
+      title: "Leaky faucet in kitchen",
+      description: "The kitchen faucet has been dripping for the past week.",
+      property: property1.name,
+      unit: unit1.number,
+      propertyId: property1.id,
+      unitId: unit1.id,
+      priority: "Medium",
+      status: "New",
+      requestedBy: "John Doe",
+      date: new Date().toISOString().split('T')[0]
+    });
+
+    // Create sample vendor
+    await storage.createVendor({
+      companyName: "ABC Plumbing",
+      contactName: "Bob Builder",
+      email: "bob@abcplumbing.com",
+      phone: "555-9999",
+      address: "789 Trade St, San Francisco, CA",
+      serviceTypes: ["Plumbing"],
+      hourlyRate: 7500, // $75/hr in cents
+      isInternal: false,
+      status: "Active"
+    });
+
+    console.log(`Sample data seeded for system ${systemId}`);
+  } catch (error) {
+    console.error(`Failed to seed sample data for system ${systemId}:`, error);
+    // Don't throw - sample data seeding is optional
+  }
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -2550,8 +2713,9 @@ export async function registerRoutes(
 
   app.post("/api/superadmin/systems", requireRole("superadmin"), async (req, res) => {
     try {
+      const { includeSampleData, ...systemData } = req.body;
       const validatedData = insertSystemSchema.parse({
-        ...req.body,
+        ...systemData,
         createdById: req.session.userId
       });
       const system = await storage.createSystem(validatedData);
@@ -2559,6 +2723,11 @@ export async function registerRoutes(
       // Initialize all modules as enabled by default for new systems
       for (const moduleName of AvailableModules) {
         await storage.toggleSystemModule(system.id, moduleName, true);
+      }
+      
+      // Add sample data if requested (only for trial systems)
+      if (includeSampleData && system.planType === 'trial') {
+        await seedSystemWithSampleData(system.id, storage);
       }
       
       res.status(201).json(system);
