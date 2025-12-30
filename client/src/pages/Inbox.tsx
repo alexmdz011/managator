@@ -2,7 +2,7 @@ import Layout from "@/components/layout/Layout";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Search, Send, Phone, Video, MoreVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,7 @@ const conversations = [
     message: "Hi, I have a question about the lease renewal.",
     time: "10:30 AM",
     unread: 2,
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah"
+    initials: "S"
   },
   {
     id: 2,
@@ -23,7 +23,7 @@ const conversations = [
     message: "Thanks for fixing the AC so quickly!",
     time: "Yesterday",
     unread: 0,
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Michael"
+    initials: "M"
   },
   {
     id: 3,
@@ -31,7 +31,7 @@ const conversations = [
     message: "We'll be there on Tuesday at 9am.",
     time: "2 days ago",
     unread: 0,
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Vendor"
+    initials: "D"
   },
   {
     id: 4,
@@ -39,7 +39,7 @@ const conversations = [
     message: "Is guest parking available this weekend?",
     time: "3 days ago",
     unread: 0,
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Jennifer"
+    initials: "J"
   }
 ];
 
@@ -84,8 +84,7 @@ export default function Inbox() {
                     )}
                   >
                     <Avatar>
-                      <AvatarImage src={conv.avatar} />
-                      <AvatarFallback>{conv.name[0]}</AvatarFallback>
+                      <AvatarFallback>{conv.initials}</AvatarFallback>
                     </Avatar>
                     <div className="flex-1 overflow-hidden">
                       <div className="flex items-center justify-between mb-1">
@@ -110,8 +109,7 @@ export default function Inbox() {
             <div className="p-4 border-b border-sidebar-border flex items-center justify-between bg-card/50 backdrop-blur">
               <div className="flex items-center gap-3">
                 <Avatar>
-                  <AvatarImage src={conversations[0].avatar} />
-                  <AvatarFallback>S</AvatarFallback>
+                  <AvatarFallback>{conversations.find(c => c.id === selectedId)?.initials || "S"}</AvatarFallback>
                 </Avatar>
                 <div>
                   <h3 className="font-semibold">Sarah Smith</h3>

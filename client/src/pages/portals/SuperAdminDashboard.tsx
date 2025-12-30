@@ -476,7 +476,7 @@ export default function SuperAdminDashboard() {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                   <Avatar className="h-9 w-9 border border-primary/50">
-                    <AvatarImage src={user?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.firstName}`} />
+                    {user?.avatarUrl && <AvatarImage src={user.avatarUrl} />}
                     <AvatarFallback>{user?.firstName?.charAt(0) || "S"}</AvatarFallback>
                   </Avatar>
                 </Button>
@@ -1051,7 +1051,7 @@ export default function SuperAdminDashboard() {
                               <TableCell>
                                 <div className="flex items-center gap-3">
                                   <Avatar className="h-8 w-8">
-                                    <AvatarImage src={u.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.firstName}`} />
+                                    {u.avatarUrl && <AvatarImage src={u.avatarUrl} />}
                                     <AvatarFallback>{u.firstName?.charAt(0)}</AvatarFallback>
                                   </Avatar>
                                   <span className="font-medium">{u.firstName} {u.lastName}</span>
@@ -1111,7 +1111,7 @@ export default function SuperAdminDashboard() {
             <div className="p-4 rounded-lg border bg-muted/50">
               <div className="flex items-center gap-3">
                 <Avatar className="h-10 w-10">
-                  <AvatarImage src={selectedUser?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${selectedUser?.firstName}`} />
+                  {selectedUser?.avatarUrl && <AvatarImage src={selectedUser.avatarUrl} />}
                   <AvatarFallback>{selectedUser?.firstName?.charAt(0)}</AvatarFallback>
                 </Avatar>
                 <div>

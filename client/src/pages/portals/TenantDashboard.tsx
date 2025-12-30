@@ -175,7 +175,7 @@ export default function TenantDashboard() {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                   <Avatar className="h-9 w-9 border border-sidebar-border">
-                    <AvatarImage src={user?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.firstName}`} />
+                    {user?.avatarUrl && <AvatarImage src={user.avatarUrl} />}
                     <AvatarFallback>{user?.firstName?.charAt(0) || "T"}</AvatarFallback>
                   </Avatar>
                 </Button>

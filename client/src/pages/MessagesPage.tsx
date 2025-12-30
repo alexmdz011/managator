@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Dialog,
   DialogContent,
@@ -213,7 +213,6 @@ export default function MessagesPage() {
                     >
                       <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10">
-                          <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${others[0]?.firstName}`} />
                           <AvatarFallback>{others[0]?.firstName?.charAt(0) || '?'}</AvatarFallback>
                         </Avatar>
                         <div className="flex-1 min-w-0">
@@ -282,7 +281,6 @@ export default function MessagesPage() {
                             {!isOwn && (
                               <div className="flex items-center gap-2 mb-1">
                                 <Avatar className="h-6 w-6">
-                                  <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${msg.sender?.firstName}`} />
                                   <AvatarFallback>{msg.sender?.firstName?.charAt(0)}</AvatarFallback>
                                 </Avatar>
                                 <span className="text-xs text-muted-foreground">
