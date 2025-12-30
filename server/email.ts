@@ -17,6 +17,120 @@ function getSendGridClient() {
   };
 }
 
+export interface InviteEmailOptions {
+  toEmail: string;
+  inviteUrl: string;
+  organizationName: string;
+  inviterName?: string;
+  role: string;
+}
+
+export async function sendInviteEmail(options: InviteEmailOptions): Promise<boolean> {
+  const { toEmail, inviteUrl, organizationName, inviterName, role } = options;
+  
+  try {
+    const { client, fromEmail } = getSendGridClient();
+    
+    const inviterText = inviterName ? ` by ${inviterName}` : '';
+    const roleDisplay = role.charAt(0).toUpperCase() + role.slice(1);
+    
+    const msg = {
+      to: toEmail,
+      from: fromEmail,
+      subject: `You've been invited to join ${organizationName} on Managator`,
+      text: `You have been invited${inviterText} to join ${organizationName} on Managator as a ${roleDisplay}.\n\nClick the link below to accept your invitation and set up your account:\n${inviteUrl}\n\nThis invitation will expire in 7 days.\n\nIf you did not expect this invitation, please ignore this email.`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
+        <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc;">
+            <tr>
+              <td align="center" style="padding: 40px 20px;">
+                <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);">
+                  <!-- Header with Logo -->
+                  <tr>
+                    <td style="padding: 40px 40px 30px 40px; text-align: center; border-bottom: 1px solid #e2e8f0;">
+                      <div style="display: inline-flex; align-items: center; gap: 12px;">
+                        <div style="width: 48px; height: 48px; background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;">
+                          <span style="color: white; font-size: 24px; font-weight: bold;">M</span>
+                        </div>
+                        <span style="font-size: 28px; font-weight: 700; color: #1e293b; letter-spacing: -0.5px;">Managator</span>
+                      </div>
+                    </td>
+                  </tr>
+                  
+                  <!-- Main Content -->
+                  <tr>
+                    <td style="padding: 40px;">
+                      <h1 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 600; color: #1e293b; text-align: center;">
+                        You're Invited!
+                      </h1>
+                      <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #475569; text-align: center;">
+                        You have been invited${inviterText} to join <strong style="color: #1e293b;">${organizationName}</strong> on Managator as a <strong style="color: #3b82f6;">${roleDisplay}</strong>.
+                      </p>
+                      
+                      <!-- Organization Card -->
+                      <div style="background-color: #f1f5f9; border-radius: 8px; padding: 20px; margin-bottom: 30px; text-align: center;">
+                        <p style="margin: 0; font-size: 14px; color: #64748b;">Organization</p>
+                        <p style="margin: 8px 0 0 0; font-size: 20px; font-weight: 600; color: #1e293b;">${organizationName}</p>
+                      </div>
+                      
+                      <!-- CTA Button -->
+                      <div style="text-align: center; margin-bottom: 30px;">
+                        <a href="${inviteUrl}" style="display: inline-block; background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 32px; border-radius: 8px; box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);">
+                          Accept Invitation
+                        </a>
+                      </div>
+                      
+                      <p style="margin: 0 0 16px 0; font-size: 14px; color: #64748b; text-align: center;">
+                        This invitation will expire in <strong>7 days</strong>.
+                      </p>
+                      
+                      <!-- Link Fallback -->
+                      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin-top: 24px;">
+                        <p style="margin: 0 0 8px 0; font-size: 12px; color: #64748b;">
+                          If the button doesn't work, copy and paste this link into your browser:
+                        </p>
+                        <p style="margin: 0; font-size: 12px; color: #3b82f6; word-break: break-all;">
+                          ${inviteUrl}
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                  
+                  <!-- Footer -->
+                  <tr>
+                    <td style="padding: 24px 40px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; border-radius: 0 0 12px 12px;">
+                      <p style="margin: 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        If you did not expect this invitation, you can safely ignore this email.
+                      </p>
+                      <p style="margin: 12px 0 0 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        &copy; ${new Date().getFullYear()} Managator. All rights reserved.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `,
+    };
+
+    await client.send(msg);
+    console.log(`[EMAIL] Invitation email sent to ${toEmail}`);
+    return true;
+  } catch (error) {
+    console.error('[EMAIL] Failed to send invitation email:', error);
+    return false;
+  }
+}
+
 export async function sendPasswordResetEmail(toEmail: string, resetCode: string): Promise<boolean> {
   try {
     const { client, fromEmail } = getSendGridClient();
