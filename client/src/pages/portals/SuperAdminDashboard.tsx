@@ -1546,14 +1546,14 @@ export default function SuperAdminDashboard() {
                 <div className="space-y-2">
                   <Label htmlFor="system-package">Subscription Package</Label>
                   <Select
-                    value={editingSystem.packageId?.toString() || ''}
-                    onValueChange={(value) => setEditingSystem({ ...editingSystem, packageId: value ? parseInt(value) : undefined })}
+                    value={editingSystem.packageId?.toString() || 'none'}
+                    onValueChange={(value) => setEditingSystem({ ...editingSystem, packageId: value === 'none' ? undefined : parseInt(value) })}
                   >
                     <SelectTrigger data-testid="select-system-package">
                       <SelectValue placeholder="Select a package" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">No package</SelectItem>
+                      <SelectItem value="none">No package</SelectItem>
                       {packages.map((pkg) => (
                         <SelectItem key={pkg.id} value={pkg.id.toString()}>
                           {pkg.name} - ${(pkg.monthlyPrice / 100).toFixed(2)}/mo ({pkg.maxUnits} units)
