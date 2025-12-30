@@ -10,7 +10,7 @@ import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaint
 import crypto from "crypto";
 import type { User } from "@shared/schema";
 import { z } from "zod";
-import { sendPasswordResetEmail } from "./email";
+import { sendPasswordResetEmail, sendInviteEmail } from "./email";
 
 declare module "express-session" {
   interface SessionData {
@@ -2759,7 +2759,7 @@ export async function registerRoutes(
 
   app.post("/api/superadmin/invite-user", requireRole("superadmin"), async (req, res) => {
     try {
-      const { systemId, email, role } = req.body;
+      const { systemId, email, role, sendEmail } = req.body;
       
       if (!systemId || !email || !role) {
         return res.status(400).json({ error: "System ID, email, and role are required" });
@@ -2782,7 +2782,37 @@ export async function registerRoutes(
         createdById: req.session.userId!
       });
       
-      res.json({ success: true, inviteToken, inviteUrl: `/invite/${token}` });
+      // Get the base URL for the invite link
+      const protocol = req.headers['x-forwarded-proto'] || 'https';
+      const host = req.headers.host || 'localhost:5000';
+      const fullInviteUrl = `${protocol}://${host}/invite/${token}`;
+      
+      let emailSent = false;
+      
+      if (sendEmail) {
+        // Get system and inviter information for the email
+        const system = await storage.getSystem(systemId);
+        const inviter = await storage.getUser(req.session.userId!);
+        
+        const organizationName = system?.organizationName || system?.name || 'Your Organization';
+        const inviterName = inviter ? `${inviter.firstName} ${inviter.lastName}` : undefined;
+        
+        emailSent = await sendInviteEmail({
+          toEmail: email,
+          inviteUrl: fullInviteUrl,
+          organizationName,
+          inviterName,
+          role
+        });
+      }
+      
+      res.json({ 
+        success: true, 
+        inviteToken, 
+        inviteUrl: `/invite/${token}`,
+        fullInviteUrl,
+        emailSent 
+      });
     } catch (error) {
       console.error("Failed to create invite:", error);
       res.status(500).json({ error: "Failed to create invite" });
