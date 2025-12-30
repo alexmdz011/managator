@@ -5,6 +5,24 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,10 +46,15 @@ import {
   DollarSign,
   AlertCircle,
   Megaphone,
-  Loader2
+  Loader2,
+  Plus,
+  Clock,
+  CheckCircle2
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 import MessagesPage from "@/pages/MessagesPage";
 
 import logo_website from "@/assets/logo-website.png";
@@ -70,7 +93,27 @@ type MaintenanceRequest = {
   unit: string;
   priority: string;
   status: string;
+  date: string;
   createdAt: string | null;
+};
+
+type Payment = {
+  id: number;
+  amount: number;
+  date: string;
+  status: string;
+  type: string;
+  description: string | null;
+};
+
+type Announcement = {
+  id: number;
+  title: string;
+  content: string;
+  status: string;
+  startDate: string;
+  endDate: string | null;
+  targetType: string;
 };
 
 const navItems = [
@@ -86,6 +129,10 @@ const navItems = [
 export default function TenantDashboard() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [showNewRequestDialog, setShowNewRequestDialog] = useState(false);
+  const [newRequest, setNewRequest] = useState({ title: "", description: "", priority: "Medium" });
 
   const { data: tenantInfo, isLoading: loadingTenant } = useQuery<TenantInfo>({
     queryKey: ['/api/tenant-portal/my-info'],
@@ -114,6 +161,46 @@ export default function TenantDashboard() {
     }
   });
 
+  const { data: payments = [], isLoading: loadingPayments } = useQuery<Payment[]>({
+    queryKey: ['/api/tenant-portal/my-payments'],
+    queryFn: async () => {
+      const res = await fetch('/api/tenant-portal/my-payments', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
+  const { data: announcements = [], isLoading: loadingAnnouncements } = useQuery<Announcement[]>({
+    queryKey: ['/api/tenant-portal/my-announcements'],
+    queryFn: async () => {
+      const res = await fetch('/api/tenant-portal/my-announcements', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
+  const createRequestMutation = useMutation({
+    mutationFn: async (data: typeof newRequest) => {
+      const res = await fetch('/api/tenant-portal/maintenance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error('Failed to create request');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/tenant-portal/my-maintenance'] });
+      setShowNewRequestDialog(false);
+      setNewRequest({ title: "", description: "", priority: "Medium" });
+      toast({ title: "Maintenance request submitted successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to submit request", variant: "destructive" });
+    }
+  });
+
   const handleLogout = async () => {
     await logout();
   };
@@ -124,6 +211,493 @@ export default function TenantDashboard() {
   const formatCurrency = (cents: number | null) => {
     if (cents === null) return '$0.00';
     return `$${(cents / 100).toFixed(2)}`;
+  };
+
+  const renderContent = () => {
+    // Messages page
+    if (location === "/tenant/messages") {
+      return <MessagesPage />;
+    }
+
+    // My Unit page
+    if (location === "/tenant/unit") {
+      return (
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">My Unit</h1>
+            <p className="text-muted-foreground mt-2">View details about your rental unit</p>
+          </div>
+          
+          {loadingUnit ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : unitInfo ? (
+            <div className="grid gap-6 md:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Home className="h-5 w-5 text-emerald-500" />
+                    Unit {unitInfo.number}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Type</p>
+                      <p className="font-medium">{unitInfo.type || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Floor</p>
+                      <p className="font-medium">{unitInfo.floor || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Size</p>
+                      <p className="font-medium">{unitInfo.sqft ? `${unitInfo.sqft} sqft` : 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Status</p>
+                      <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500">
+                        {unitInfo.status}
+                      </Badge>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <DollarSign className="h-5 w-5 text-blue-500" />
+                    Rent Information
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Monthly Rent</p>
+                    <p className="text-2xl font-bold">{formatCurrency(unitInfo.rent)}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Due Date</p>
+                    <p className="font-medium">{unitInfo.rentDueDay || '1st'} of each month</p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="py-12 text-center text-muted-foreground">
+                No unit assigned to your account yet.
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      );
+    }
+
+    // Payments page
+    if (location === "/tenant/payments") {
+      return (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight">Payments</h1>
+              <p className="text-muted-foreground mt-2">View your payment history and make payments</p>
+            </div>
+            <Button data-testid="button-make-payment">
+              <CreditCard className="mr-2 h-4 w-4" />
+              Make Payment
+            </Button>
+          </div>
+          
+          <Card>
+            <CardHeader>
+              <CardTitle>Account Balance</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">
+                {formatCurrency(tenantInfo?.balance ?? 0)}
+              </div>
+              <Badge variant="outline" className={cn(
+                "mt-2",
+                (tenantInfo?.balance ?? 0) === 0 
+                  ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                  : "bg-red-500/10 text-red-500 border-red-500/20"
+              )}>
+                {(tenantInfo?.balance ?? 0) === 0 ? "Current" : "Balance Due"}
+              </Badge>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Payment History</CardTitle>
+              <CardDescription>Your recent transactions</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {loadingPayments ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : payments.length > 0 ? (
+                <div className="space-y-4">
+                  {payments.map((payment) => (
+                    <div key={payment.id} className="flex items-center justify-between border-b pb-4 last:border-0">
+                      <div className="flex items-center gap-4">
+                        <div className={cn(
+                          "flex h-9 w-9 items-center justify-center rounded-full",
+                          payment.status === "Paid" ? "bg-emerald-500/10 text-emerald-500" : "bg-orange-500/10 text-orange-500"
+                        )}>
+                          <CreditCard className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <p className="font-medium">{payment.type || 'Rent Payment'}</p>
+                          <p className="text-sm text-muted-foreground">{payment.date}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-medium">{formatCurrency(payment.amount)}</p>
+                        <Badge variant="outline" className={
+                          payment.status === "Paid" ? "bg-emerald-500/10 text-emerald-500" : "bg-orange-500/10 text-orange-500"
+                        }>
+                          {payment.status}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-center text-muted-foreground py-8">No payment history</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+
+    // Maintenance page
+    if (location === "/tenant/maintenance") {
+      return (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight">Maintenance Requests</h1>
+              <p className="text-muted-foreground mt-2">Submit and track maintenance requests</p>
+            </div>
+            <Button onClick={() => setShowNewRequestDialog(true)} data-testid="button-new-request">
+              <Plus className="mr-2 h-4 w-4" />
+              New Request
+            </Button>
+          </div>
+          
+          <div className="grid gap-4 md:grid-cols-3">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">Open Requests</CardTitle>
+                <AlertCircle className="h-4 w-4 text-orange-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{maintenanceRequests.filter(r => r.status === 'New').length}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">In Progress</CardTitle>
+                <Clock className="h-4 w-4 text-blue-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{maintenanceRequests.filter(r => ['Assigned', 'Scheduled'].includes(r.status)).length}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">Completed</CardTitle>
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{maintenanceRequests.filter(r => r.status === 'Closed').length}</div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Your Requests</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {loadingMaintenance ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : maintenanceRequests.length > 0 ? (
+                <div className="space-y-4">
+                  {maintenanceRequests.map((request) => (
+                    <div key={request.id} className="flex items-center justify-between border-b pb-4 last:border-0">
+                      <div className="flex items-center gap-4">
+                        <div className={cn(
+                          "flex h-9 w-9 items-center justify-center rounded-full",
+                          request.priority === "Emergency" ? "bg-rose-500/10 text-rose-500" :
+                          request.priority === "High" ? "bg-orange-500/10 text-orange-500" :
+                          "bg-blue-500/10 text-blue-500"
+                        )}>
+                          <Wrench className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <p className="font-medium">{request.title}</p>
+                          <p className="text-sm text-muted-foreground">{request.date}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <Badge variant="outline" className={
+                          request.status === "Closed" ? "bg-emerald-500/10 text-emerald-500" :
+                          request.status === "Scheduled" ? "bg-blue-500/10 text-blue-500" :
+                          request.status === "Assigned" ? "bg-yellow-500/10 text-yellow-500" :
+                          "bg-orange-500/10 text-orange-500"
+                        }>
+                          {request.status}
+                        </Badge>
+                        <Badge variant="outline" className="ml-2">
+                          {request.priority}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-center text-muted-foreground py-8">No maintenance requests submitted yet</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+
+    // Documents page
+    if (location === "/tenant/documents") {
+      return (
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Documents</h1>
+            <p className="text-muted-foreground mt-2">Access your lease and important documents</p>
+          </div>
+          
+          <Card>
+            <CardContent className="py-12 text-center text-muted-foreground">
+              <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No documents available</p>
+              <p className="text-sm mt-2">Documents will appear here when uploaded by management</p>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+
+    // Announcements page
+    if (location === "/tenant/announcements") {
+      return (
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Announcements</h1>
+            <p className="text-muted-foreground mt-2">Updates from property management</p>
+          </div>
+          
+          {loadingAnnouncements ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : announcements.length > 0 ? (
+            <div className="space-y-4">
+              {announcements.map((announcement) => (
+                <Card key={announcement.id}>
+                  <CardHeader>
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-500/10 text-blue-500">
+                        <Megaphone className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-lg">{announcement.title}</CardTitle>
+                        <p className="text-sm text-muted-foreground">
+                          Posted {new Date(announcement.startDate).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-muted-foreground">{announcement.content}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="py-12 text-center text-muted-foreground">
+                <Megaphone className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>No announcements at this time</p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      );
+    }
+
+    // Default: Dashboard
+    return (
+      <div className="space-y-8">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight" data-testid="heading-tenant-dashboard">
+            Welcome, {user?.firstName}
+          </h1>
+          <p className="text-muted-foreground mt-2">
+            Manage your rental, payments, and maintenance requests.
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <Link href="/tenant/unit">
+            <Card className="border-emerald-500/20 bg-emerald-500/5 hover:bg-emerald-500/10 cursor-pointer transition-colors">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">My Unit</CardTitle>
+                <Home className="h-4 w-4 text-emerald-500" />
+              </CardHeader>
+              <CardContent>
+                {loadingUnit ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : unitInfo ? (
+                  <>
+                    <div className="text-2xl font-bold text-emerald-600" data-testid="unit-number">Unit {unitInfo.number}</div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {unitInfo.type && <span>{unitInfo.type} · </span>}
+                      {unitInfo.sqft && <span>{unitInfo.sqft} sqft</span>}
+                      {!unitInfo.type && !unitInfo.sqft && <span>-</span>}
+                    </p>
+                  </>
+                ) : (
+                  <div className="text-muted-foreground">No unit assigned</div>
+                )}
+              </CardContent>
+            </Card>
+          </Link>
+          
+          <Link href="/tenant/payments">
+            <Card className="hover:bg-muted/50 cursor-pointer transition-colors">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Account Balance</CardTitle>
+                <DollarSign className="h-4 w-4 text-blue-500" />
+              </CardHeader>
+              <CardContent>
+                {loadingTenant ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold" data-testid="account-balance">
+                      {formatCurrency(tenantInfo?.balance ?? 0)}
+                    </div>
+                    <Badge variant="outline" className={cn(
+                      "mt-2",
+                      (tenantInfo?.balance ?? 0) === 0 
+                        ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                        : "bg-red-500/10 text-red-500 border-red-500/20"
+                    )}>
+                      {(tenantInfo?.balance ?? 0) === 0 ? "Current" : "Balance Due"}
+                    </Badge>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </Link>
+          
+          <Link href="/tenant/maintenance">
+            <Card className="hover:bg-muted/50 cursor-pointer transition-colors">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Open Requests</CardTitle>
+                <Wrench className="h-4 w-4 text-orange-500" />
+              </CardHeader>
+              <CardContent>
+                {loadingMaintenance ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold" data-testid="open-requests">{openRequests}</div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {openRequests === 1 ? 'Pending request' : openRequests > 0 ? 'Pending requests' : 'No pending requests'}
+                    </p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </Link>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Quick Actions</CardTitle>
+              <CardDescription>Common tasks and requests</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              <Link href="/tenant/payments">
+                <Button className="w-full justify-start" variant="outline" data-testid="button-pay-rent">
+                  <CreditCard className="mr-2 h-4 w-4" />
+                  Pay Rent
+                </Button>
+              </Link>
+              <Button className="justify-start" variant="outline" data-testid="button-maintenance" onClick={() => setShowNewRequestDialog(true)}>
+                <Wrench className="mr-2 h-4 w-4" />
+                Submit Maintenance Request
+              </Button>
+              <Link href="/tenant/messages">
+                <Button className="w-full justify-start" variant="outline" data-testid="button-contact">
+                  <MessageSquare className="mr-2 h-4 w-4" />
+                  Contact Management
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Announcements</CardTitle>
+                  <CardDescription>Updates from property management</CardDescription>
+                </div>
+                <Link href="/tenant/announcements">
+                  <Button variant="ghost" size="sm">View All</Button>
+                </Link>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {loadingAnnouncements ? (
+                <div className="flex justify-center py-4">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                </div>
+              ) : announcements.length > 0 ? (
+                <div className="space-y-4">
+                  {announcements.slice(0, 2).map((announcement) => (
+                    <div key={announcement.id} className="flex items-start gap-3 border-b pb-4 last:border-0">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-500/10 text-blue-500">
+                        <AlertCircle className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">{announcement.title}</p>
+                        <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+                          {announcement.content}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-2">
+                          Posted {new Date(announcement.startDate).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-center text-muted-foreground py-4">No announcements at this time</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -140,7 +714,7 @@ export default function TenantDashboard() {
               </span>
             </div>
             {navItems.map((item) => {
-              const isActive = location === item.href;
+              const isActive = location === item.href || (item.href !== "/tenant" && location.startsWith(item.href));
               return (
                 <Link
                   key={item.href}
@@ -207,150 +781,73 @@ export default function TenantDashboard() {
         </header>
         
         <div className="flex-1 p-6 md:p-8">
-          {location === "/tenant/messages" ? (
-            <MessagesPage />
-          ) : (
-            <div className="space-y-8">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight" data-testid="heading-tenant-dashboard">
-                Welcome, {user?.firstName}
-              </h1>
-              <p className="text-muted-foreground mt-2">
-                Manage your rental, payments, and maintenance requests.
-              </p>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              <Card className="border-emerald-500/20 bg-emerald-500/5">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">My Unit</CardTitle>
-                  <Home className="h-4 w-4 text-emerald-500" />
-                </CardHeader>
-                <CardContent>
-                  {loadingUnit ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : unitInfo ? (
-                    <>
-                      <div className="text-2xl font-bold text-emerald-600" data-testid="unit-number">Unit {unitInfo.number}</div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {unitInfo.type && <span>{unitInfo.type} · </span>}
-                        {unitInfo.sqft && <span>{unitInfo.sqft} sqft</span>}
-                        {!unitInfo.type && !unitInfo.sqft && <span>-</span>}
-                      </p>
-                    </>
-                  ) : (
-                    <div className="text-muted-foreground">No unit assigned</div>
-                  )}
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Account Balance</CardTitle>
-                  <DollarSign className="h-4 w-4 text-blue-500" />
-                </CardHeader>
-                <CardContent>
-                  {loadingTenant ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <div className="text-2xl font-bold" data-testid="account-balance">
-                        {formatCurrency(tenantInfo?.balance ?? 0)}
-                      </div>
-                      <Badge variant="outline" className={cn(
-                        "mt-2",
-                        (tenantInfo?.balance ?? 0) === 0 
-                          ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
-                          : "bg-red-500/10 text-red-500 border-red-500/20"
-                      )}>
-                        {(tenantInfo?.balance ?? 0) === 0 ? "Current" : "Balance Due"}
-                      </Badge>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Open Requests</CardTitle>
-                  <Wrench className="h-4 w-4 text-orange-500" />
-                </CardHeader>
-                <CardContent>
-                  {loadingMaintenance ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <div className="text-2xl font-bold" data-testid="open-requests">{openRequests}</div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {openRequests === 1 ? 'Pending request' : openRequests > 0 ? 'Pending requests' : 'No pending requests'}
-                      </p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="grid gap-6 lg:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Quick Actions</CardTitle>
-                  <CardDescription>Common tasks and requests</CardDescription>
-                </CardHeader>
-                <CardContent className="grid gap-3">
-                  <Button className="justify-start" variant="outline" data-testid="button-pay-rent">
-                    <CreditCard className="mr-2 h-4 w-4" />
-                    Pay Rent
-                  </Button>
-                  <Button className="justify-start" variant="outline" data-testid="button-maintenance">
-                    <Wrench className="mr-2 h-4 w-4" />
-                    Submit Maintenance Request
-                  </Button>
-                  <Button className="justify-start" variant="outline" data-testid="button-contact">
-                    <MessageSquare className="mr-2 h-4 w-4" />
-                    Contact Management
-                  </Button>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Announcements</CardTitle>
-                  <CardDescription>Updates from property management</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex items-start gap-3 border-b pb-4">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-500/10 text-blue-500">
-                        <AlertCircle className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">Holiday Office Hours</p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Our office will be closed Dec 25-26. Emergency maintenance available 24/7.
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-2">Posted 2 days ago</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
-                        <Home className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">Pool Maintenance Schedule</p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Pool will be closed for cleaning every Monday 8-10 AM.
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-2">Posted 1 week ago</p>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-          )}
+          {renderContent()}
         </div>
       </main>
+
+      {/* New Maintenance Request Dialog */}
+      <Dialog open={showNewRequestDialog} onOpenChange={setShowNewRequestDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Submit Maintenance Request</DialogTitle>
+            <DialogDescription>
+              Describe the issue and we'll get it resolved as soon as possible.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="request-title">Title</Label>
+              <Input
+                id="request-title"
+                value={newRequest.title}
+                onChange={(e) => setNewRequest({ ...newRequest, title: e.target.value })}
+                placeholder="e.g., Leaking faucet in bathroom"
+                data-testid="input-request-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="request-description">Description</Label>
+              <Textarea
+                id="request-description"
+                value={newRequest.description}
+                onChange={(e) => setNewRequest({ ...newRequest, description: e.target.value })}
+                placeholder="Please provide details about the issue..."
+                rows={4}
+                data-testid="input-request-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="request-priority">Priority</Label>
+              <Select
+                value={newRequest.priority}
+                onValueChange={(val) => setNewRequest({ ...newRequest, priority: val })}
+              >
+                <SelectTrigger id="request-priority" data-testid="select-request-priority">
+                  <SelectValue placeholder="Select priority" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Low">Low</SelectItem>
+                  <SelectItem value="Medium">Medium</SelectItem>
+                  <SelectItem value="High">High</SelectItem>
+                  <SelectItem value="Emergency">Emergency</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowNewRequestDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => createRequestMutation.mutate(newRequest)}
+              disabled={!newRequest.title || createRequestMutation.isPending}
+              data-testid="button-submit-request"
+            >
+              {createRequestMutation.isPending ? "Submitting..." : "Submit Request"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
