@@ -290,7 +290,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                   <Avatar className="h-9 w-9 border border-sidebar-border hover:border-primary/50 transition-colors">
-                    <AvatarImage src={user?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.firstName}`} />
+                    {user?.avatarUrl && <AvatarImage src={user.avatarUrl} />}
                     <AvatarFallback>{user?.firstName?.charAt(0) || "U"}</AvatarFallback>
                   </Avatar>
                 </Button>

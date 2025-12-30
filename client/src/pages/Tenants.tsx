@@ -3,7 +3,7 @@ import { DataTable } from "@/components/ui/data-table-wrapper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { UserPlus } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useTenants } from "@/lib/api";
 
 export default function Tenants() {
@@ -49,7 +49,6 @@ export default function Tenants() {
               cell: (item) => (
                 <div className="flex items-center gap-3" data-testid={`tenant-name-${item.id}`}>
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${item.name}`} />
                     <AvatarFallback>{item.name.charAt(0)}</AvatarFallback>
                   </Avatar>
                   <div>
