@@ -559,10 +559,88 @@ export async function registerRoutes(
   app.get("/api/tenant-portal/my-maintenance", requireRole("tenant"), async (req, res) => {
     try {
       const userId = req.user!.id;
-      const requests = await db.select().from(maintenanceRequestsTable).where(eq(maintenanceRequestsTable.requestorId, userId));
+      const requests = await db.select().from(maintenanceRequestsTable).where(eq(maintenanceRequestsTable.requestedById, userId));
       res.json(requests);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch maintenance requests" });
+    }
+  });
+
+  // Tenant portal - get my payments
+  app.get("/api/tenant-portal/my-payments", requireRole("tenant"), async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const tenant = await storage.getTenantByUserId(userId);
+      if (!tenant) {
+        return res.json([]);
+      }
+      const payments = await storage.getPaymentsByTenant(tenant.id);
+      res.json(payments);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  // Tenant portal - get announcements for my property
+  app.get("/api/tenant-portal/my-announcements", requireRole("tenant"), async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const tenant = await storage.getTenantByUserId(userId);
+      if (!tenant) {
+        return res.json([]);
+      }
+      // Get announcements for tenant's property or all tenants
+      const allAnnouncements = await storage.getAnnouncements();
+      const activeAnnouncements = allAnnouncements.filter(a => {
+        // Only show active announcements
+        if (a.status !== 'active') return false;
+        // Check if announcement is for all tenants or tenant's specific property
+        if (a.targetType === 'all') return true;
+        // For property-specific announcements, check if tenant's property matches
+        return false; // TODO: add property matching when tenant has property info
+      });
+      res.json(activeAnnouncements);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch announcements" });
+    }
+  });
+
+  // Tenant portal - create maintenance request
+  app.post("/api/tenant-portal/maintenance", requireRole("tenant"), async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const tenant = await storage.getTenantByUserId(userId);
+      if (!tenant) {
+        return res.status(400).json({ error: "Tenant profile not found" });
+      }
+      
+      const units = await storage.getUnitsByTenant(tenant.id);
+      const unit = units.length > 0 ? units[0] : null;
+      
+      const { title, description, priority } = req.body;
+      if (!title) {
+        return res.status(400).json({ error: "Title is required" });
+      }
+
+      const request = await storage.createMaintenanceRequest({
+        requestId: `MR-${Date.now()}`,
+        title,
+        description: description || null,
+        property: 'Property', // Will be resolved
+        unit: unit?.number || 'N/A',
+        propertyId: unit?.propertyId || 1,
+        unitId: unit?.id || null,
+        priority: priority || 'Medium',
+        status: 'New',
+        requestedBy: `${tenant.name}`,
+        requestedById: userId,
+        date: new Date().toISOString().split('T')[0]
+      });
+      
+      res.json(request);
+    } catch (error) {
+      console.error("Failed to create maintenance request:", error);
+      res.status(500).json({ error: "Failed to create maintenance request" });
     }
   });
 

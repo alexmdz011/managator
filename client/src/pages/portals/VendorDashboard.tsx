@@ -27,7 +27,8 @@ import {
   CheckCircle2,
   AlertCircle,
   MessageSquare,
-  Loader2
+  Loader2,
+  MapPin
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
@@ -59,6 +60,7 @@ type WorkOrder = {
   priority: string;
   status: string;
   scheduledDate: string | null;
+  date: string;
   createdAt: string | null;
 };
 
@@ -112,6 +114,391 @@ export default function VendorDashboard() {
 
   const isImpersonating = user?.impersonation?.isImpersonating;
 
+  const formatCurrency = (cents: number | null) => {
+    if (cents === null) return '$0.00';
+    return `$${(cents / 100).toFixed(2)}`;
+  };
+
+  const renderContent = () => {
+    // Messages page
+    if (location === "/vendor/messages") {
+      return <MessagesPage />;
+    }
+
+    // Work Orders page
+    if (location === "/vendor/orders") {
+      return (
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Work Orders</h1>
+            <p className="text-muted-foreground mt-2">View and manage your assigned work orders</p>
+          </div>
+          
+          <div className="grid gap-4 md:grid-cols-4">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">Assigned</CardTitle>
+                <AlertCircle className="h-4 w-4 text-orange-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats.assignedCount}</div>
+                <p className="text-xs text-muted-foreground">Awaiting scheduling</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">Scheduled</CardTitle>
+                <Clock className="h-4 w-4 text-blue-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats.scheduledCount}</div>
+                <p className="text-xs text-muted-foreground">Upcoming work</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">Completed</CardTitle>
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats.closedCount}</div>
+                <p className="text-xs text-muted-foreground">This month</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium">Total</CardTitle>
+                <Wrench className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats.totalOrders}</div>
+                <p className="text-xs text-muted-foreground">All time</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>All Work Orders</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {loadingOrders ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : workOrders.length > 0 ? (
+                <div className="space-y-4">
+                  {workOrders.map((order) => (
+                    <div key={order.id} className="flex items-center justify-between border-b pb-4 last:border-0 last:pb-0">
+                      <div className="flex items-center gap-4">
+                        <div className={cn(
+                          "flex h-9 w-9 items-center justify-center rounded-full",
+                          order.priority === "Emergency" ? "bg-rose-500/10 text-rose-500" :
+                          order.priority === "High" ? "bg-orange-500/10 text-orange-500" :
+                          order.priority === "Medium" ? "bg-yellow-500/10 text-yellow-500" :
+                          "bg-blue-500/10 text-blue-500"
+                        )}>
+                          <Wrench className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <p className="font-medium">{order.title}</p>
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <MapPin className="h-3 w-3" />
+                            <span>{order.property} - Unit {order.unit}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <Badge variant="outline" className={
+                          order.status === "Scheduled" ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
+                          order.status === "Assigned" ? "bg-orange-500/10 text-orange-500 border-orange-500/20" :
+                          order.status === "Closed" ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" :
+                          "bg-gray-500/10 text-gray-500 border-gray-500/20"
+                        }>
+                          {order.status}
+                        </Badge>
+                        {order.scheduledDate && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Scheduled: {new Date(order.scheduledDate).toLocaleDateString()}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-center text-muted-foreground py-8">No work orders assigned yet</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+
+    // Schedule page
+    if (location === "/vendor/schedule") {
+      const scheduledOrders = workOrders.filter(o => o.status === "Scheduled" && o.scheduledDate);
+      return (
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Schedule</h1>
+            <p className="text-muted-foreground mt-2">Your upcoming scheduled work</p>
+          </div>
+          
+          {loadingOrders ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : scheduledOrders.length > 0 ? (
+            <div className="space-y-4">
+              {scheduledOrders.map((order) => (
+                <Card key={order.id}>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-500/10 text-blue-500">
+                          <Calendar className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <CardTitle className="text-lg">{order.title}</CardTitle>
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                            <MapPin className="h-3 w-3" />
+                            <span>{order.property} - Unit {order.unit}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <Badge variant="outline" className={
+                        order.priority === "Emergency" ? "bg-rose-500/10 text-rose-500" :
+                        order.priority === "High" ? "bg-orange-500/10 text-orange-500" :
+                        "bg-blue-500/10 text-blue-500"
+                      }>
+                        {order.priority}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex items-center gap-2 text-sm">
+                      <Clock className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-medium">
+                        {order.scheduledDate ? new Date(order.scheduledDate).toLocaleDateString('en-US', {
+                          weekday: 'long',
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric'
+                        }) : 'Date TBD'}
+                      </span>
+                    </div>
+                    {order.description && (
+                      <p className="mt-3 text-sm text-muted-foreground">{order.description}</p>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="py-12 text-center text-muted-foreground">
+                <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>No scheduled work at this time</p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      );
+    }
+
+    // Invoices page
+    if (location === "/vendor/invoices") {
+      return (
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Invoices</h1>
+            <p className="text-muted-foreground mt-2">Track your invoices and payments</p>
+          </div>
+          
+          <Card>
+            <CardContent className="py-12 text-center text-muted-foreground">
+              <DollarSign className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No invoices available</p>
+              <p className="text-sm mt-2">Invoices will appear here after completing work orders</p>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+
+    // Documents page
+    if (location === "/vendor/documents") {
+      return (
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Documents</h1>
+            <p className="text-muted-foreground mt-2">Access contracts and important documents</p>
+          </div>
+          
+          <Card>
+            <CardContent className="py-12 text-center text-muted-foreground">
+              <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No documents available</p>
+              <p className="text-sm mt-2">Documents will appear here when uploaded by management</p>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+
+    // Default: Dashboard
+    return (
+      <div className="space-y-8">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight" data-testid="heading-vendor-dashboard">
+            Welcome, {user?.firstName}
+          </h1>
+          <p className="text-muted-foreground mt-2">
+            Manage your work orders, schedule, and invoices.
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Link href="/vendor/orders">
+            <Card className="border-orange-500/20 bg-orange-500/5 hover:bg-orange-500/10 cursor-pointer transition-colors">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Assigned Orders</CardTitle>
+                <AlertCircle className="h-4 w-4 text-orange-500" />
+              </CardHeader>
+              <CardContent>
+                {loadingOrders ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold" data-testid="stat-assigned">{stats.assignedCount}</div>
+                    <p className="text-xs text-muted-foreground">Awaiting scheduling</p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </Link>
+          
+          <Link href="/vendor/schedule">
+            <Card className="hover:bg-muted/50 cursor-pointer transition-colors">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Scheduled</CardTitle>
+                <Clock className="h-4 w-4 text-blue-500" />
+              </CardHeader>
+              <CardContent>
+                {loadingOrders ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold" data-testid="stat-scheduled">{stats.scheduledCount}</div>
+                    <p className="text-xs text-muted-foreground">Work scheduled</p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </Link>
+          
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Completed</CardTitle>
+              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+            </CardHeader>
+            <CardContent>
+              {loadingOrders ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <>
+                  <div className="text-2xl font-bold" data-testid="stat-closed">{stats.closedCount}</div>
+                  <p className="text-xs text-muted-foreground">Completed work</p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+          
+          <Link href="/vendor/orders">
+            <Card className="hover:bg-muted/50 cursor-pointer transition-colors">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+                <Wrench className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                {loadingOrders ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold" data-testid="stat-total">{stats.totalOrders}</div>
+                    <p className="text-xs text-muted-foreground">All time</p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </Link>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Recent Work Orders</CardTitle>
+                <CardDescription>Your latest assigned jobs</CardDescription>
+              </div>
+              <Link href="/vendor/orders">
+                <Button variant="ghost" size="sm">View All</Button>
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {loadingOrders ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {workOrders.slice(0, 5).map((order) => (
+                  <div key={order.id} className="flex items-center justify-between border-b pb-4 last:border-0 last:pb-0">
+                    <div className="flex items-center gap-4">
+                      <div className={cn(
+                        "flex h-9 w-9 items-center justify-center rounded-full",
+                        order.priority === "Emergency" ? "bg-rose-500/10 text-rose-500" :
+                        order.priority === "High" ? "bg-orange-500/10 text-orange-500" :
+                        order.priority === "Medium" ? "bg-yellow-500/10 text-yellow-500" :
+                        "bg-blue-500/10 text-blue-500"
+                      )}>
+                        <Wrench className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">{order.title}</p>
+                        <p className="text-xs text-muted-foreground">{order.property} - Unit {order.unit}</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <Badge variant="outline" className={
+                        order.status === "Scheduled" ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
+                        order.status === "Assigned" ? "bg-orange-500/10 text-orange-500 border-orange-500/20" :
+                        order.status === "Closed" ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" :
+                        "bg-gray-500/10 text-gray-500 border-gray-500/20"
+                      }>
+                        {order.status}
+                      </Badge>
+                      {order.scheduledDate && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {new Date(order.scheduledDate).toLocaleDateString()}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {workOrders.length === 0 && (
+                  <p className="text-center text-muted-foreground py-4">No work orders assigned yet</p>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  };
+
   return (
     <div className={cn("flex min-h-screen w-full bg-background text-foreground", isImpersonating && "pt-10")}>
       <aside className={cn("fixed left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar-gradient md:flex text-sidebar-foreground", isImpersonating ? "top-10 bottom-0" : "inset-y-0")}>
@@ -126,7 +513,7 @@ export default function VendorDashboard() {
               </span>
             </div>
             {navItems.map((item) => {
-              const isActive = location === item.href;
+              const isActive = location === item.href || (item.href !== "/vendor" && location.startsWith(item.href));
               return (
                 <Link
                   key={item.href}
@@ -193,144 +580,7 @@ export default function VendorDashboard() {
         </header>
         
         <div className="flex-1 p-6 md:p-8">
-          {location === "/vendor/messages" ? (
-            <MessagesPage />
-          ) : (
-            <div className="space-y-8">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight" data-testid="heading-vendor-dashboard">
-                Welcome, {user?.firstName}
-              </h1>
-              <p className="text-muted-foreground mt-2">
-                Manage your work orders, schedule, and invoices.
-              </p>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <Card className="border-orange-500/20 bg-orange-500/5">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Assigned Orders</CardTitle>
-                  <AlertCircle className="h-4 w-4 text-orange-500" />
-                </CardHeader>
-                <CardContent>
-                  {loadingOrders ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <div className="text-2xl font-bold" data-testid="stat-assigned">{stats.assignedCount}</div>
-                      <p className="text-xs text-muted-foreground">Awaiting scheduling</p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Scheduled</CardTitle>
-                  <Clock className="h-4 w-4 text-blue-500" />
-                </CardHeader>
-                <CardContent>
-                  {loadingOrders ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <div className="text-2xl font-bold" data-testid="stat-scheduled">{stats.scheduledCount}</div>
-                      <p className="text-xs text-muted-foreground">Work scheduled</p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Closed</CardTitle>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                </CardHeader>
-                <CardContent>
-                  {loadingOrders ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <div className="text-2xl font-bold" data-testid="stat-closed">{stats.closedCount}</div>
-                      <p className="text-xs text-muted-foreground">Completed work</p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
-                  <Wrench className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  {loadingOrders ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <div className="text-2xl font-bold" data-testid="stat-total">{stats.totalOrders}</div>
-                      <p className="text-xs text-muted-foreground">All time</p>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Work Orders</CardTitle>
-                <CardDescription>Your latest assigned jobs</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {loadingOrders ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {workOrders.slice(0, 5).map((order) => (
-                      <div key={order.id} className="flex items-center justify-between border-b pb-4 last:border-0 last:pb-0">
-                        <div className="flex items-center gap-4">
-                          <div className={cn(
-                            "flex h-9 w-9 items-center justify-center rounded-full",
-                            order.priority === "Emergency" ? "bg-rose-500/10 text-rose-500" :
-                            order.priority === "High" ? "bg-orange-500/10 text-orange-500" :
-                            order.priority === "Medium" ? "bg-yellow-500/10 text-yellow-500" :
-                            "bg-blue-500/10 text-blue-500"
-                          )}>
-                            <Wrench className="h-4 w-4" />
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium">{order.title}</p>
-                            <p className="text-xs text-muted-foreground">{order.property} - Unit {order.unit}</p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <Badge variant="outline" className={
-                            order.status === "Scheduled" ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
-                            order.status === "Assigned" ? "bg-orange-500/10 text-orange-500 border-orange-500/20" :
-                            order.status === "Closed" ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" :
-                            "bg-gray-500/10 text-gray-500 border-gray-500/20"
-                          }>
-                            {order.status}
-                          </Badge>
-                          {order.scheduledDate && (
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {new Date(order.scheduledDate).toLocaleDateString()}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                    {workOrders.length === 0 && (
-                      <p className="text-center text-muted-foreground py-4">No work orders assigned yet</p>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-          )}
+          {renderContent()}
         </div>
       </main>
     </div>
