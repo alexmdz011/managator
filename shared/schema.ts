@@ -1269,6 +1269,7 @@ export const systems = pgTable("systems", {
   planType: text("plan_type").notNull().default("trial"), // 'trial' or 'standard'
   status: text("status").notNull().default("active"), // 'active', 'suspended', 'cancelled'
   maxProperties: integer("max_properties").default(5),
+  maxUnits: integer("max_units").default(50),
   maxUsers: integer("max_users").default(10),
   defaultTheme: text("default_theme").default("system"), // 'light', 'dark', 'system'
   organizationName: text("organization_name"),
