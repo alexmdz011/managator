@@ -2,6 +2,7 @@
 import sgMail from '@sendgrid/mail';
 
 const FROM_EMAIL = 'no-reply@managator.com';
+const LOGO_URL = 'https://mc.sendgrid.com/images/logo-website-light.png';
 
 function getSendGridClient() {
   const apiKey = process.env.SENDGRID_API_KEY;
@@ -34,9 +35,6 @@ export async function sendInviteEmail(options: InviteEmailOptions): Promise<bool
     const inviterText = inviterName ? ` by ${inviterName}` : '';
     const roleDisplay = role.charAt(0).toUpperCase() + role.slice(1);
     
-    const baseUrl = inviteUrl.split('/accept-invite')[0];
-    const logoUrl = `${baseUrl}/logo-light.png`;
-    
     const msg = {
       to: toEmail,
       from: fromEmail,
@@ -57,7 +55,7 @@ export async function sendInviteEmail(options: InviteEmailOptions): Promise<bool
                   <!-- Header with Logo -->
                   <tr>
                     <td style="padding: 32px 40px 24px 40px; text-align: center; border-bottom: 1px solid #e2e8f0;">
-                      <img src="${logoUrl}" alt="Managator" style="height: 32px; width: auto;" />
+                      <img src="${LOGO_URL}" alt="Managator" style="max-width: 100px; height: auto;" />
                     </td>
                   </tr>
                   
@@ -129,12 +127,9 @@ export async function sendInviteEmail(options: InviteEmailOptions): Promise<bool
   }
 }
 
-export async function sendPasswordResetEmail(toEmail: string, resetCode: string, baseUrl?: string): Promise<boolean> {
+export async function sendPasswordResetEmail(toEmail: string, resetCode: string): Promise<boolean> {
   try {
     const { client, fromEmail } = getSendGridClient();
-    
-    const logoUrl = baseUrl ? `${baseUrl}/logo-light.png` : '';
-    const logoHtml = logoUrl ? `<img src="${logoUrl}" alt="Managator" style="height: 32px; width: auto;" />` : '<span style="font-size: 24px; font-weight: 700; color: #1e293b;">Managator</span>';
     
     const msg = {
       to: toEmail,
@@ -156,7 +151,7 @@ export async function sendPasswordResetEmail(toEmail: string, resetCode: string,
                   <!-- Header with Logo -->
                   <tr>
                     <td style="padding: 32px 40px 24px 40px; text-align: center; border-bottom: 1px solid #e2e8f0;">
-                      ${logoHtml}
+                      <img src="${LOGO_URL}" alt="Managator" style="max-width: 100px; height: auto;" />
                     </td>
                   </tr>
                   
