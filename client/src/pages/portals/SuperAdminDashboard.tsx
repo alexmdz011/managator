@@ -122,6 +122,7 @@ export default function SuperAdminDashboard() {
     planType: "trial",
     status: "active",
     maxProperties: 5,
+    maxUnits: 50,
     maxUsers: 10,
     includeSampleData: false
   });
@@ -227,7 +228,7 @@ export default function SuperAdminDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/superadmin/systems'] });
       setShowCreateSystemDialog(false);
-      setNewSystem({ name: "", slug: "", planType: "trial", status: "active", maxProperties: 5, maxUsers: 10, includeSampleData: false });
+      setNewSystem({ name: "", slug: "", planType: "trial", status: "active", maxProperties: 5, maxUnits: 50, maxUsers: 10, includeSampleData: false });
       toast({ title: "System created successfully" });
     },
     onError: () => {
@@ -655,7 +656,7 @@ export default function SuperAdminDashboard() {
                             </div>
                           </div>
                         )}
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-3 gap-4">
                           <div className="space-y-2">
                             <Label htmlFor="max-properties">Max Properties</Label>
                             <Input
@@ -664,6 +665,16 @@ export default function SuperAdminDashboard() {
                               value={newSystem.maxProperties}
                               onChange={(e) => setNewSystem({ ...newSystem, maxProperties: parseInt(e.target.value) || 5 })}
                               data-testid="input-max-properties"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="max-units">Max Units</Label>
+                            <Input
+                              id="max-units"
+                              type="number"
+                              value={newSystem.maxUnits}
+                              onChange={(e) => setNewSystem({ ...newSystem, maxUnits: parseInt(e.target.value) || 50 })}
+                              data-testid="input-max-units"
                             />
                           </div>
                           <div className="space-y-2">
@@ -736,7 +747,7 @@ export default function SuperAdminDashboard() {
                                 </Badge>
                               </TableCell>
                               <TableCell className="text-sm text-muted-foreground">
-                                {system.maxProperties} properties, {system.maxUsers} users
+                                {system.maxProperties} props, {system.maxUnits || 50} units, {system.maxUsers} users
                               </TableCell>
                               <TableCell className="text-right">
                                 <div className="flex items-center justify-end gap-2">
@@ -1584,7 +1595,7 @@ export default function SuperAdminDashboard() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="edit-max-properties">Max Properties</Label>
                     <Input
@@ -1593,6 +1604,16 @@ export default function SuperAdminDashboard() {
                       value={editingSystem.maxProperties || 5}
                       onChange={(e) => setEditingSystem({ ...editingSystem, maxProperties: parseInt(e.target.value) || 5 })}
                       data-testid="input-edit-max-properties"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-max-units">Max Units</Label>
+                    <Input
+                      id="edit-max-units"
+                      type="number"
+                      value={editingSystem.maxUnits || 50}
+                      onChange={(e) => setEditingSystem({ ...editingSystem, maxUnits: parseInt(e.target.value) || 50 })}
+                      data-testid="input-edit-max-units"
                     />
                   </div>
                   <div className="space-y-2">
@@ -1747,6 +1768,7 @@ export default function SuperAdminDashboard() {
                       planType: editingSystem.planType,
                       status: editingSystem.status,
                       maxProperties: editingSystem.maxProperties,
+                      maxUnits: editingSystem.maxUnits,
                       maxUsers: editingSystem.maxUsers,
                       defaultTheme: editingSystem.defaultTheme,
                       organizationName: editingSystem.organizationName,

@@ -34,6 +34,9 @@ export async function sendInviteEmail(options: InviteEmailOptions): Promise<bool
     const inviterText = inviterName ? ` by ${inviterName}` : '';
     const roleDisplay = role.charAt(0).toUpperCase() + role.slice(1);
     
+    const baseUrl = inviteUrl.split('/accept-invite')[0];
+    const logoUrl = `${baseUrl}/logo-light.png`;
+    
     const msg = {
       to: toEmail,
       from: fromEmail,
@@ -53,13 +56,8 @@ export async function sendInviteEmail(options: InviteEmailOptions): Promise<bool
                 <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);">
                   <!-- Header with Logo -->
                   <tr>
-                    <td style="padding: 40px 40px 30px 40px; text-align: center; border-bottom: 1px solid #e2e8f0;">
-                      <div style="display: inline-flex; align-items: center; gap: 12px;">
-                        <div style="width: 48px; height: 48px; background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;">
-                          <span style="color: white; font-size: 24px; font-weight: bold;">M</span>
-                        </div>
-                        <span style="font-size: 28px; font-weight: 700; color: #1e293b; letter-spacing: -0.5px;">Managator</span>
-                      </div>
+                    <td style="padding: 32px 40px 24px 40px; text-align: center; border-bottom: 1px solid #e2e8f0;">
+                      <img src="${logoUrl}" alt="Managator" style="height: 32px; width: auto;" />
                     </td>
                   </tr>
                   
@@ -70,7 +68,7 @@ export async function sendInviteEmail(options: InviteEmailOptions): Promise<bool
                         You're Invited!
                       </h1>
                       <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #475569; text-align: center;">
-                        You have been invited${inviterText} to join <strong style="color: #1e293b;">${organizationName}</strong> on Managator as a <strong style="color: #3b82f6;">${roleDisplay}</strong>.
+                        You have been invited${inviterText} to join <strong style="color: #1e293b;">${organizationName}</strong> on Managator as a <strong style="color: #10b981;">${roleDisplay}</strong>.
                       </p>
                       
                       <!-- Organization Card -->
@@ -81,7 +79,7 @@ export async function sendInviteEmail(options: InviteEmailOptions): Promise<bool
                       
                       <!-- CTA Button -->
                       <div style="text-align: center; margin-bottom: 30px;">
-                        <a href="${inviteUrl}" style="display: inline-block; background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 32px; border-radius: 8px; box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);">
+                        <a href="${inviteUrl}" style="display: inline-block; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 32px; border-radius: 8px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);">
                           Accept Invitation
                         </a>
                       </div>
@@ -95,7 +93,7 @@ export async function sendInviteEmail(options: InviteEmailOptions): Promise<bool
                         <p style="margin: 0 0 8px 0; font-size: 12px; color: #64748b;">
                           If the button doesn't work, copy and paste this link into your browser:
                         </p>
-                        <p style="margin: 0; font-size: 12px; color: #3b82f6; word-break: break-all;">
+                        <p style="margin: 0; font-size: 12px; color: #10b981; word-break: break-all;">
                           ${inviteUrl}
                         </p>
                       </div>
@@ -131,9 +129,12 @@ export async function sendInviteEmail(options: InviteEmailOptions): Promise<bool
   }
 }
 
-export async function sendPasswordResetEmail(toEmail: string, resetCode: string): Promise<boolean> {
+export async function sendPasswordResetEmail(toEmail: string, resetCode: string, baseUrl?: string): Promise<boolean> {
   try {
     const { client, fromEmail } = getSendGridClient();
+    
+    const logoUrl = baseUrl ? `${baseUrl}/logo-light.png` : '';
+    const logoHtml = logoUrl ? `<img src="${logoUrl}" alt="Managator" style="height: 32px; width: auto;" />` : '<span style="font-size: 24px; font-weight: 700; color: #1e293b;">Managator</span>';
     
     const msg = {
       to: toEmail,
@@ -141,16 +142,63 @@ export async function sendPasswordResetEmail(toEmail: string, resetCode: string)
       subject: 'Password Reset Code - Managator',
       text: `Your password reset code is: ${resetCode}\n\nThis code will expire in 15 minutes.\n\nIf you did not request this reset, please ignore this email.`,
       html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h2 style="color: #333;">Password Reset Request</h2>
-          <p>You requested to reset your password for your Managator account.</p>
-          <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0;">
-            <p style="margin: 0; font-size: 14px; color: #666;">Your reset code is:</p>
-            <p style="margin: 10px 0; font-size: 32px; font-weight: bold; letter-spacing: 4px; color: #333;">${resetCode}</p>
-          </div>
-          <p style="color: #666; font-size: 14px;">This code will expire in 15 minutes.</p>
-          <p style="color: #999; font-size: 12px;">If you did not request this reset, please ignore this email.</p>
-        </div>
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
+        <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc;">
+            <tr>
+              <td align="center" style="padding: 40px 20px;">
+                <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);">
+                  <!-- Header with Logo -->
+                  <tr>
+                    <td style="padding: 32px 40px 24px 40px; text-align: center; border-bottom: 1px solid #e2e8f0;">
+                      ${logoHtml}
+                    </td>
+                  </tr>
+                  
+                  <!-- Main Content -->
+                  <tr>
+                    <td style="padding: 40px;">
+                      <h1 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 600; color: #1e293b; text-align: center;">
+                        Password Reset
+                      </h1>
+                      <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #475569; text-align: center;">
+                        You requested to reset your password for your Managator account.
+                      </p>
+                      
+                      <!-- Reset Code -->
+                      <div style="background-color: #f1f5f9; border-radius: 8px; padding: 24px; margin-bottom: 24px; text-align: center;">
+                        <p style="margin: 0 0 8px 0; font-size: 14px; color: #64748b;">Your reset code is:</p>
+                        <p style="margin: 0; font-size: 36px; font-weight: 700; letter-spacing: 6px; color: #1e293b;">${resetCode}</p>
+                      </div>
+                      
+                      <p style="margin: 0; font-size: 14px; color: #64748b; text-align: center;">
+                        This code will expire in <strong>15 minutes</strong>.
+                      </p>
+                    </td>
+                  </tr>
+                  
+                  <!-- Footer -->
+                  <tr>
+                    <td style="padding: 24px 40px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; border-radius: 0 0 12px 12px;">
+                      <p style="margin: 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        If you did not request this reset, please ignore this email.
+                      </p>
+                      <p style="margin: 12px 0 0 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        &copy; ${new Date().getFullYear()} Managator. All rights reserved.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
       `,
     };
 
