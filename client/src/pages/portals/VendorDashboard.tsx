@@ -501,7 +501,7 @@ export default function VendorDashboard() {
 
   return (
     <div className={cn("flex min-h-screen w-full bg-background text-foreground", isImpersonating && "pt-10")}>
-      <aside className={cn("fixed left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar-gradient md:flex text-sidebar-foreground", isImpersonating ? "top-10 bottom-0" : "inset-y-0")}>
+      <aside className={cn("fixed left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border glass-sidebar md:flex text-sidebar-foreground", isImpersonating ? "top-10 bottom-0" : "inset-y-0")}>
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
           <img src={logo_website} alt="Managator" className="h-7 w-auto mr-2" />
         </div>

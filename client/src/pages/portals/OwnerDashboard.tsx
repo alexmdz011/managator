@@ -75,7 +75,7 @@ export default function OwnerDashboard() {
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border bg-sidebar-gradient md:flex text-sidebar-foreground">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border glass-sidebar md:flex text-sidebar-foreground">
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
           <img src={logo_website} alt="Managator" className="h-7 w-auto mr-2" />
         </div>
