@@ -33,9 +33,11 @@ import {
 import { useAuth } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { useTheme } from "@/components/theme-provider";
 import MessagesPage from "@/pages/MessagesPage";
 
-import logo_website from "@/assets/logo-website.png";
+import logoDark from "@/assets/logo-website.png";
+import logoLight from "@/assets/logo-website-light.png";
 
 type VendorInfo = {
   id: number;
@@ -75,6 +77,7 @@ const navItems = [
 
 export default function VendorDashboard() {
   const [location] = useLocation();
+  const { theme } = useTheme();
   const { user, logout } = useAuth();
 
   const { data: vendorInfo, isLoading: loadingVendor } = useQuery<VendorInfo>({
@@ -503,7 +506,7 @@ export default function VendorDashboard() {
     <div className={cn("flex min-h-screen w-full bg-background text-foreground", isImpersonating && "pt-10")}>
       <aside className={cn("fixed left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border glass-sidebar md:flex text-sidebar-foreground", isImpersonating ? "top-10 bottom-0" : "inset-y-0")}>
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
-          <img src={logo_website} alt="Managator" className="h-7 w-auto mr-2" />
+          <img src={theme === 'dark' ? logoDark : logoLight} alt="Managator" className="h-7 w-auto mr-2" />
         </div>
         <ScrollArea className="flex-1 py-4">
           <nav className="space-y-1 px-3">
@@ -522,7 +525,7 @@ export default function VendorDashboard() {
                     "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
                     isActive
                       ? "bg-primary/10 text-primary"
-                      : "text-sidebar-foreground hover:bg-white/10 hover:text-white"
+                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                   )}
                 >
                   <item.icon className="h-4 w-4 shrink-0" />
