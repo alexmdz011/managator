@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,11 +31,15 @@ import {
   AlertCircle,
   MessageSquare,
   Loader2,
-  MapPin
+  MapPin,
+  Moon,
+  Sun,
+  Menu,
+  X
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTheme } from "@/components/theme-provider";
 import MessagesPage from "@/pages/MessagesPage";
 
@@ -77,8 +84,9 @@ const navItems = [
 
 export default function VendorDashboard() {
   const [location] = useLocation();
-  const { theme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const { user, logout } = useAuth();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const { data: vendorInfo, isLoading: loadingVendor } = useQuery<VendorInfo>({
     queryKey: ['/api/vendor-portal/my-info'],
@@ -123,6 +131,97 @@ export default function VendorDashboard() {
   };
 
   const renderContent = () => {
+    // Settings page
+    if (location === "/vendor/settings") {
+      return (
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+            <p className="text-muted-foreground mt-2">Manage your profile and preferences</p>
+          </div>
+          
+          <div className="grid gap-6 max-w-2xl">
+            <Card>
+              <CardHeader>
+                <CardTitle>Profile Information</CardTitle>
+                <CardDescription>Your vendor profile details</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>First Name</Label>
+                    <Input defaultValue={user?.firstName || ''} disabled />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Last Name</Label>
+                    <Input defaultValue={user?.lastName || ''} disabled />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>Email</Label>
+                  <Input defaultValue={user?.email || ''} disabled />
+                </div>
+                <div className="space-y-2">
+                  <Label>Company</Label>
+                  <Input defaultValue={vendorInfo?.companyName || ''} disabled />
+                </div>
+                <p className="text-sm text-muted-foreground">Contact the property manager to update your profile information.</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Appearance</CardTitle>
+                <CardDescription>Customize how the portal looks</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-3">
+                  <Label>Theme</Label>
+                  <RadioGroup
+                    value={theme}
+                    onValueChange={(value) => setTheme(value as "light" | "dark" | "system")}
+                    className="grid grid-cols-3 gap-4"
+                  >
+                    <div>
+                      <RadioGroupItem value="light" id="vendor-theme-light" className="peer sr-only" />
+                      <Label
+                        htmlFor="vendor-theme-light"
+                        className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
+                      >
+                        <Sun className="mb-3 h-6 w-6" />
+                        Light
+                      </Label>
+                    </div>
+                    <div>
+                      <RadioGroupItem value="dark" id="vendor-theme-dark" className="peer sr-only" />
+                      <Label
+                        htmlFor="vendor-theme-dark"
+                        className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
+                      >
+                        <Moon className="mb-3 h-6 w-6" />
+                        Dark
+                      </Label>
+                    </div>
+                    <div>
+                      <RadioGroupItem value="system" id="vendor-theme-system" className="peer sr-only" />
+                      <Label
+                        htmlFor="vendor-theme-system"
+                        className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
+                      >
+                        <Settings className="mb-3 h-6 w-6" />
+                        System
+                      </Label>
+                    </div>
+                  </RadioGroup>
+                  <p className="text-sm text-muted-foreground">Your theme preference is saved automatically.</p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      );
+    }
+
     // Messages page
     if (location === "/vendor/messages") {
       return <MessagesPage />;
@@ -504,6 +603,47 @@ export default function VendorDashboard() {
 
   return (
     <div className={cn("flex min-h-screen w-full bg-background text-foreground", isImpersonating && "pt-10")}>
+      {/* Mobile Menu Overlay */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
+          <aside className="fixed inset-y-0 left-0 z-50 w-[200px] flex-col border-r border-sidebar-border glass-sidebar flex text-sidebar-foreground">
+            <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
+              <img src={theme === 'dark' ? logoDark : logoLight} alt="Managator" className="h-7 w-auto mr-2" />
+            </div>
+            <ScrollArea className="flex-1 py-4">
+              <nav className="space-y-1 px-3">
+                <div className="mb-4 px-2">
+                  <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                    Vendor Portal
+                  </span>
+                </div>
+                {navItems.map((item) => {
+                  const isActive = location === item.href || (item.href !== "/vendor" && location.startsWith(item.href));
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
+                        isActive
+                          ? "bg-primary/10 text-primary"
+                          : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                      )}
+                    >
+                      <item.icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.title}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            </ScrollArea>
+          </aside>
+        </div>
+      )}
+
+      {/* Desktop Sidebar */}
       <aside className={cn("fixed left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border glass-sidebar md:flex text-sidebar-foreground", isImpersonating ? "top-10 bottom-0" : "inset-y-0")}>
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
           <img src={theme === 'dark' ? logoDark : logoLight} alt="Managator" className="h-7 w-auto mr-2" />
@@ -538,7 +678,15 @@ export default function VendorDashboard() {
       </aside>
 
       <main className="flex-1 md:ml-[200px] flex flex-col min-h-screen">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-6 shadow-sm">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-4 md:px-6 shadow-sm">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </Button>
           <div className="flex-1">
             <h1 className="text-lg font-semibold">Vendor Portal</h1>
           </div>
@@ -568,9 +716,16 @@ export default function VendorDashboard() {
                   <User className="mr-2 h-4 w-4" />
                   <span>Profile</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <Settings className="mr-2 h-4 w-4" />
-                  <span>Settings</span>
+                <DropdownMenuItem asChild>
+                  <Link href="/vendor/settings">
+                    <Settings className="mr-2 h-4 w-4" />
+                    <span>Settings</span>
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
+                  {theme === "light" ? <Moon className="mr-2 h-4 w-4" /> : <Sun className="mr-2 h-4 w-4" />}
+                  <span>{theme === "light" ? "Dark Mode" : "Light Mode"}</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleLogout} className="text-red-500 focus:text-red-500">
