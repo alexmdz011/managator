@@ -71,7 +71,7 @@ export default function Waitlist() {
               <Button 
                 variant="outline" 
                 className="w-full mt-4"
-                onClick={() => window.location.href = "/"}
+                onClick={() => window.location.href = "https://www.managator.com"}
                 data-testid="button-back-home"
               >
                 Back to Home
