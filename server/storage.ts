@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages, subscriptionPackages,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages, subscriptionPackages, waitlist,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -40,7 +40,8 @@ import {
   type Conversation, type InsertConversation,
   type ConversationParticipant, type InsertConversationParticipant,
   type Message, type InsertMessage,
-  type SubscriptionPackage, type InsertSubscriptionPackage
+  type SubscriptionPackage, type InsertSubscriptionPackage,
+  type Waitlist, type InsertWaitlist
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt, or, ilike, isNull } from "drizzle-orm";
@@ -363,6 +364,14 @@ export interface IStorage {
   getMessages(conversationId: number): Promise<Message[]>;
   getMessage(id: number): Promise<Message | undefined>;
   createMessage(message: InsertMessage): Promise<Message>;
+
+  // Waitlist
+  getWaitlistEntries(): Promise<Waitlist[]>;
+  getWaitlistEntry(id: number): Promise<Waitlist | undefined>;
+  getWaitlistEntryByEmail(email: string): Promise<Waitlist | undefined>;
+  createWaitlistEntry(entry: InsertWaitlist): Promise<Waitlist>;
+  updateWaitlistEntry(id: number, entry: Partial<InsertWaitlist & { status?: string; notes?: string }>): Promise<Waitlist | undefined>;
+  deleteWaitlistEntry(id: number): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -1769,6 +1778,35 @@ export class DatabaseStorage implements IStorage {
       .set({ updatedAt: new Date() })
       .where(eq(conversations.id, message.conversationId));
     return created;
+  }
+
+  // Waitlist
+  async getWaitlistEntries(): Promise<Waitlist[]> {
+    return await db.select().from(waitlist).orderBy(waitlist.createdAt);
+  }
+
+  async getWaitlistEntry(id: number): Promise<Waitlist | undefined> {
+    const [entry] = await db.select().from(waitlist).where(eq(waitlist.id, id));
+    return entry || undefined;
+  }
+
+  async getWaitlistEntryByEmail(email: string): Promise<Waitlist | undefined> {
+    const [entry] = await db.select().from(waitlist).where(eq(waitlist.email, email));
+    return entry || undefined;
+  }
+
+  async createWaitlistEntry(entry: InsertWaitlist): Promise<Waitlist> {
+    const [created] = await db.insert(waitlist).values(entry).returning();
+    return created;
+  }
+
+  async updateWaitlistEntry(id: number, entry: Partial<InsertWaitlist & { status?: string; notes?: string }>): Promise<Waitlist | undefined> {
+    const [updated] = await db.update(waitlist).set(entry).where(eq(waitlist.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteWaitlistEntry(id: number): Promise<void> {
+    await db.delete(waitlist).where(eq(waitlist.id, id));
   }
 }
 
