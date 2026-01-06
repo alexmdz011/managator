@@ -10,7 +10,7 @@ import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaint
 import crypto from "crypto";
 import type { User } from "@shared/schema";
 import { z } from "zod";
-import { sendPasswordResetEmail, sendInviteEmail } from "./email";
+import { sendPasswordResetEmail, sendInviteEmail, sendWaitlistConfirmationEmail, sendWaitlistNotificationToAdmin } from "./email";
 
 declare module "express-session" {
   interface SessionData {
@@ -432,6 +432,55 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Reset password error:", error);
       res.status(500).json({ error: "Failed to reset password" });
+    }
+  });
+
+  // Public: Early Access Waitlist signup
+  app.post("/api/waitlist", async (req, res) => {
+    try {
+      const { fullName, companyOrWebsite, email, phone, numberOfUnits } = req.body;
+      
+      if (!fullName || !companyOrWebsite || !email || !phone || !numberOfUnits) {
+        return res.status(400).json({ error: "All fields are required" });
+      }
+
+      // Check if email already exists
+      const existing = await storage.getWaitlistEntryByEmail(email);
+      if (existing) {
+        return res.status(400).json({ error: "This email is already on the waitlist" });
+      }
+
+      // Create waitlist entry
+      const entry = await storage.createWaitlistEntry({
+        fullName,
+        companyOrWebsite,
+        email,
+        phone,
+        numberOfUnits: parseInt(numberOfUnits, 10),
+      });
+
+      // Send confirmation email to user
+      await sendWaitlistConfirmationEmail({
+        fullName,
+        email,
+        companyOrWebsite,
+        phone,
+        numberOfUnits: parseInt(numberOfUnits, 10),
+      });
+
+      // Send notification to admins
+      await sendWaitlistNotificationToAdmin({
+        fullName,
+        email,
+        companyOrWebsite,
+        phone,
+        numberOfUnits: parseInt(numberOfUnits, 10),
+      });
+
+      res.status(201).json({ message: "Successfully added to waitlist", id: entry.id });
+    } catch (error) {
+      console.error("Waitlist signup error:", error);
+      res.status(500).json({ error: "Failed to join waitlist" });
     }
   });
 
