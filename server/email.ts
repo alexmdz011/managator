@@ -205,3 +205,192 @@ export async function sendPasswordResetEmail(toEmail: string, resetCode: string)
     return false;
   }
 }
+
+export interface WaitlistEmailOptions {
+  fullName: string;
+  email: string;
+  companyOrWebsite: string;
+  phone: string;
+  numberOfUnits: number;
+}
+
+export async function sendWaitlistConfirmationEmail(options: WaitlistEmailOptions): Promise<boolean> {
+  const { fullName, email } = options;
+  
+  try {
+    const { client, fromEmail } = getSendGridClient();
+    
+    const msg = {
+      to: email,
+      from: fromEmail,
+      subject: "You're on the Managator Early Access Waitlist!",
+      text: `Hi ${fullName},\n\nThank you for signing up for early access to Managator! You've been added to our waitlist.\n\nWe'll reach out soon with more information about getting started.\n\nBest regards,\nThe Managator Team`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
+        <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc;">
+            <tr>
+              <td align="center" style="padding: 40px 20px;">
+                <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);">
+                  <!-- Header with Logo -->
+                  <tr>
+                    <td style="padding: 32px 40px 24px 40px; text-align: center; border-bottom: 1px solid #e2e8f0;">
+                      <img src="${LOGO_URL}" alt="Managator" style="max-width: 100px; height: auto;" />
+                    </td>
+                  </tr>
+                  
+                  <!-- Main Content -->
+                  <tr>
+                    <td style="padding: 40px;">
+                      <h1 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 600; color: #1e293b; text-align: center;">
+                        You're on the Waitlist!
+                      </h1>
+                      <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #475569; text-align: center;">
+                        Hi <strong style="color: #1e293b;">${fullName}</strong>,
+                      </p>
+                      <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #475569; text-align: center;">
+                        Thank you for signing up for early access to Managator! You've been added to our waitlist and we're excited to have you.
+                      </p>
+                      
+                      <!-- Confirmation Box -->
+                      <div style="background-color: #f1f5f9; border-radius: 8px; padding: 24px; margin-bottom: 24px; text-align: center;">
+                        <p style="margin: 0 0 8px 0; font-size: 14px; color: #64748b;">What's next?</p>
+                        <p style="margin: 0; font-size: 16px; color: #1e293b;">We'll reach out soon with more information about getting started with Managator.</p>
+                      </div>
+                      
+                      <p style="margin: 0; font-size: 14px; color: #64748b; text-align: center;">
+                        We appreciate your patience and look forward to welcoming you to Managator!
+                      </p>
+                    </td>
+                  </tr>
+                  
+                  <!-- Footer -->
+                  <tr>
+                    <td style="padding: 24px 40px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; border-radius: 0 0 12px 12px;">
+                      <p style="margin: 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        &copy; ${new Date().getFullYear()} Managator. All rights reserved.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `,
+    };
+
+    await client.send(msg);
+    console.log(`[EMAIL] Waitlist confirmation sent to ${email}`);
+    return true;
+  } catch (error) {
+    console.error('[EMAIL] Failed to send waitlist confirmation email:', error);
+    return false;
+  }
+}
+
+export async function sendWaitlistNotificationToAdmin(options: WaitlistEmailOptions): Promise<boolean> {
+  const { fullName, email, companyOrWebsite, phone, numberOfUnits } = options;
+  
+  try {
+    const { client, fromEmail } = getSendGridClient();
+    
+    const adminEmails = ['alekmadzarac@gmail.com', 'alex@managator.com'];
+    
+    const msg = {
+      to: adminEmails,
+      from: fromEmail,
+      subject: `New Waitlist Signup: ${fullName}`,
+      text: `New early access waitlist signup:\n\nName: ${fullName}\nEmail: ${email}\nCompany/Website: ${companyOrWebsite}\nPhone: ${phone}\nNumber of Units: ${numberOfUnits}\n\nView all waitlist entries in the SuperAdmin portal.`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
+        <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc;">
+            <tr>
+              <td align="center" style="padding: 40px 20px;">
+                <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);">
+                  <!-- Header with Logo -->
+                  <tr>
+                    <td style="padding: 32px 40px 24px 40px; text-align: center; border-bottom: 1px solid #e2e8f0;">
+                      <img src="${LOGO_URL}" alt="Managator" style="max-width: 100px; height: auto;" />
+                    </td>
+                  </tr>
+                  
+                  <!-- Main Content -->
+                  <tr>
+                    <td style="padding: 40px;">
+                      <h1 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 600; color: #1e293b; text-align: center;">
+                        New Waitlist Signup
+                      </h1>
+                      <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #475569; text-align: center;">
+                        A new user has joined the Managator early access waitlist.
+                      </p>
+                      
+                      <!-- Details Box -->
+                      <div style="background-color: #f1f5f9; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
+                        <table style="width: 100%;">
+                          <tr>
+                            <td style="padding: 8px 0; font-size: 14px; color: #64748b;">Name:</td>
+                            <td style="padding: 8px 0; font-size: 14px; color: #1e293b; font-weight: 600;">${fullName}</td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 8px 0; font-size: 14px; color: #64748b;">Email:</td>
+                            <td style="padding: 8px 0; font-size: 14px; color: #1e293b;"><a href="mailto:${email}" style="color: #10b981;">${email}</a></td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 8px 0; font-size: 14px; color: #64748b;">Company/Website:</td>
+                            <td style="padding: 8px 0; font-size: 14px; color: #1e293b;">${companyOrWebsite}</td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 8px 0; font-size: 14px; color: #64748b;">Phone:</td>
+                            <td style="padding: 8px 0; font-size: 14px; color: #1e293b;">${phone}</td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 8px 0; font-size: 14px; color: #64748b;">Number of Units:</td>
+                            <td style="padding: 8px 0; font-size: 14px; color: #1e293b; font-weight: 600;">${numberOfUnits}</td>
+                          </tr>
+                        </table>
+                      </div>
+                      
+                      <p style="margin: 0; font-size: 14px; color: #64748b; text-align: center;">
+                        View all waitlist entries in the SuperAdmin portal.
+                      </p>
+                    </td>
+                  </tr>
+                  
+                  <!-- Footer -->
+                  <tr>
+                    <td style="padding: 24px 40px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; border-radius: 0 0 12px 12px;">
+                      <p style="margin: 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        &copy; ${new Date().getFullYear()} Managator. All rights reserved.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `,
+    };
+
+    await client.send(msg);
+    console.log(`[EMAIL] Waitlist admin notification sent to ${adminEmails.join(', ')}`);
+    return true;
+  } catch (error) {
+    console.error('[EMAIL] Failed to send waitlist admin notification:', error);
+    return false;
+  }
+}
