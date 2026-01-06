@@ -1527,3 +1527,26 @@ export const inviteTokensRelations = relations(inviteTokens, ({ one }) => ({
     references: [users.id],
   }),
 }));
+
+// Waitlist - Early Access Signups
+export const waitlist = pgTable("waitlist", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  fullName: text("full_name").notNull(),
+  companyOrWebsite: text("company_or_website").notNull(),
+  email: text("email").notNull().unique(),
+  phone: text("phone").notNull(),
+  numberOfUnits: integer("number_of_units").notNull(),
+  status: text("status").notNull().default("pending"), // pending, contacted, converted, rejected
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertWaitlistSchema = createInsertSchema(waitlist).omit({
+  id: true,
+  status: true,
+  notes: true,
+  createdAt: true,
+});
+
+export type InsertWaitlist = z.infer<typeof insertWaitlistSchema>;
+export type Waitlist = typeof waitlist.$inferSelect;
