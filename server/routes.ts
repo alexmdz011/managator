@@ -2766,7 +2766,7 @@ export async function registerRoutes(
 
   app.post("/api/documents", requireRole("manager", "superadmin"), async (req, res) => {
     try {
-      const { name, type, category, size, propertyId, url } = req.body;
+      const { name, type, category, size, propertyId, tenantId, unitId, assetId, parkingId, amenityId, vendorId, leaseId, url } = req.body;
       if (!name || !type || !size || !url) {
         return res.status(400).json({ error: "Missing required fields" });
       }
@@ -2776,6 +2776,13 @@ export async function registerRoutes(
         category: category || "Other",
         size,
         propertyId: propertyId ? parseInt(propertyId) : null,
+        tenantId: tenantId ? parseInt(tenantId) : null,
+        unitId: unitId ? parseInt(unitId) : null,
+        assetId: assetId ? parseInt(assetId) : null,
+        parkingId: parkingId ? parseInt(parkingId) : null,
+        amenityId: amenityId ? parseInt(amenityId) : null,
+        vendorId: vendorId ? parseInt(vendorId) : null,
+        leaseId: leaseId ? parseInt(leaseId) : null,
         url,
         uploadedById: req.session.userId!,
       });
