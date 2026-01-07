@@ -11,6 +11,7 @@ import crypto from "crypto";
 import type { User } from "@shared/schema";
 import { z } from "zod";
 import { sendPasswordResetEmail, sendInviteEmail, sendWaitlistConfirmationEmail, sendWaitlistNotificationToAdmin } from "./email";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 
 declare module "express-session" {
   interface SessionData {
@@ -248,6 +249,9 @@ export async function registerRoutes(
       },
     })
   );
+
+  // Register Object Storage routes
+  registerObjectStorageRoutes(app);
 
   // Auth Routes - Public registration removed; users must be created by admins
 

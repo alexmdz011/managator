@@ -87,15 +87,16 @@ export default function Documents() {
     },
   });
 
-  const uploadMutation = useMutation({
-    mutationFn: async (formData: FormData) => {
+  const saveDocumentMutation = useMutation({
+    mutationFn: async (data: { name: string; type: string; category: string; size: number; propertyId: string; url: string }) => {
       const response = await fetch("/api/documents", {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
       });
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.error || "Failed to upload document");
+        throw new Error(error.error || "Failed to save document");
       }
       return response.json();
     },
@@ -137,15 +138,47 @@ export default function Documents() {
     if (!selectedFile) return;
     
     setIsUploading(true);
-    const formData = new FormData();
-    formData.append("file", selectedFile);
-    formData.append("category", uploadCategory);
-    if (uploadPropertyId) {
-      formData.append("propertyId", uploadPropertyId);
-    }
     
     try {
-      await uploadMutation.mutateAsync(formData);
+      // Step 1: Request presigned URL from backend
+      const urlResponse = await fetch("/api/uploads/request-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: selectedFile.name,
+          size: selectedFile.size,
+          contentType: selectedFile.type || "application/octet-stream",
+        }),
+      });
+      
+      if (!urlResponse.ok) {
+        throw new Error("Failed to get upload URL");
+      }
+      
+      const { uploadURL, objectPath } = await urlResponse.json();
+      
+      // Step 2: Upload file directly to presigned URL
+      const uploadResponse = await fetch(uploadURL, {
+        method: "PUT",
+        body: selectedFile,
+        headers: { "Content-Type": selectedFile.type || "application/octet-stream" },
+      });
+      
+      if (!uploadResponse.ok) {
+        throw new Error("Failed to upload file to storage");
+      }
+      
+      // Step 3: Save document metadata to database
+      await saveDocumentMutation.mutateAsync({
+        name: selectedFile.name,
+        type: selectedFile.type || "application/octet-stream",
+        category: uploadCategory,
+        size: selectedFile.size,
+        propertyId: uploadPropertyId === "none" ? "" : uploadPropertyId,
+        url: objectPath,
+      });
+    } catch (error: any) {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
     } finally {
       setIsUploading(false);
     }
@@ -228,7 +261,7 @@ export default function Documents() {
                       <SelectValue placeholder="Select a property" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">No property</SelectItem>
+                      <SelectItem value="none">No property</SelectItem>
                       {properties.map((prop: any) => (
                         <SelectItem key={prop.id} value={String(prop.id)}>{prop.name}</SelectItem>
                       ))}
