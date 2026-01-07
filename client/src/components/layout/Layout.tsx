@@ -179,7 +179,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={cn("flex min-h-screen w-full bg-background text-foreground", isImpersonating && "pt-10")}>
-      <aside className={cn("fixed left-0 z-30 hidden w-[200px] flex-col glass-sidebar md:flex text-sidebar-foreground", isImpersonating ? "top-10 bottom-0" : "inset-y-0")}>
+      <aside className={cn("fixed left-0 z-30 hidden w-[160px] flex-col glass-sidebar md:flex text-sidebar-foreground", isImpersonating ? "top-10 bottom-0" : "inset-y-0")}>
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
           <Link href="/manager" className="flex items-center">
             <img 
@@ -257,7 +257,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content - Adjusted margin left to match new sidebar width */}
-      <main className="flex-1 md:ml-[200px] flex flex-col min-h-screen overflow-auto">
+      <main className="flex-1 md:ml-[160px] flex flex-col min-h-screen overflow-auto">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 glass-header px-6">
           <div className="relative flex-1 md:max-w-md">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
