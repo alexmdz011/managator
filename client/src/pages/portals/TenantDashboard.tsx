@@ -809,15 +809,10 @@ export default function TenantDashboard() {
           <div className="fixed inset-0 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
           <aside className="fixed inset-y-0 left-0 z-50 w-[200px] flex-col border-r border-sidebar-border glass-sidebar flex text-sidebar-foreground">
             <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
-              <img src={theme === 'dark' ? logoDark : logoLight} alt="Managator" className="h-7 w-auto mr-2" />
+              <img src={theme === 'dark' ? logoDark : logoLight} alt="Managator" className="h-7 w-auto mr-2 pt-[6px] pb-[6px] pl-[6px] pr-[6px] hover:opacity-80 transition-opacity" />
             </div>
             <ScrollArea className="flex-1 py-4">
               <nav className="space-y-1 px-3">
-                <div className="mb-4 px-2">
-                  <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                    Tenant Portal
-                  </span>
-                </div>
                 {navItems.map((item) => {
                   const isActive = location === item.href || (item.href !== "/tenant" && location.startsWith(item.href));
                   return (
@@ -846,15 +841,10 @@ export default function TenantDashboard() {
       {/* Desktop Sidebar */}
       <aside className={cn("fixed left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border glass-sidebar md:flex text-sidebar-foreground", isImpersonating ? "top-10 bottom-0" : "inset-y-0")}>
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
-          <img src={theme === 'dark' ? logoDark : logoLight} alt="Managator" className="h-7 w-auto mr-2" />
+          <img src={theme === 'dark' ? logoDark : logoLight} alt="Managator" className="h-7 w-auto mr-2 pt-[6px] pb-[6px] pl-[6px] pr-[6px] hover:opacity-80 transition-opacity" />
         </div>
         <ScrollArea className="flex-1 py-4">
           <nav className="space-y-1 px-3">
-            <div className="mb-4 px-2">
-              <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                Tenant Portal
-              </span>
-            </div>
             {navItems.map((item) => {
               const isActive = location === item.href || (item.href !== "/tenant" && location.startsWith(item.href));
               return (

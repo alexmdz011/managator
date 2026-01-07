@@ -66,6 +66,13 @@ export default function Documents() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadCategory, setUploadCategory] = useState("Other");
   const [uploadPropertyId, setUploadPropertyId] = useState<string>("");
+  const [uploadTenantId, setUploadTenantId] = useState<string>("");
+  const [uploadUnitId, setUploadUnitId] = useState<string>("");
+  const [uploadAssetId, setUploadAssetId] = useState<string>("");
+  const [uploadParkingId, setUploadParkingId] = useState<string>("");
+  const [uploadAmenityId, setUploadAmenityId] = useState<string>("");
+  const [uploadVendorId, setUploadVendorId] = useState<string>("");
+  const [uploadLeaseId, setUploadLeaseId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("all");
 
@@ -87,8 +94,85 @@ export default function Documents() {
     },
   });
 
+  const { data: tenants = [] } = useQuery<any[]>({
+    queryKey: ["tenants"],
+    queryFn: async () => {
+      const response = await fetch("/api/tenants");
+      if (!response.ok) return [];
+      return response.json();
+    },
+  });
+
+  const { data: units = [] } = useQuery<any[]>({
+    queryKey: ["units"],
+    queryFn: async () => {
+      const response = await fetch("/api/units");
+      if (!response.ok) return [];
+      return response.json();
+    },
+  });
+
+  const { data: assets = [] } = useQuery<any[]>({
+    queryKey: ["assets"],
+    queryFn: async () => {
+      const response = await fetch("/api/assets");
+      if (!response.ok) return [];
+      return response.json();
+    },
+  });
+
+  const { data: parkingSpaces = [] } = useQuery<any[]>({
+    queryKey: ["parking"],
+    queryFn: async () => {
+      const response = await fetch("/api/parking");
+      if (!response.ok) return [];
+      return response.json();
+    },
+  });
+
+  const { data: amenities = [] } = useQuery<any[]>({
+    queryKey: ["amenities"],
+    queryFn: async () => {
+      const response = await fetch("/api/amenities");
+      if (!response.ok) return [];
+      return response.json();
+    },
+  });
+
+  const { data: vendors = [] } = useQuery<any[]>({
+    queryKey: ["vendors"],
+    queryFn: async () => {
+      const response = await fetch("/api/vendors");
+      if (!response.ok) return [];
+      return response.json();
+    },
+  });
+
+  const { data: leases = [] } = useQuery<any[]>({
+    queryKey: ["leases"],
+    queryFn: async () => {
+      const response = await fetch("/api/leases");
+      if (!response.ok) return [];
+      return response.json();
+    },
+  });
+
   const saveDocumentMutation = useMutation({
-    mutationFn: async (data: { name: string; type: string; category: string; size: number; propertyId: string; url: string }) => {
+    mutationFn: async (data: { 
+      name: string; 
+      type: string; 
+      category: string; 
+      size: number; 
+      propertyId?: string; 
+      tenantId?: string;
+      unitId?: string;
+      assetId?: string;
+      parkingId?: string;
+      amenityId?: string;
+      vendorId?: string;
+      leaseId?: string;
+      url: string 
+    }) => {
       const response = await fetch("/api/documents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -107,6 +191,13 @@ export default function Documents() {
       setSelectedFile(null);
       setUploadCategory("Other");
       setUploadPropertyId("");
+      setUploadTenantId("");
+      setUploadUnitId("");
+      setUploadAssetId("");
+      setUploadParkingId("");
+      setUploadAmenityId("");
+      setUploadVendorId("");
+      setUploadLeaseId("");
     },
     onError: (error: Error) => {
       toast({ title: "Upload failed", description: error.message, variant: "destructive" });
@@ -174,7 +265,14 @@ export default function Documents() {
         type: selectedFile.type || "application/octet-stream",
         category: uploadCategory,
         size: selectedFile.size,
-        propertyId: uploadPropertyId === "none" ? "" : uploadPropertyId,
+        propertyId: uploadPropertyId && uploadPropertyId !== "none" ? uploadPropertyId : undefined,
+        tenantId: uploadTenantId && uploadTenantId !== "none" ? uploadTenantId : undefined,
+        unitId: uploadUnitId && uploadUnitId !== "none" ? uploadUnitId : undefined,
+        assetId: uploadAssetId && uploadAssetId !== "none" ? uploadAssetId : undefined,
+        parkingId: uploadParkingId && uploadParkingId !== "none" ? uploadParkingId : undefined,
+        amenityId: uploadAmenityId && uploadAmenityId !== "none" ? uploadAmenityId : undefined,
+        vendorId: uploadVendorId && uploadVendorId !== "none" ? uploadVendorId : undefined,
+        leaseId: uploadLeaseId && uploadLeaseId !== "none" ? uploadLeaseId : undefined,
         url: objectPath,
       });
     } catch (error: any) {
@@ -205,7 +303,7 @@ export default function Documents() {
                 Upload Document
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Upload Document</DialogTitle>
                 <DialogDescription>
@@ -255,18 +353,121 @@ export default function Documents() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Property (Optional)</Label>
-                  <Select value={uploadPropertyId} onValueChange={setUploadPropertyId}>
-                    <SelectTrigger data-testid="select-property">
-                      <SelectValue placeholder="Select a property" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">No property</SelectItem>
-                      {properties.map((prop: any) => (
-                        <SelectItem key={prop.id} value={String(prop.id)}>{prop.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label className="text-muted-foreground text-xs uppercase tracking-wide">Link to (Optional)</Label>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Property</Label>
+                    <Select value={uploadPropertyId} onValueChange={setUploadPropertyId}>
+                      <SelectTrigger data-testid="select-property">
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {properties.map((prop: any) => (
+                          <SelectItem key={prop.id} value={String(prop.id)}>{prop.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Tenant</Label>
+                    <Select value={uploadTenantId} onValueChange={setUploadTenantId}>
+                      <SelectTrigger data-testid="select-tenant">
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {tenants.map((tenant: any) => (
+                          <SelectItem key={tenant.id} value={String(tenant.id)}>{tenant.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Unit</Label>
+                    <Select value={uploadUnitId} onValueChange={setUploadUnitId}>
+                      <SelectTrigger data-testid="select-unit">
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {units.map((unit: any) => (
+                          <SelectItem key={unit.id} value={String(unit.id)}>{unit.number} - {unit.propertyName || 'Unknown'}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Asset</Label>
+                    <Select value={uploadAssetId} onValueChange={setUploadAssetId}>
+                      <SelectTrigger data-testid="select-asset">
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {assets.map((asset: any) => (
+                          <SelectItem key={asset.id} value={String(asset.id)}>{asset.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Parking</Label>
+                    <Select value={uploadParkingId} onValueChange={setUploadParkingId}>
+                      <SelectTrigger data-testid="select-parking">
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {parkingSpaces.map((space: any) => (
+                          <SelectItem key={space.id} value={String(space.id)}>{space.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Amenity</Label>
+                    <Select value={uploadAmenityId} onValueChange={setUploadAmenityId}>
+                      <SelectTrigger data-testid="select-amenity">
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {amenities.map((amenity: any) => (
+                          <SelectItem key={amenity.id} value={String(amenity.id)}>{amenity.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Vendor</Label>
+                    <Select value={uploadVendorId} onValueChange={setUploadVendorId}>
+                      <SelectTrigger data-testid="select-vendor">
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {vendors.map((vendor: any) => (
+                          <SelectItem key={vendor.id} value={String(vendor.id)}>{vendor.companyName || vendor.contactName}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Lease</Label>
+                    <Select value={uploadLeaseId} onValueChange={setUploadLeaseId}>
+                      <SelectTrigger data-testid="select-lease">
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {leases.map((lease: any) => (
+                          <SelectItem key={lease.id} value={String(lease.id)}>{lease.tenantName || `Lease #${lease.id}`}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </div>
               <DialogFooter>
