@@ -13,7 +13,7 @@ export default function AIAssistant() {
     {
       id: 1,
       role: "assistant",
-      content: "Hello! I'm your Managator AI assistant. I can help you analyze property performance, draft lease agreements, or schedule maintenance. How can I assist you today?",
+      content: "Hello! I'm your Managator AI agent. I can help you analyze property performance, draft lease agreements, or schedule maintenance. How can I assist you today?",
       time: "Just now"
     }
   ]);
@@ -40,7 +40,7 @@ export default function AIAssistant() {
         {
           id: prev.length + 2,
           role: "assistant",
-          content: "I've received your request. As an AI assistant, I can help process that information for your property portfolio.",
+          content: "I've received your request. As an AI agent, I can help process that information for your property portfolio.",
           time: "Just now"
         }
       ]);

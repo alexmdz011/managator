@@ -2736,6 +2736,61 @@ export async function registerRoutes(
     }
   });
 
+  // Documents (file uploads stored with metadata)
+  app.get("/api/documents", requireAuth, async (req, res) => {
+    try {
+      const docs = await storage.getDocuments();
+      const properties = await storage.getProperties();
+      const users = await Promise.all(
+        [...new Set(docs.map(d => d.uploadedById))].map(id => storage.getUser(id))
+      );
+      
+      const enrichedDocs = docs.map(doc => {
+        const property = properties.find(p => p.id === doc.propertyId);
+        const user = users.find(u => u?.id === doc.uploadedById);
+        return {
+          ...doc,
+          propertyName: property?.name || null,
+          uploadedByName: user ? `${user.firstName} ${user.lastName}` : "Unknown",
+        };
+      });
+      res.json(enrichedDocs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch documents" });
+    }
+  });
+
+  app.post("/api/documents", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const { name, type, category, size, propertyId, url } = req.body;
+      if (!name || !type || !size || !url) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+      const doc = await storage.createDocument({
+        name,
+        type,
+        category: category || "Other",
+        size,
+        propertyId: propertyId ? parseInt(propertyId) : null,
+        url,
+        uploadedById: req.session.userId!,
+      });
+      res.status(201).json(doc);
+    } catch (error) {
+      console.error("Document upload error:", error);
+      res.status(500).json({ error: "Failed to create document" });
+    }
+  });
+
+  app.delete("/api/documents/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      await storage.deleteDocument(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete document" });
+    }
+  });
+
   // ========== SUPERADMIN ROUTES ==========
 
   // Systems CRUD
