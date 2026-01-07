@@ -300,7 +300,7 @@ export default function OwnerDashboard() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-40 md:hidden">
           <div className="fixed inset-0 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
-          <aside className="fixed inset-y-0 left-0 z-50 w-[200px] flex-col border-r border-sidebar-border glass-sidebar flex text-sidebar-foreground">
+          <aside className="fixed inset-y-0 left-0 z-50 w-[160px] flex-col border-r border-sidebar-border glass-sidebar flex text-sidebar-foreground">
             <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
               <img src={theme === 'dark' ? logoDark : logoLight} alt="Managator" className="h-7 w-auto mr-2" />
             </div>
@@ -337,7 +337,7 @@ export default function OwnerDashboard() {
       )}
 
       {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[200px] flex-col border-r border-sidebar-border glass-sidebar md:flex text-sidebar-foreground">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[160px] flex-col border-r border-sidebar-border glass-sidebar md:flex text-sidebar-foreground">
         <div className="flex h-16 items-center px-4 border-b border-sidebar-border">
           <img src={theme === 'dark' ? logoDark : logoLight} alt="Managator" className="h-7 w-auto mr-2" />
         </div>
@@ -370,7 +370,7 @@ export default function OwnerDashboard() {
         </ScrollArea>
       </aside>
 
-      <main className="flex-1 md:ml-[200px] flex flex-col min-h-screen">
+      <main className="flex-1 md:ml-[160px] flex flex-col min-h-screen">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-4 md:px-6 shadow-sm">
           <Button
             variant="ghost"
