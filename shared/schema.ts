@@ -1528,6 +1528,38 @@ export const inviteTokensRelations = relations(inviteTokens, ({ one }) => ({
   }),
 }));
 
+// Documents - File storage for property management
+export const documents = pgTable("documents", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  type: text("type").notNull(),
+  category: text("category").notNull().default("Other"),
+  size: integer("size").notNull(),
+  propertyId: integer("property_id").references(() => properties.id),
+  url: text("url").notNull(),
+  uploadedById: integer("uploaded_by_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertDocumentSchema = createInsertSchema(documents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDocument = z.infer<typeof insertDocumentSchema>;
+export type Document = typeof documents.$inferSelect;
+
+export const documentsRelations = relations(documents, ({ one }) => ({
+  property: one(properties, {
+    fields: [documents.propertyId],
+    references: [properties.id],
+  }),
+  uploadedBy: one(users, {
+    fields: [documents.uploadedById],
+    references: [users.id],
+  }),
+}));
+
 // Waitlist - Early Access Signups
 export const waitlist = pgTable("waitlist", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),

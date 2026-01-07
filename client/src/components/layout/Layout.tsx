@@ -66,7 +66,7 @@ const SIDEBAR_COLLAPSED_KEY = "sidebar-collapsed-groups";
 
 const standaloneItems = [
   { title: "Dashboard", href: "/manager", icon: LayoutDashboard },
-  { title: "AI Assistant", href: "/manager/ai", icon: Sparkles },
+  { title: "AI Agent", href: "/manager/ai", icon: Sparkles },
 ];
 
 const navItems = [
@@ -120,7 +120,7 @@ const navItems = [
   {
     title: "Data",
     items: [
-      { title: "Files", href: "/manager/files", icon: FolderOpen },
+      { title: "Documents", href: "/manager/documents", icon: FolderOpen },
       { title: "Reports", href: "/manager/reports", icon: PieChart },
     ],
   }
