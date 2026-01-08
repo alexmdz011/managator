@@ -134,6 +134,7 @@ function Router() {
       {/* Public Routes */}
       <Route path="/login" component={Login} />
       <Route path="/waitlist" component={Waitlist} />
+      <Route path="/api-docs" component={ApiDocs} />
       <Route path="/apply/:shareToken" component={PublicApplicationForm} />
       <Route path="/book" component={PublicBooking} />
       <Route path="/invite/:token" component={AcceptInvite} />
@@ -294,12 +295,6 @@ function Router() {
           <Reports />
         </ProtectedRoute>
       </Route>
-      <Route path="/manager/api-docs">
-        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
-          <ApiDocs />
-        </ProtectedRoute>
-      </Route>
-
       {/* Owner Portal */}
       <Route path="/owner">
         <ProtectedRoute allowedRoles={["owner", "superadmin"]}>
