@@ -311,6 +311,98 @@ Content-Type: application/json
 
         <Card>
           <CardHeader>
+            <CardTitle>Role-Based Access</CardTitle>
+            <CardDescription>What each user type can access via the API</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Tabs defaultValue="superadmin" className="w-full">
+              <TabsList className="w-full justify-start h-auto flex-wrap gap-1 bg-transparent p-0 mb-4">
+                <TabsTrigger value="superadmin" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">SuperAdmin</TabsTrigger>
+                <TabsTrigger value="manager" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Manager</TabsTrigger>
+                <TabsTrigger value="owner" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Owner</TabsTrigger>
+                <TabsTrigger value="vendor" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Vendor</TabsTrigger>
+                <TabsTrigger value="tenant" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Tenant</TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="superadmin" className="space-y-3 mt-0">
+                <div className="p-4 border rounded-lg space-y-3">
+                  <h4 className="font-medium">SuperAdmin Access</h4>
+                  <p className="text-sm text-muted-foreground">Full platform access including system administration.</p>
+                  <div className="space-y-2">
+                    <div><span className="font-medium text-sm">Full Access:</span> <span className="text-sm text-muted-foreground">All endpoints across all resources</span></div>
+                    <div><span className="font-medium text-sm">System Admin:</span> <span className="text-sm text-muted-foreground">/api/superadmin/* (systems, packages, impersonation)</span></div>
+                    <div><span className="font-medium text-sm">User Management:</span> <span className="text-sm text-muted-foreground">/api/admin/users (create, update, delete users)</span></div>
+                    <div><span className="font-medium text-sm">All CRUD:</span> <span className="text-sm text-muted-foreground">Properties, Units, Tenants, Leases, Maintenance, Vendors, etc.</span></div>
+                  </div>
+                </div>
+              </TabsContent>
+              
+              <TabsContent value="manager" className="space-y-3 mt-0">
+                <div className="p-4 border rounded-lg space-y-3">
+                  <h4 className="font-medium">Manager Access</h4>
+                  <p className="text-sm text-muted-foreground">Full property management capabilities.</p>
+                  <div className="space-y-2">
+                    <div><span className="font-medium text-sm">Full CRUD:</span> <span className="text-sm text-muted-foreground">Properties, Units, Tenants, Leases, Maintenance, Vendors, Amenities, Parking, Assets</span></div>
+                    <div><span className="font-medium text-sm">Inspections:</span> <span className="text-sm text-muted-foreground">Create, update, and manage property inspections</span></div>
+                    <div><span className="font-medium text-sm">Violations/Complaints:</span> <span className="text-sm text-muted-foreground">Full management of violations and complaints</span></div>
+                    <div><span className="font-medium text-sm">Financials:</span> <span className="text-sm text-muted-foreground">Payments, Expenses, Reports</span></div>
+                    <div><span className="font-medium text-sm">Documents:</span> <span className="text-sm text-muted-foreground">Upload and manage all documents</span></div>
+                    <div><span className="font-medium text-sm">Tasks:</span> <span className="text-sm text-muted-foreground">Create and manage tasks</span></div>
+                  </div>
+                </div>
+              </TabsContent>
+              
+              <TabsContent value="owner" className="space-y-3 mt-0">
+                <div className="p-4 border rounded-lg space-y-3">
+                  <h4 className="font-medium">Owner Access</h4>
+                  <p className="text-sm text-muted-foreground">Read-only access to properties and financial data.</p>
+                  <div className="space-y-2">
+                    <div><span className="font-medium text-sm">Read Access:</span> <span className="text-sm text-muted-foreground">Properties, Units, Leases assigned to them</span></div>
+                    <div><span className="font-medium text-sm">Financials:</span> <span className="text-sm text-muted-foreground">View payments and expenses for their properties</span></div>
+                    <div><span className="font-medium text-sm">Maintenance:</span> <span className="text-sm text-muted-foreground">View maintenance requests for their properties</span></div>
+                    <div><span className="font-medium text-sm">Documents:</span> <span className="text-sm text-muted-foreground">View documents related to their properties</span></div>
+                    <div><span className="font-medium text-sm">Reports:</span> <span className="text-sm text-muted-foreground">View financial reports and analytics</span></div>
+                  </div>
+                </div>
+              </TabsContent>
+              
+              <TabsContent value="vendor" className="space-y-3 mt-0">
+                <div className="p-4 border rounded-lg space-y-3">
+                  <h4 className="font-medium">Vendor Access</h4>
+                  <p className="text-sm text-muted-foreground">Limited access to assigned work orders.</p>
+                  <div className="space-y-2">
+                    <div><span className="font-medium text-sm">Vendor Portal:</span></div>
+                    <div className="ml-4 text-sm text-muted-foreground">GET /api/vendor-portal/my-info - View own vendor profile</div>
+                    <div className="ml-4 text-sm text-muted-foreground">GET /api/vendor-portal/my-work-orders - View assigned work orders</div>
+                    <div className="ml-4 text-sm text-muted-foreground">PUT /api/vendor-portal/work-orders/:id/status - Update work order status</div>
+                    <div><span className="font-medium text-sm">Notes:</span> <span className="text-sm text-muted-foreground">Can only see maintenance requests assigned to them</span></div>
+                  </div>
+                </div>
+              </TabsContent>
+              
+              <TabsContent value="tenant" className="space-y-3 mt-0">
+                <div className="p-4 border rounded-lg space-y-3">
+                  <h4 className="font-medium">Tenant Access</h4>
+                  <p className="text-sm text-muted-foreground">Access to their own unit, lease, and maintenance requests.</p>
+                  <div className="space-y-2">
+                    <div><span className="font-medium text-sm">Tenant Portal:</span></div>
+                    <div className="ml-4 text-sm text-muted-foreground">GET /api/tenant-portal/my-info - View own tenant profile</div>
+                    <div className="ml-4 text-sm text-muted-foreground">GET /api/tenant-portal/my-unit - View assigned unit details</div>
+                    <div className="ml-4 text-sm text-muted-foreground">GET /api/tenant-portal/my-maintenance - View own maintenance requests</div>
+                    <div className="ml-4 text-sm text-muted-foreground">POST /api/tenant-portal/maintenance - Submit new maintenance request</div>
+                    <div className="ml-4 text-sm text-muted-foreground">GET /api/tenant-portal/my-payments - View payment history</div>
+                    <div className="ml-4 text-sm text-muted-foreground">GET /api/tenant-portal/announcements - View announcements</div>
+                    <div><span className="font-medium text-sm">Complaints:</span> <span className="text-sm text-muted-foreground">POST /api/complaints - Submit complaints</span></div>
+                    <div><span className="font-medium text-sm">Terminations:</span> <span className="text-sm text-muted-foreground">POST /api/terminations - Request lease termination</span></div>
+                  </div>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>Endpoints</CardTitle>
             <CardDescription>All available API endpoints grouped by resource</CardDescription>
           </CardHeader>
