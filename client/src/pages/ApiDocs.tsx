@@ -1,11 +1,14 @@
-import Layout from "@/components/layout/Layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Code, Copy, Check } from "lucide-react";
+import { Code, Copy, Check, Moon, Sun, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
+import { useTheme } from "@/components/theme-provider";
+import { Link } from "wouter";
+import logoDark from "@/assets/logo-website.png";
+import logoLight from "@/assets/logo-website-light.png";
 
 interface Endpoint {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -228,14 +231,36 @@ function EndpointCard({ endpoint }: { endpoint: Endpoint }) {
 
 export default function ApiDocs() {
   const categories = Object.keys(endpoints);
+  const { theme, setTheme } = useTheme();
 
   return (
-    <Layout>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">API Documentation</h1>
-          <p className="text-muted-foreground text-sm">REST API endpoints for mobile app integration</p>
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b bg-background/95 backdrop-blur px-6">
+        <Link href="/login" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="h-4 w-4" />
+          <span className="text-sm">Back to Login</span>
+        </Link>
+        <div className="flex-1 flex justify-center">
+          <img 
+            src={theme === 'dark' ? logoDark : logoLight} 
+            alt="Managator" 
+            className="h-7 w-auto"
+          />
         </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+        >
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </Button>
+      </header>
+      <main className="container max-w-5xl mx-auto py-8 px-4">
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">API Documentation</h1>
+            <p className="text-muted-foreground text-sm">REST API endpoints for mobile app integration</p>
+          </div>
 
         <Card>
           <CardHeader>
@@ -314,7 +339,8 @@ Content-Type: application/json
             </Tabs>
           </CardContent>
         </Card>
-      </div>
-    </Layout>
+        </div>
+      </main>
+    </div>
   );
 }
