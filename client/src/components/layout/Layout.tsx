@@ -25,6 +25,7 @@ import {
   Receipt,
   FolderOpen,
   PieChart,
+  Code,
   Settings,
   ChevronDown,
   ChevronRight,
@@ -122,6 +123,7 @@ const navItems = [
     items: [
       { title: "Documents", href: "/manager/documents", icon: FolderOpen },
       { title: "Reports", href: "/manager/reports", icon: PieChart },
+      { title: "API Docs", href: "/manager/api-docs", icon: Code },
     ],
   }
 ];

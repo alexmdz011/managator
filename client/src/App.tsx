@@ -45,6 +45,7 @@ import Payments from "@/pages/Payments";
 import Expenses from "@/pages/Expenses";
 import Documents from "@/pages/Documents";
 import Reports from "@/pages/Reports";
+import ApiDocs from "@/pages/ApiDocs";
 
 // Portal Dashboards
 import OwnerDashboard from "@/pages/portals/OwnerDashboard";
@@ -291,6 +292,11 @@ function Router() {
       <Route path="/manager/reports">
         <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
           <Reports />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/api-docs">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <ApiDocs />
         </ProtectedRoute>
       </Route>
 
