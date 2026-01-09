@@ -544,52 +544,187 @@ export async function registerRoutes(
         return res.status(500).json({ error: "OpenAI API key not configured" });
       }
 
-      // Fetch user's data context (only summary, not full records)
+      // Fetch user's data context (comprehensive but summarized)
       let dataContext = "";
       try {
         const user = await storage.getUser(userId);
         const userName = user ? `${user.firstName} ${user.lastName}` : "User";
         
         if (userRole === "manager" || userRole === "superadmin") {
-          const properties = await storage.getProperties();
-          const units = await storage.getUnits();
-          const tenants = await storage.getTenants();
-          const leases = await storage.getLeases();
-          const maintenanceRequests = await storage.getMaintenanceRequests();
+          const [properties, units, tenants, leases, maintenanceRequests, vendors, amenities, parkingSpaces, assets, documents, announcements, complaints, violations, inspections, tasks, payments, expenses] = await Promise.all([
+            storage.getProperties(),
+            storage.getUnits(),
+            storage.getTenants(),
+            storage.getLeases(),
+            storage.getMaintenanceRequests(),
+            storage.getVendors(),
+            storage.getAmenities(),
+            storage.getParkingSpaces(),
+            storage.getAssets(),
+            storage.getDocuments(),
+            storage.getAnnouncements(),
+            storage.getComplaints(),
+            storage.getViolations(),
+            storage.getInspections(),
+            storage.getTasks(),
+            storage.getPayments(),
+            storage.getExpenses(),
+          ]);
           
           const activeLeases = leases.filter((l: any) => l.status === "Active").length;
           const pendingMaintenance = maintenanceRequests.filter((m: any) => m.status === "New" || m.status === "Assigned").length;
           const occupiedUnits = units.filter((u: any) => u.status === "Occupied").length;
+          const activeVendors = vendors.filter((v: any) => v.status === "Active").length;
+          const openComplaints = complaints.filter((c: any) => c.status !== "Resolved").length;
+          const openViolations = violations.filter((v: any) => v.status === "Open").length;
+          const pendingTasks = tasks.filter((t: any) => t.status !== "Completed").length;
           
           dataContext = `
 CURRENT USER: ${userName} (${userRole})
 
-PORTFOLIO SUMMARY (as of today):
+=== PORTFOLIO SUMMARY ===
 - Properties: ${properties.length} total
 - Units: ${units.length} total (${occupiedUnits} occupied, ${units.length - occupiedUnits} vacant)
 - Tenants: ${tenants.length} total
 - Active Leases: ${activeLeases}
 - Pending Maintenance: ${pendingMaintenance} requests
+- Active Vendors: ${activeVendors}
+- Amenities: ${amenities.length}
+- Parking Spaces: ${parkingSpaces.length}
+- Assets: ${assets.length}
+- Documents: ${documents.length}
+- Open Complaints: ${openComplaints}
+- Open Violations: ${openViolations}
+- Pending Tasks: ${pendingTasks}
 
-PROPERTIES LIST:
-${properties.slice(0, 10).map((p: any) => `- ${p.name}: ${p.address}, ${p.city}, ${p.state} (${p.units || 0} units)`).join("\n")}
-${properties.length > 10 ? `... and ${properties.length - 10} more` : ""}
+=== PROPERTIES ===
+${properties.map((p: any) => `- ${p.name} (ID:${p.id}): ${p.address}, ${p.city}, ${p.state} ${p.zip} - ${p.units || 0} units, Status: ${p.status}`).join("\n")}
 
-RECENT MAINTENANCE:
-${maintenanceRequests.slice(0, 5).map((m: any) => `- ${m.title} (${m.status}, ${m.priority} priority)`).join("\n")}
-${maintenanceRequests.length > 5 ? `... and ${maintenanceRequests.length - 5} more` : ""}`;
+=== UNITS ===
+${units.slice(0, 20).map((u: any) => `- Unit ${u.number} (ID:${u.id}): Property ID ${u.propertyId}, ${u.status}, ${u.sqft || 'N/A'} sqft, Rent: $${u.rent || 'N/A'}/mo`).join("\n")}
+${units.length > 20 ? `... and ${units.length - 20} more units` : ""}
+
+=== TENANTS ===
+${tenants.slice(0, 15).map((t: any) => `- ${t.name} (ID:${t.id}): ${t.email}, ${t.property} - ${t.unit}, Lease: ${t.leaseStart} to ${t.leaseEnd}, Status: ${t.status}, Balance: $${t.balance || 0}`).join("\n")}
+${tenants.length > 15 ? `... and ${tenants.length - 15} more tenants` : ""}
+
+=== ACTIVE LEASES ===
+${leases.filter((l: any) => l.status === "Active").slice(0, 10).map((l: any) => `- Lease ID:${l.id}: Unit ID ${l.unitId}, Tenant ID ${l.tenantId}, ${l.startDate} to ${l.endDate}, Rent: $${l.rentAmount}/mo`).join("\n")}
+${leases.length > 10 ? `... and more leases` : ""}
+
+=== MAINTENANCE REQUESTS ===
+${maintenanceRequests.slice(0, 10).map((m: any) => `- ${m.title} (ID:${m.id}): ${m.status}, ${m.priority} priority, Property ID ${m.propertyId}${m.vendorId ? `, Vendor ID ${m.vendorId}` : ""}`).join("\n")}
+${maintenanceRequests.length > 10 ? `... and ${maintenanceRequests.length - 10} more requests` : ""}
+
+=== VENDORS ===
+${vendors.map((v: any) => `- ${v.companyName} (ID:${v.id}): ${v.contactName || 'N/A'}, ${v.email}, Services: ${v.serviceTypes?.join(", ") || 'N/A'}, Rate: $${v.hourlyRate || 'N/A'}/hr, Status: ${v.status}`).join("\n")}
+
+=== AMENITIES ===
+${amenities.map((a: any) => `- ${a.name} (ID:${a.id}): ${a.location || 'N/A'}, Hours: ${a.openHours || 'N/A'}, Booking Required: ${a.requiresBooking ? 'Yes' : 'No'}, Status: ${a.isActive ? 'Active' : 'Inactive'}`).join("\n")}
+
+=== PARKING SPACES ===
+${parkingSpaces.slice(0, 15).map((p: any) => `- ${p.label} (ID:${p.id}): Property ID ${p.propertyId}, Type: ${p.type}, EV Charger: ${p.hasEvCharger ? 'Yes' : 'No'}, Status: ${p.status}`).join("\n")}
+${parkingSpaces.length > 15 ? `... and ${parkingSpaces.length - 15} more spaces` : ""}
+
+=== ASSETS ===
+${assets.slice(0, 10).map((a: any) => `- ${a.name} (ID:${a.id}): ${a.category}, Property ID ${a.propertyId}, Condition: ${a.condition}, Status: ${a.status}`).join("\n")}
+${assets.length > 10 ? `... and ${assets.length - 10} more assets` : ""}
+
+=== RECENT ANNOUNCEMENTS ===
+${announcements.slice(0, 5).map((a: any) => `- ${a.title} (ID:${a.id}): Target: ${a.targetType}, Status: ${a.status}`).join("\n")}
+
+=== COMPLAINTS ===
+${complaints.slice(0, 5).map((c: any) => `- ${c.category} (ID:${c.id}): ${c.priority} priority, Status: ${c.status}`).join("\n")}
+${complaints.length > 5 ? `... and ${complaints.length - 5} more complaints` : ""}
+
+=== VIOLATIONS ===
+${violations.slice(0, 5).map((v: any) => `- ${v.title} (ID:${v.id}): Property ID ${v.propertyId}, Status: ${v.status}`).join("\n")}
+${violations.length > 5 ? `... and ${violations.length - 5} more violations` : ""}
+
+=== TASKS ===
+${tasks.filter((t: any) => t.status !== "Completed").slice(0, 10).map((t: any) => `- ${t.title} (ID:${t.id}): ${t.priority} priority, Due: ${t.dueDate || 'N/A'}, Status: ${t.status}`).join("\n")}
+
+=== FINANCIAL SUMMARY ===
+- Total Payments Received: ${payments.length} payments
+- Total Expenses Recorded: ${expenses.length} expenses`;
+
         } else if (userRole === "tenant") {
+          const allTenants = await storage.getTenants();
+          const tenant = allTenants.find((t: any) => t.userId === userId);
+          const allMaintenance = await storage.getMaintenanceRequests();
+          const myMaintenance = tenant ? allMaintenance.filter((m: any) => m.tenantId === tenant.id || (m.unitId && tenant.unit)) : [];
+          const myAnnouncements = await storage.getAnnouncements();
+          const activeAnnouncements = myAnnouncements.filter((a: any) => a.status === "Active");
+          
           dataContext = `
 CURRENT USER: ${userName} (Tenant)
-Note: As a tenant, you have access to your own unit, lease, and maintenance request information.`;
+Note: You can only see your own information. Other users' data is not accessible.
+
+YOUR INFORMATION:
+${tenant ? `- Name: ${tenant.name}
+- Property: ${tenant.property}
+- Unit: ${tenant.unit}
+- Lease Period: ${tenant.leaseStart} to ${tenant.leaseEnd}
+- Status: ${tenant.status}
+- Current Balance: $${tenant.balance || 0}` : "Tenant profile not found"}
+
+YOUR MAINTENANCE REQUESTS:
+${myMaintenance.slice(0, 5).map((m: any) => `- ${m.title}: ${m.status}, ${m.priority} priority`).join("\n") || "No maintenance requests"}
+
+ANNOUNCEMENTS FOR YOU:
+${activeAnnouncements.slice(0, 5).map((a: any) => `- ${a.title}`).join("\n") || "No announcements"}`;
+
         } else if (userRole === "vendor") {
+          const allVendors = await storage.getVendors();
+          const vendor = allVendors.find((v: any) => v.userId === userId);
+          const allMaintenance = await storage.getMaintenanceRequests();
+          const assignedToMe = vendor ? allMaintenance.filter((m: any) => m.vendorId === vendor.id) : [];
+          
           dataContext = `
 CURRENT USER: ${userName} (Vendor)
-Note: As a vendor, you have access to your assigned work orders.`;
+Note: You can only see work orders assigned to you. Other data is not accessible.
+
+YOUR COMPANY INFO:
+${vendor ? `- Company: ${vendor.companyName}
+- Contact: ${vendor.contactName}
+- Services: ${vendor.serviceTypes?.join(", ") || 'N/A'}
+- Hourly Rate: $${vendor.hourlyRate || 'N/A'}
+- Status: ${vendor.status}` : "Vendor profile not found"}
+
+YOUR ASSIGNED WORK ORDERS (${assignedToMe.length} total):
+${assignedToMe.map((m: any) => `- ${m.title} (ID:${m.id}): ${m.status}, ${m.priority} priority`).join("\n") || "No work orders assigned"}`;
+
         } else if (userRole === "owner") {
+          const allProperties = await storage.getProperties();
+          const myProperties = allProperties.filter((p: any) => p.ownerId === userId);
+          const propertyIds = myProperties.map((p: any) => p.id);
+          const allUnits = await storage.getUnits();
+          const myUnits = allUnits.filter((u: any) => propertyIds.includes(u.propertyId));
+          const allMaintenance = await storage.getMaintenanceRequests();
+          const myMaintenance = allMaintenance.filter((m: any) => propertyIds.includes(m.propertyId));
+          const allPayments = await storage.getPayments();
+          const myPayments = allPayments.filter((p: any) => propertyIds.includes(p.propertyId));
+          const allExpenses = await storage.getExpenses();
+          const myExpenses = allExpenses.filter((e: any) => propertyIds.includes(e.propertyId));
+          
           dataContext = `
 CURRENT USER: ${userName} (Property Owner)
-Note: As an owner, you have read-only access to your properties' performance data.`;
+Note: You can only see data for properties you own. Other properties are not accessible.
+
+YOUR PROPERTIES (${myProperties.length} total):
+${myProperties.map((p: any) => `- ${p.name}: ${p.address}, ${p.city}, ${p.state} - ${p.units || 0} units, Status: ${p.status}`).join("\n") || "No properties assigned"}
+
+YOUR UNITS SUMMARY:
+- Total Units: ${myUnits.length}
+- Occupied: ${myUnits.filter((u: any) => u.status === "Occupied").length}
+- Vacant: ${myUnits.filter((u: any) => u.status === "Vacant").length}
+
+MAINTENANCE ON YOUR PROPERTIES (${myMaintenance.length} total):
+${myMaintenance.slice(0, 10).map((m: any) => `- ${m.title}: ${m.status}, ${m.priority} priority`).join("\n") || "No maintenance requests"}
+
+FINANCIAL SUMMARY:
+- Payments received: ${myPayments.length}
+- Expenses recorded: ${myExpenses.length}`;
         }
       } catch (err) {
         console.error("Error fetching data context:", err);
@@ -637,6 +772,77 @@ Be concise, professional, and helpful. Reference the actual data above when answ
         return res.status(500).json({ error: "Invalid OpenAI API key" });
       }
       res.status(500).json({ error: "Failed to get AI response" });
+    }
+  });
+
+  // AI Chat Sessions CRUD
+  app.get("/api/ai/sessions", requireAuth, async (req, res) => {
+    try {
+      const sessions = await storage.getAiChatSessions(req.session.userId!);
+      res.json(sessions);
+    } catch (error) {
+      console.error("Error getting chat sessions:", error);
+      res.status(500).json({ error: "Failed to get chat sessions" });
+    }
+  });
+
+  app.get("/api/ai/sessions/:id", requireAuth, async (req, res) => {
+    try {
+      const session = await storage.getAiChatSession(parseInt(req.params.id));
+      if (!session || session.userId !== req.session.userId) {
+        return res.status(404).json({ error: "Session not found" });
+      }
+      res.json(session);
+    } catch (error) {
+      console.error("Error getting chat session:", error);
+      res.status(500).json({ error: "Failed to get chat session" });
+    }
+  });
+
+  app.post("/api/ai/sessions", requireAuth, async (req, res) => {
+    try {
+      const { title, messages } = req.body;
+      const session = await storage.createAiChatSession({
+        userId: req.session.userId!,
+        title: title || "New Chat",
+        messages: messages || "[]",
+      });
+      res.json(session);
+    } catch (error) {
+      console.error("Error creating chat session:", error);
+      res.status(500).json({ error: "Failed to create chat session" });
+    }
+  });
+
+  app.put("/api/ai/sessions/:id", requireAuth, async (req, res) => {
+    try {
+      const session = await storage.getAiChatSession(parseInt(req.params.id));
+      if (!session || session.userId !== req.session.userId) {
+        return res.status(404).json({ error: "Session not found" });
+      }
+      const { title, messages } = req.body;
+      const updated = await storage.updateAiChatSession(parseInt(req.params.id), {
+        title,
+        messages,
+      });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating chat session:", error);
+      res.status(500).json({ error: "Failed to update chat session" });
+    }
+  });
+
+  app.delete("/api/ai/sessions/:id", requireAuth, async (req, res) => {
+    try {
+      const session = await storage.getAiChatSession(parseInt(req.params.id));
+      if (!session || session.userId !== req.session.userId) {
+        return res.status(404).json({ error: "Session not found" });
+      }
+      await storage.deleteAiChatSession(parseInt(req.params.id));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting chat session:", error);
+      res.status(500).json({ error: "Failed to delete chat session" });
     }
   });
 
