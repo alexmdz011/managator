@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages, subscriptionPackages, waitlist, documents,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages, subscriptionPackages, waitlist, documents, aiChatSessions,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -42,7 +42,8 @@ import {
   type Message, type InsertMessage,
   type SubscriptionPackage, type InsertSubscriptionPackage,
   type Waitlist, type InsertWaitlist,
-  type Document, type InsertDocument
+  type Document, type InsertDocument,
+  type AiChatSession, type InsertAiChatSession
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gt, or, ilike, isNull } from "drizzle-orm";
@@ -380,6 +381,13 @@ export interface IStorage {
   getDocumentsByProperty(propertyId: number): Promise<Document[]>;
   createDocument(document: InsertDocument): Promise<Document>;
   deleteDocument(id: number): Promise<void>;
+
+  // AI Chat Sessions
+  getAiChatSessions(userId: number): Promise<AiChatSession[]>;
+  getAiChatSession(id: number): Promise<AiChatSession | undefined>;
+  createAiChatSession(session: InsertAiChatSession): Promise<AiChatSession>;
+  updateAiChatSession(id: number, updates: Partial<InsertAiChatSession>): Promise<AiChatSession | undefined>;
+  deleteAiChatSession(id: number): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -1838,6 +1846,35 @@ export class DatabaseStorage implements IStorage {
 
   async deleteDocument(id: number): Promise<void> {
     await db.delete(documents).where(eq(documents.id, id));
+  }
+
+  // AI Chat Sessions
+  async getAiChatSessions(userId: number): Promise<AiChatSession[]> {
+    return await db.select().from(aiChatSessions)
+      .where(eq(aiChatSessions.userId, userId))
+      .orderBy(aiChatSessions.updatedAt);
+  }
+
+  async getAiChatSession(id: number): Promise<AiChatSession | undefined> {
+    const [session] = await db.select().from(aiChatSessions).where(eq(aiChatSessions.id, id));
+    return session || undefined;
+  }
+
+  async createAiChatSession(session: InsertAiChatSession): Promise<AiChatSession> {
+    const [created] = await db.insert(aiChatSessions).values(session).returning();
+    return created;
+  }
+
+  async updateAiChatSession(id: number, updates: Partial<InsertAiChatSession>): Promise<AiChatSession | undefined> {
+    const [updated] = await db.update(aiChatSessions)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(aiChatSessions.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteAiChatSession(id: number): Promise<void> {
+    await db.delete(aiChatSessions).where(eq(aiChatSessions.id, id));
   }
 }
 
