@@ -118,9 +118,12 @@ export default function AIAssistant() {
 
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      const viewport = scrollRef.current.querySelector('[data-radix-scroll-area-viewport]');
+      if (viewport) {
+        viewport.scrollTop = viewport.scrollHeight;
+      }
     }
-  }, [messages]);
+  }, [messages, isLoading]);
 
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => { ttsEnabledRef.current = ttsEnabled; }, [ttsEnabled]);
@@ -610,11 +613,15 @@ export default function AIAssistant() {
               
               <div className="relative flex items-center gap-2">
                 {isConversationMode ? (
-                  <Button variant="destructive" size="lg" className="h-12 px-6 gap-2" onClick={stopConversation}>
-                    <PhoneOff className="h-5 w-5" />End Call
-                  </Button>
+                  <div className="relative">
+                    <div className="absolute inset-0 bg-red-500 rounded-lg animate-ping opacity-30" />
+                    <div className="absolute inset-0 bg-red-500/50 rounded-lg animate-pulse" />
+                    <Button variant="destructive" size="lg" className="relative h-12 px-6 gap-2 shadow-lg shadow-red-500/30" onClick={stopConversation}>
+                      <PhoneOff className="h-5 w-5" />End Call
+                    </Button>
+                  </div>
                 ) : (
-                  <Button variant="default" size="lg" className="h-12 px-6 gap-2 bg-green-600 hover:bg-green-700" onClick={startConversation} title="Start voice conversation">
+                  <Button variant="default" size="lg" className="h-12 px-6 gap-2 bg-green-600 hover:bg-green-700 shadow-lg hover:shadow-green-500/30 transition-all" onClick={startConversation} title="Start voice conversation">
                     <Phone className="h-5 w-5" />Talk
                   </Button>
                 )}
