@@ -3,13 +3,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Sparkles, Send, Bot, User, Clock, MessageSquare, ThumbsUp, ThumbsDown, Copy, FileText, PieChart } from "lucide-react";
-import { useState } from "react";
+import { Sparkles, Send, Bot, User, Clock, MessageSquare, ThumbsUp, ThumbsDown, Copy, FileText, PieChart, Loader2 } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
+interface Message {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  time: string;
+}
+
 export default function AIAssistant() {
-  const [messages, setMessages] = useState([
+  const [messages, setMessages] = useState<Message[]>([
     {
       id: 1,
       role: "assistant",
@@ -18,33 +25,69 @@ export default function AIAssistant() {
     }
   ]);
   const [input, setInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  const handleSend = () => {
-    if (!input.trim()) return;
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  const handleSend = async () => {
+    if (!input.trim() || isLoading) return;
     
-    setMessages(prev => [
-      ...prev, 
-      {
-        id: prev.length + 1,
-        role: "user",
-        content: input,
-        time: "Just now"
-      }
-    ]);
+    const userMessage: Message = {
+      id: messages.length + 1,
+      role: "user",
+      content: input,
+      time: "Just now"
+    };
+    
+    setMessages(prev => [...prev, userMessage]);
     setInput("");
+    setIsLoading(true);
 
-    // Simulate AI response
-    setTimeout(() => {
+    try {
+      const chatHistory = [...messages, userMessage]
+        .filter(m => m.id !== 1)
+        .map(m => ({ role: m.role, content: m.content }));
+
+      const response = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ messages: chatHistory }),
+      });
+
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to get response");
+      }
+
       setMessages(prev => [
         ...prev,
         {
-          id: prev.length + 2,
+          id: prev.length + 1,
           role: "assistant",
-          content: "I've received your request. As an AI agent, I can help process that information for your property portfolio.",
+          content: data.response,
           time: "Just now"
         }
       ]);
-    }, 1000);
+    } catch (error: any) {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: prev.length + 1,
+          role: "assistant",
+          content: `Sorry, I encountered an error: ${error.message}. Please try again.`,
+          time: "Just now"
+        }
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const suggestions = [
@@ -82,7 +125,7 @@ export default function AIAssistant() {
             </Button>
           </div>
 
-          <ScrollArea className="flex-1 p-4">
+          <ScrollArea className="flex-1 p-4" ref={scrollRef}>
             <div className="space-y-6 max-w-3xl mx-auto">
               {messages.map((msg) => (
                 <div
@@ -125,6 +168,20 @@ export default function AIAssistant() {
                   </div>
                 </div>
               ))}
+              {isLoading && (
+                <div className="flex gap-4">
+                  <Avatar className="h-8 w-8 mt-1 border border-sidebar-border">
+                    <AvatarFallback className="bg-primary/10 text-primary">
+                      <Bot className="h-4 w-4" />
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex flex-col gap-1 items-start">
+                    <div className="rounded-2xl px-5 py-3 text-sm shadow-sm bg-muted/50 border border-sidebar-border rounded-tl-none">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </ScrollArea>
 
@@ -165,7 +222,7 @@ export default function AIAssistant() {
                   size="icon" 
                   className="absolute right-1.5 h-9 w-9 bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm"
                   onClick={handleSend}
-                  disabled={!input.trim()}
+                  disabled={!input.trim() || isLoading}
                 >
                   <Send className="h-4 w-4" />
                 </Button>

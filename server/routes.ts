@@ -12,6 +12,7 @@ import type { User } from "@shared/schema";
 import { z } from "zod";
 import { sendPasswordResetEmail, sendInviteEmail, sendWaitlistConfirmationEmail, sendWaitlistNotificationToAdmin } from "./email";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import OpenAI from "openai";
 
 declare module "express-session" {
   interface SessionData {
@@ -521,6 +522,56 @@ export async function registerRoutes(
         return res.status(400).json({ error: error.errors });
       }
       res.status(500).json({ error: "Failed to create user" });
+    }
+  });
+
+  // AI Chat endpoint
+  const openai = new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+  });
+
+  app.post("/api/ai/chat", requireAuth, async (req, res) => {
+    try {
+      const { messages } = req.body;
+      
+      if (!messages || !Array.isArray(messages)) {
+        return res.status(400).json({ error: "Messages array required" });
+      }
+
+      if (!process.env.OPENAI_API_KEY) {
+        return res.status(500).json({ error: "OpenAI API key not configured" });
+      }
+
+      const systemPrompt = `You are Managator AI, a helpful property management assistant. You help property managers with:
+- Analyzing property performance and financials
+- Drafting lease agreements and notices
+- Scheduling and tracking maintenance requests
+- Managing tenant communications
+- Providing insights on expenses and revenue
+
+Be concise, professional, and helpful. When asked about specific data, explain that you can help draft documents or provide guidance, but remind users to verify actual data in the system.`;
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...messages.map((m: { role: string; content: string }) => ({
+            role: m.role as "user" | "assistant",
+            content: m.content,
+          })),
+        ],
+        max_tokens: 1000,
+      });
+
+      const response = completion.choices[0]?.message?.content || "I apologize, I couldn't generate a response.";
+      
+      res.json({ response });
+    } catch (error: any) {
+      console.error("AI chat error:", error);
+      if (error?.status === 401) {
+        return res.status(500).json({ error: "Invalid OpenAI API key" });
+      }
+      res.status(500).json({ error: "Failed to get AI response" });
     }
   });
 
