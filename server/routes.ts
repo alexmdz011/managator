@@ -533,6 +533,8 @@ export async function registerRoutes(
   app.post("/api/ai/chat", requireAuth, async (req, res) => {
     try {
       const { messages } = req.body;
+      const userId = req.session.userId!;
+      const userRole = req.session.userRole;
       
       if (!messages || !Array.isArray(messages)) {
         return res.status(400).json({ error: "Messages array required" });
@@ -542,14 +544,77 @@ export async function registerRoutes(
         return res.status(500).json({ error: "OpenAI API key not configured" });
       }
 
-      const systemPrompt = `You are Managator AI, a helpful property management assistant. You help property managers with:
+      // Fetch user's data context (only summary, not full records)
+      let dataContext = "";
+      try {
+        const user = await storage.getUser(userId);
+        const userName = user ? `${user.firstName} ${user.lastName}` : "User";
+        
+        if (userRole === "manager" || userRole === "superadmin") {
+          const properties = await storage.getProperties();
+          const units = await storage.getUnits();
+          const tenants = await storage.getTenants();
+          const leases = await storage.getLeases();
+          const maintenanceRequests = await storage.getMaintenanceRequests();
+          
+          const activeLeases = leases.filter((l: any) => l.status === "Active").length;
+          const pendingMaintenance = maintenanceRequests.filter((m: any) => m.status === "New" || m.status === "Assigned").length;
+          const occupiedUnits = units.filter((u: any) => u.status === "Occupied").length;
+          
+          dataContext = `
+CURRENT USER: ${userName} (${userRole})
+
+PORTFOLIO SUMMARY (as of today):
+- Properties: ${properties.length} total
+- Units: ${units.length} total (${occupiedUnits} occupied, ${units.length - occupiedUnits} vacant)
+- Tenants: ${tenants.length} total
+- Active Leases: ${activeLeases}
+- Pending Maintenance: ${pendingMaintenance} requests
+
+PROPERTIES LIST:
+${properties.slice(0, 10).map((p: any) => `- ${p.name}: ${p.address}, ${p.city}, ${p.state} (${p.units || 0} units)`).join("\n")}
+${properties.length > 10 ? `... and ${properties.length - 10} more` : ""}
+
+RECENT MAINTENANCE:
+${maintenanceRequests.slice(0, 5).map((m: any) => `- ${m.title} (${m.status}, ${m.priority} priority)`).join("\n")}
+${maintenanceRequests.length > 5 ? `... and ${maintenanceRequests.length - 5} more` : ""}`;
+        } else if (userRole === "tenant") {
+          dataContext = `
+CURRENT USER: ${userName} (Tenant)
+Note: As a tenant, you have access to your own unit, lease, and maintenance request information.`;
+        } else if (userRole === "vendor") {
+          dataContext = `
+CURRENT USER: ${userName} (Vendor)
+Note: As a vendor, you have access to your assigned work orders.`;
+        } else if (userRole === "owner") {
+          dataContext = `
+CURRENT USER: ${userName} (Property Owner)
+Note: As an owner, you have read-only access to your properties' performance data.`;
+        }
+      } catch (err) {
+        console.error("Error fetching data context:", err);
+      }
+
+      const systemPrompt = `You are Managator AI, a secure property management assistant.
+
+PRIVACY & SECURITY RULES (STRICTLY ENFORCED):
+1. You can ONLY discuss data belonging to the current user shown below.
+2. This chat is session-only - you have NO memory between sessions.
+3. NEVER share, reference, or acknowledge data from other users or sessions.
+4. If asked about other users' data, politely decline and explain you can only access their own data.
+5. Do not store, log, or remember any data after this session ends.
+6. Treat all property and tenant data as confidential.
+
+YOUR CAPABILITIES:
 - Analyzing property performance and financials
-- Drafting lease agreements and notices
+- Drafting lease agreements, notices, and communications
 - Scheduling and tracking maintenance requests
 - Managing tenant communications
 - Providing insights on expenses and revenue
 
-Be concise, professional, and helpful. When asked about specific data, explain that you can help draft documents or provide guidance, but remind users to verify actual data in the system.`;
+${dataContext}
+
+Be concise, professional, and helpful. Reference the actual data above when answering questions. Always verify critical information with the user.`;
 
       const completion = await openai.chat.completions.create({
         model: "gpt-4o-mini",
