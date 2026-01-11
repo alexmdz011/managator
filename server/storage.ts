@@ -258,6 +258,7 @@ export interface IStorage {
   // Lease Agreements
   getLeaseAgreements(leaseId: number): Promise<LeaseAgreement[]>;
   getLeaseAgreement(id: number): Promise<LeaseAgreement | undefined>;
+  getLeaseAgreementByToken(token: string): Promise<LeaseAgreement | undefined>;
   createLeaseAgreement(agreement: InsertLeaseAgreement): Promise<LeaseAgreement>;
   updateLeaseAgreement(id: number, agreement: Partial<InsertLeaseAgreement>): Promise<LeaseAgreement | undefined>;
   getPendingAgreementsForTenant(tenantEmail: string): Promise<LeaseAgreement[]>;
@@ -1296,6 +1297,11 @@ export class DatabaseStorage implements IStorage {
 
   async getLeaseAgreement(id: number): Promise<LeaseAgreement | undefined> {
     const [agreement] = await db.select().from(leaseAgreements).where(eq(leaseAgreements.id, id));
+    return agreement;
+  }
+
+  async getLeaseAgreementByToken(token: string): Promise<LeaseAgreement | undefined> {
+    const [agreement] = await db.select().from(leaseAgreements).where(eq(leaseAgreements.signToken, token));
     return agreement;
   }
 

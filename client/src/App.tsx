@@ -38,6 +38,7 @@ import Showings from "@/pages/Showings";
 import AvailabilitySettings from "@/pages/AvailabilitySettings";
 import PublicBooking from "@/pages/PublicBooking";
 import AcceptInvite from "@/pages/AcceptInvite";
+import PublicSignAgreement from "@/pages/PublicSignAgreement";
 import Leases from "@/pages/Leases";
 import Terminations from "@/pages/Terminations";
 import RentRoll from "@/pages/RentRoll";
@@ -139,6 +140,7 @@ function Router() {
       <Route path="/api-docs" component={ApiDocs} />
       <Route path="/apply/:shareToken" component={PublicApplicationForm} />
       <Route path="/book" component={PublicBooking} />
+      <Route path="/sign/:token" component={PublicSignAgreement} />
       <Route path="/invite/:token" component={AcceptInvite} />
       
       {/* Root redirect based on auth */}

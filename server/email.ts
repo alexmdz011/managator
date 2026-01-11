@@ -512,7 +512,8 @@ export async function sendLeaseAgreementEmail(
   toEmail: string,
   tenantName: string,
   propertyName: string,
-  agreementId: number
+  agreementId: number,
+  signToken: string
 ): Promise<boolean> {
   try {
     const { client, fromEmail } = getSendGridClient();
@@ -522,7 +523,7 @@ export async function sendLeaseAgreementEmail(
       return false;
     }
 
-    const signUrl = `https://managator.replit.app/tenant/agreements/${agreementId}`;
+    const signUrl = `https://managator.replit.app/sign/${signToken}`;
 
     const msg = {
       to: toEmail,
