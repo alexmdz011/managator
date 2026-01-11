@@ -51,6 +51,7 @@ import ApiDocs from "@/pages/ApiDocs";
 // Portal Dashboards
 import OwnerDashboard from "@/pages/portals/OwnerDashboard";
 import TenantDashboard from "@/pages/portals/TenantDashboard";
+import TenantLeaseAgreement from "@/pages/portals/TenantLeaseAgreement";
 import VendorDashboard from "@/pages/portals/VendorDashboard";
 import SuperAdminDashboard from "@/pages/portals/SuperAdminDashboard";
 
@@ -317,6 +318,11 @@ function Router() {
       <Route path="/tenant">
         <ProtectedRoute allowedRoles={["tenant", "superadmin"]}>
           <TenantDashboard />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/tenant/agreements/:id">
+        <ProtectedRoute allowedRoles={["tenant", "superadmin"]}>
+          <TenantLeaseAgreement />
         </ProtectedRoute>
       </Route>
       <Route path="/tenant/:rest*">
