@@ -261,3 +261,34 @@
     border-color: rgba(0, 0, 0, 0.12);
   }
 }
+
+/* Smooth collapsible animations */
+@keyframes collapsible-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes collapsible-up {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+.animate-collapsible-down {
+  animation: collapsible-down 300ms ease-out;
+}
+
+.animate-collapsible-up {
+  animation: collapsible-up 250ms ease-out;
+}
