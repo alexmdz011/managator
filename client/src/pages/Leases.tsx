@@ -118,6 +118,12 @@ export default function Leases() {
   const [propertySearch, setPropertySearch] = useState("");
   const [unitSearch, setUnitSearch] = useState("");
   const [tenantSearch, setTenantSearch] = useState("");
+  const [agreementPreviewOpen, setAgreementPreviewOpen] = useState(false);
+  const [agreementHtml, setAgreementHtml] = useState("");
+  const [currentLeaseId, setCurrentLeaseId] = useState<number | null>(null);
+  const [currentAgreementId, setCurrentAgreementId] = useState<number | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [isSending, setIsSending] = useState(false);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -339,8 +345,90 @@ export default function Leases() {
     createMutation.mutate(createForm);
   };
 
-  const handleGenerateAndSend = () => {
-    createMutation.mutate({ ...createForm, generateAgreement: true });
+  const handleGenerateAndSend = async () => {
+    setIsGenerating(true);
+    try {
+      const res = await fetch('/api/leases', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          propertyId: parseInt(createForm.propertyId),
+          unitId: parseInt(createForm.unitId),
+          tenantId: createForm.tenantId ? parseInt(createForm.tenantId) : null,
+          tenantName: createForm.tenantName,
+          tenantEmail: createForm.tenantEmail,
+          tenantPhone: createForm.tenantPhone || null,
+          leaseType: createForm.leaseType,
+          startDate: createForm.startDate,
+          endDate: createForm.endDate,
+          monthlyRent: parseInt(createForm.monthlyRent) || 0,
+          recommendedRent: createForm.recommendedRent ? parseInt(createForm.recommendedRent) : null,
+          securityDeposit: parseInt(createForm.securityDeposit) || 0,
+          rentDueDay: parseInt(createForm.rentDueDay) || 1,
+          lateFee: parseInt(createForm.lateFee) || 0,
+          lateFeeGracePeriod: parseInt(createForm.lateFeeGracePeriod) || 5,
+          preferredPaymentMethod: createForm.preferredPaymentMethod || null,
+          enforcePaymentMethod: createForm.enforcePaymentMethod,
+          autoRenew: createForm.autoRenew,
+          renewalTermMonths: createForm.renewalTermUnit === "years" 
+            ? (parseInt(createForm.renewalTermValue) || 1) * 12 
+            : (parseInt(createForm.renewalTermValue) || 12),
+          notes: createForm.notes || null,
+          status: createForm.status,
+          leaseAgreementStatus: 'Generating'
+        }),
+      });
+      if (!res.ok) throw new Error('Failed to create lease');
+      const lease = await res.json();
+      setCurrentLeaseId(lease.id);
+
+      const agreementRes = await fetch(`/api/leases/${lease.id}/generate-agreement`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!agreementRes.ok) throw new Error('Failed to generate agreement');
+      const agreement = await agreementRes.json();
+      
+      setCurrentAgreementId(agreement.id);
+      setAgreementHtml(agreement.htmlContent);
+      setAgreementPreviewOpen(true);
+      queryClient.invalidateQueries({ queryKey: ['/api/leases'] });
+    } catch (error) {
+      console.error('Error generating agreement:', error);
+      toast({ title: "Failed to generate agreement", variant: "destructive" });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleSendAgreement = async () => {
+    if (!currentAgreementId) return;
+    setIsSending(true);
+    try {
+      const res = await fetch(`/api/lease-agreements/${currentAgreementId}/send`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to send agreement');
+      
+      toast({ title: "Lease agreement sent to tenant" });
+      setAgreementPreviewOpen(false);
+      setViewMode('list');
+      resetCreateForm();
+      queryClient.invalidateQueries({ queryKey: ['/api/leases'] });
+    } catch (error) {
+      console.error('Error sending agreement:', error);
+      toast({ title: "Failed to send agreement", variant: "destructive" });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleClosePreview = () => {
+    setAgreementPreviewOpen(false);
+    setViewMode('list');
+    resetCreateForm();
   };
 
   const getPropertyName = (propertyId: number) => {
@@ -819,11 +907,11 @@ export default function Leases() {
                       <Button 
                         type="button"
                         onClick={handleGenerateAndSend}
-                        disabled={createMutation.isPending || !createForm.propertyId || !createForm.unitId || !createForm.tenantName || !createForm.tenantEmail || !createForm.startDate || !createForm.endDate || !createForm.monthlyRent}
+                        disabled={isGenerating || createMutation.isPending || !createForm.propertyId || !createForm.unitId || !createForm.tenantName || !createForm.tenantEmail || !createForm.startDate || !createForm.endDate || !createForm.monthlyRent}
                         data-testid="button-generate-send"
                       >
                         <Send className="h-4 w-4 mr-2" />
-                        {createMutation.isPending ? 'Creating...' : 'Generate & Send Agreement'}
+                        {isGenerating ? 'Generating Agreement...' : 'Generate & Send Agreement'}
                       </Button>
                     </div>
                   </div>
@@ -1081,6 +1169,35 @@ export default function Leases() {
             </TableBody>
           </Table>
         </Card>
+
+        <Dialog open={agreementPreviewOpen} onOpenChange={setAgreementPreviewOpen}>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+            <DialogHeader>
+              <DialogTitle>Lease Agreement Preview</DialogTitle>
+              <DialogDescription>
+                Review the AI-generated lease agreement before sending to the tenant
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex-1 overflow-auto border rounded-lg bg-white">
+              <div 
+                className="p-8 text-sm leading-relaxed"
+                dangerouslySetInnerHTML={{ __html: agreementHtml }}
+              />
+            </div>
+            <DialogFooter className="mt-4 gap-2">
+              <Button variant="outline" onClick={handleClosePreview}>
+                Save as Draft
+              </Button>
+              <Button 
+                onClick={handleSendAgreement} 
+                disabled={isSending}
+              >
+                <Send className="h-4 w-4 mr-2" />
+                {isSending ? 'Sending...' : 'Send to Tenant'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
           <DialogContent>
