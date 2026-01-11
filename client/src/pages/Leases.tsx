@@ -13,10 +13,24 @@ import {
   SelectTrigger,
   SelectValue, 
 } from "@/components/ui/select";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { 
-  Search, Plus, MoreHorizontal, Trash2, Eye, Calendar, Key, User, DollarSign, Building2, FileText, Edit2, ArrowLeft
+  Search, Plus, MoreHorizontal, Trash2, Eye, Calendar, Key, User, DollarSign, Building2, FileText, Edit2, ArrowLeft, Check, ChevronsUpDown, UserPlus, Mail, Phone, Send, Save, Upload
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -50,6 +64,7 @@ type ViewMode = 'list' | 'detail' | 'create';
 
 const STATUS_OPTIONS = ['Draft', 'Pending', 'Active', 'Expired', 'Terminated'];
 const LEASE_TYPES = ['Fixed', 'Month-to-Month'];
+const PAYMENT_METHODS = ['ACH', 'Credit Card', 'Check', 'Cash', 'Money Order'];
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -74,6 +89,7 @@ export default function Leases() {
   const [createForm, setCreateForm] = useState({
     propertyId: "",
     unitId: "",
+    tenantId: "",
     tenantName: "",
     tenantEmail: "",
     tenantPhone: "",
@@ -81,15 +97,26 @@ export default function Leases() {
     startDate: "",
     endDate: "",
     monthlyRent: "",
+    recommendedRent: "",
     securityDeposit: "",
     rentDueDay: "1",
     lateFee: "",
     lateFeeGracePeriod: "5",
+    preferredPaymentMethod: "",
+    enforcePaymentMethod: false,
     autoRenew: false,
     renewalTermMonths: "12",
     notes: "",
     status: "Draft"
   });
+
+  const [propertyOpen, setPropertyOpen] = useState(false);
+  const [unitOpen, setUnitOpen] = useState(false);
+  const [tenantOpen, setTenantOpen] = useState(false);
+  const [tenantMode, setTenantMode] = useState<'select' | 'new'>('select');
+  const [propertySearch, setPropertySearch] = useState("");
+  const [unitSearch, setUnitSearch] = useState("");
+  const [tenantSearch, setTenantSearch] = useState("");
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -121,8 +148,53 @@ export default function Leases() {
     }
   });
 
+  const { data: tenants = [] } = useQuery<Tenant[]>({
+    queryKey: ['/api/tenants'],
+    queryFn: async () => {
+      const res = await fetch('/api/tenants', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch tenants');
+      return res.json();
+    }
+  });
+
+  const filteredUnitsForProperty = useMemo(() => {
+    if (!createForm.propertyId) return [];
+    return units.filter(u => u.propertyId === parseInt(createForm.propertyId));
+  }, [units, createForm.propertyId]);
+
+  const selectedUnit = useMemo(() => {
+    if (!createForm.unitId) return null;
+    return units.find(u => u.id === parseInt(createForm.unitId));
+  }, [units, createForm.unitId]);
+
+  useEffect(() => {
+    if (selectedUnit?.rent) {
+      setCreateForm(f => ({
+        ...f,
+        recommendedRent: String(selectedUnit.rent),
+        monthlyRent: f.monthlyRent || String(selectedUnit.rent)
+      }));
+    }
+  }, [selectedUnit]);
+
+  const filteredProperties = useMemo(() => {
+    if (!propertySearch) return properties;
+    return properties.filter(p => 
+      p.name.toLowerCase().includes(propertySearch.toLowerCase()) ||
+      p.address.toLowerCase().includes(propertySearch.toLowerCase())
+    );
+  }, [properties, propertySearch]);
+
+  const filteredTenants = useMemo(() => {
+    if (!tenantSearch) return tenants;
+    return tenants.filter(t => 
+      t.name.toLowerCase().includes(tenantSearch.toLowerCase()) ||
+      t.email.toLowerCase().includes(tenantSearch.toLowerCase())
+    );
+  }, [tenants, tenantSearch]);
+
   const createMutation = useMutation({
-    mutationFn: async (data: typeof createForm) => {
+    mutationFn: async (data: typeof createForm & { generateAgreement?: boolean }) => {
       const res = await fetch('/api/leases', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -130,6 +202,7 @@ export default function Leases() {
         body: JSON.stringify({
           propertyId: parseInt(data.propertyId),
           unitId: parseInt(data.unitId),
+          tenantId: data.tenantId ? parseInt(data.tenantId) : null,
           tenantName: data.tenantName,
           tenantEmail: data.tenantEmail,
           tenantPhone: data.tenantPhone || null,
@@ -137,14 +210,18 @@ export default function Leases() {
           startDate: data.startDate,
           endDate: data.endDate,
           monthlyRent: parseInt(data.monthlyRent) || 0,
+          recommendedRent: data.recommendedRent ? parseInt(data.recommendedRent) : null,
           securityDeposit: parseInt(data.securityDeposit) || 0,
           rentDueDay: parseInt(data.rentDueDay) || 1,
           lateFee: parseInt(data.lateFee) || 0,
           lateFeeGracePeriod: parseInt(data.lateFeeGracePeriod) || 5,
+          preferredPaymentMethod: data.preferredPaymentMethod || null,
+          enforcePaymentMethod: data.enforcePaymentMethod,
           autoRenew: data.autoRenew,
           renewalTermMonths: parseInt(data.renewalTermMonths) || 12,
           notes: data.notes || null,
-          status: data.status
+          status: data.status,
+          leaseAgreementStatus: data.generateAgreement ? 'Draft' : null
         }),
       });
       if (!res.ok) throw new Error('Failed to create lease');
@@ -208,6 +285,7 @@ export default function Leases() {
     setCreateForm({
       propertyId: "",
       unitId: "",
+      tenantId: "",
       tenantName: "",
       tenantEmail: "",
       tenantPhone: "",
@@ -215,15 +293,41 @@ export default function Leases() {
       startDate: "",
       endDate: "",
       monthlyRent: "",
+      recommendedRent: "",
       securityDeposit: "",
       rentDueDay: "1",
       lateFee: "",
       lateFeeGracePeriod: "5",
+      preferredPaymentMethod: "",
+      enforcePaymentMethod: false,
       autoRenew: false,
       renewalTermMonths: "12",
       notes: "",
       status: "Draft"
     });
+    setTenantMode('select');
+    setPropertySearch("");
+    setUnitSearch("");
+    setTenantSearch("");
+  };
+
+  const handleSelectTenant = (tenant: Tenant) => {
+    setCreateForm(f => ({
+      ...f,
+      tenantId: String(tenant.id),
+      tenantName: tenant.name,
+      tenantEmail: tenant.email,
+      tenantPhone: tenant.phone || ""
+    }));
+    setTenantOpen(false);
+  };
+
+  const handleSaveAndClose = () => {
+    createMutation.mutate(createForm);
+  };
+
+  const handleGenerateAndSend = () => {
+    createMutation.mutate({ ...createForm, generateAgreement: true });
   };
 
   const getPropertyName = (propertyId: number) => {
@@ -281,52 +385,215 @@ export default function Leases() {
 
           <Card>
             <CardContent className="pt-6">
-              <form onSubmit={(e) => { e.preventDefault(); createMutation.mutate(createForm); }} className="space-y-6">
+              <div className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
                     <Label>Property *</Label>
-                    <Select value={createForm.propertyId} onValueChange={(v) => setCreateForm(f => ({ ...f, propertyId: v, unitId: "" }))}>
-                      <SelectTrigger data-testid="select-property">
-                        <SelectValue placeholder="Select property" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {properties.map(p => (
-                          <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Popover open={propertyOpen} onOpenChange={setPropertyOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          role="combobox"
+                          aria-expanded={propertyOpen}
+                          className="w-full justify-between"
+                          data-testid="select-property"
+                        >
+                          {createForm.propertyId
+                            ? properties.find(p => p.id === parseInt(createForm.propertyId))?.name
+                            : "Search and select property..."}
+                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[400px] p-0">
+                        <Command>
+                          <CommandInput placeholder="Search properties..." value={propertySearch} onValueChange={setPropertySearch} />
+                          <CommandList>
+                            <CommandEmpty>No property found.</CommandEmpty>
+                            <CommandGroup>
+                              {filteredProperties.map(p => (
+                                <CommandItem
+                                  key={p.id}
+                                  value={p.name}
+                                  onSelect={() => {
+                                    setCreateForm(f => ({ ...f, propertyId: String(p.id), unitId: "" }));
+                                    setPropertyOpen(false);
+                                  }}
+                                >
+                                  <Check className={cn("mr-2 h-4 w-4", createForm.propertyId === String(p.id) ? "opacity-100" : "opacity-0")} />
+                                  <div>
+                                    <p className="font-medium">{p.name}</p>
+                                    <p className="text-xs text-muted-foreground">{p.address}, {p.city}</p>
+                                  </div>
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
                   </div>
                   <div className="space-y-2">
                     <Label>Unit *</Label>
-                    <Select value={createForm.unitId} onValueChange={(v) => setCreateForm(f => ({ ...f, unitId: v }))} disabled={!createForm.propertyId}>
-                      <SelectTrigger data-testid="select-unit">
-                        <SelectValue placeholder="Select unit" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {filteredUnits.map(u => (
-                          <SelectItem key={u.id} value={String(u.id)}>Unit {u.number}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Popover open={unitOpen} onOpenChange={setUnitOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          role="combobox"
+                          aria-expanded={unitOpen}
+                          className="w-full justify-between"
+                          disabled={!createForm.propertyId}
+                          data-testid="select-unit"
+                        >
+                          {createForm.unitId
+                            ? `Unit ${units.find(u => u.id === parseInt(createForm.unitId))?.number}`
+                            : "Search and select unit..."}
+                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[400px] p-0">
+                        <Command>
+                          <CommandInput placeholder="Search units..." value={unitSearch} onValueChange={setUnitSearch} />
+                          <CommandList>
+                            <CommandEmpty>No unit found.</CommandEmpty>
+                            <CommandGroup>
+                              {filteredUnitsForProperty.filter(u => 
+                                !unitSearch || u.number.toLowerCase().includes(unitSearch.toLowerCase())
+                              ).map(u => (
+                                <CommandItem
+                                  key={u.id}
+                                  value={u.number}
+                                  onSelect={() => {
+                                    setCreateForm(f => ({ ...f, unitId: String(u.id) }));
+                                    setUnitOpen(false);
+                                  }}
+                                >
+                                  <Check className={cn("mr-2 h-4 w-4", createForm.unitId === String(u.id) ? "opacity-100" : "opacity-0")} />
+                                  <div>
+                                    <p className="font-medium">Unit {u.number}</p>
+                                    <p className="text-xs text-muted-foreground">
+                                      {u.type || 'N/A'} • {u.sqft ? `${u.sqft} sqft` : 'N/A'} • {u.rent ? formatCurrency(u.rent) : 'No rent set'}
+                                    </p>
+                                  </div>
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
                   </div>
                 </div>
 
                 <div className="border-t pt-6">
-                  <h3 className="text-lg font-medium mb-4">Tenant Information</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="space-y-2">
-                      <Label>Tenant Name *</Label>
-                      <Input value={createForm.tenantName} onChange={(e) => setCreateForm(f => ({ ...f, tenantName: e.target.value }))} data-testid="input-tenant-name" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Email *</Label>
-                      <Input type="email" value={createForm.tenantEmail} onChange={(e) => setCreateForm(f => ({ ...f, tenantEmail: e.target.value }))} data-testid="input-tenant-email" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Phone</Label>
-                      <Input value={createForm.tenantPhone} onChange={(e) => setCreateForm(f => ({ ...f, tenantPhone: e.target.value }))} data-testid="input-tenant-phone" />
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-medium">Tenant Information</h3>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant={tenantMode === 'select' ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => setTenantMode('select')}
+                      >
+                        <User className="h-4 w-4 mr-1" /> Select Existing
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={tenantMode === 'new' ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => {
+                          setTenantMode('new');
+                          setCreateForm(f => ({ ...f, tenantId: "", tenantName: "", tenantEmail: "", tenantPhone: "" }));
+                        }}
+                      >
+                        <UserPlus className="h-4 w-4 mr-1" /> Add New
+                      </Button>
                     </div>
                   </div>
+
+                  {tenantMode === 'select' ? (
+                    <div className="space-y-4">
+                      <Popover open={tenantOpen} onOpenChange={setTenantOpen}>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={tenantOpen}
+                            className="w-full justify-between"
+                            data-testid="select-tenant"
+                          >
+                            {createForm.tenantId
+                              ? createForm.tenantName
+                              : "Search for existing tenant..."}
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[500px] p-0">
+                          <Command>
+                            <CommandInput placeholder="Search by name or email..." value={tenantSearch} onValueChange={setTenantSearch} />
+                            <CommandList>
+                              <CommandEmpty>No tenant found.</CommandEmpty>
+                              <CommandGroup>
+                                {filteredTenants.map(t => (
+                                  <CommandItem
+                                    key={t.id}
+                                    value={`${t.name} ${t.email}`}
+                                    onSelect={() => handleSelectTenant(t)}
+                                  >
+                                    <Check className={cn("mr-2 h-4 w-4", createForm.tenantId === String(t.id) ? "opacity-100" : "opacity-0")} />
+                                    <div className="flex-1">
+                                      <p className="font-medium">{t.name}</p>
+                                      <div className="flex gap-4 text-xs text-muted-foreground">
+                                        <span className="flex items-center gap-1">
+                                          <Mail className="h-3 w-3" /> {t.email}
+                                        </span>
+                                        {t.phone && (
+                                          <span className="flex items-center gap-1">
+                                            <Phone className="h-3 w-3" /> {t.phone}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </CommandItem>
+                                ))}
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+
+                      {createForm.tenantId && (
+                        <div className="p-4 bg-muted/50 rounded-lg">
+                          <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                              <User className="h-5 w-5 text-primary" />
+                            </div>
+                            <div>
+                              <p className="font-medium">{createForm.tenantName}</p>
+                              <div className="flex gap-4 text-sm text-muted-foreground">
+                                <span>{createForm.tenantEmail}</span>
+                                {createForm.tenantPhone && <span>{createForm.tenantPhone}</span>}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="space-y-2">
+                        <Label>Tenant Name *</Label>
+                        <Input value={createForm.tenantName} onChange={(e) => setCreateForm(f => ({ ...f, tenantName: e.target.value }))} data-testid="input-tenant-name" placeholder="Full name" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Email *</Label>
+                        <Input type="email" value={createForm.tenantEmail} onChange={(e) => setCreateForm(f => ({ ...f, tenantEmail: e.target.value }))} data-testid="input-tenant-email" placeholder="email@example.com" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Phone</Label>
+                        <Input value={createForm.tenantPhone} onChange={(e) => setCreateForm(f => ({ ...f, tenantPhone: e.target.value }))} data-testid="input-tenant-phone" placeholder="(555) 123-4567" />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="border-t pt-6">
@@ -374,7 +641,25 @@ export default function Leases() {
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div className="space-y-2">
                       <Label>Monthly Rent *</Label>
-                      <Input type="number" value={createForm.monthlyRent} onChange={(e) => setCreateForm(f => ({ ...f, monthlyRent: e.target.value }))} data-testid="input-monthly-rent" />
+                      <div className="relative">
+                        <Input type="number" value={createForm.monthlyRent} onChange={(e) => setCreateForm(f => ({ ...f, monthlyRent: e.target.value }))} data-testid="input-monthly-rent" />
+                        {createForm.recommendedRent && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Recommended: {formatCurrency(parseInt(createForm.recommendedRent))}
+                            {createForm.monthlyRent !== createForm.recommendedRent && (
+                              <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                className="h-auto p-0 ml-2 text-xs"
+                                onClick={() => setCreateForm(f => ({ ...f, monthlyRent: f.recommendedRent }))}
+                              >
+                                Use recommended
+                              </Button>
+                            )}
+                          </p>
+                        )}
+                      </div>
                     </div>
                     <div className="space-y-2">
                       <Label>Security Deposit</Label>
@@ -401,6 +686,37 @@ export default function Leases() {
                 </div>
 
                 <div className="border-t pt-6">
+                  <h3 className="text-lg font-medium mb-4">Payment Preferences</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <Label>Preferred Payment Method</Label>
+                      <Select value={createForm.preferredPaymentMethod} onValueChange={(v) => setCreateForm(f => ({ ...f, preferredPaymentMethod: v }))}>
+                        <SelectTrigger data-testid="select-payment-method">
+                          <SelectValue placeholder="Select preferred method" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {PAYMENT_METHODS.map(m => (
+                            <SelectItem key={m} value={m}>{m}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-3 pt-7">
+                      <Switch 
+                        checked={createForm.enforcePaymentMethod} 
+                        onCheckedChange={(v) => setCreateForm(f => ({ ...f, enforcePaymentMethod: v }))} 
+                        disabled={!createForm.preferredPaymentMethod}
+                        data-testid="switch-enforce-payment"
+                      />
+                      <div>
+                        <Label>Enforce payment method</Label>
+                        <p className="text-xs text-muted-foreground">Tenant cannot change payment method in their portal</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t pt-6">
                   <h3 className="text-lg font-medium mb-4">Renewal Settings</h3>
                   <div className="flex items-center gap-4">
                     <Switch checked={createForm.autoRenew} onCheckedChange={(v) => setCreateForm(f => ({ ...f, autoRenew: v }))} data-testid="switch-auto-renew" />
@@ -413,6 +729,11 @@ export default function Leases() {
                       </div>
                     )}
                   </div>
+                  {createForm.autoRenew && (
+                    <p className="text-sm text-muted-foreground mt-2">
+                      Tenant will be notified before lease expiration to confirm renewal
+                    </p>
+                  )}
                 </div>
 
                 <div className="border-t pt-6">
@@ -422,13 +743,38 @@ export default function Leases() {
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-4">
-                  <Button type="button" variant="outline" onClick={() => setViewMode('list')} data-testid="button-cancel">Cancel</Button>
-                  <Button type="submit" disabled={createMutation.isPending} data-testid="button-create-lease">
-                    {createMutation.isPending ? 'Creating...' : 'Create Lease'}
-                  </Button>
+                <div className="border-t pt-6">
+                  <div className="flex flex-col sm:flex-row justify-between gap-4">
+                    <Button type="button" variant="outline" onClick={() => setViewMode('list')} data-testid="button-cancel">
+                      Cancel
+                    </Button>
+                    <div className="flex gap-3">
+                      <Button 
+                        type="button" 
+                        variant="outline"
+                        onClick={handleSaveAndClose}
+                        disabled={createMutation.isPending || !createForm.propertyId || !createForm.unitId || !createForm.tenantName || !createForm.tenantEmail || !createForm.startDate || !createForm.endDate || !createForm.monthlyRent}
+                        data-testid="button-save-close"
+                      >
+                        <Save className="h-4 w-4 mr-2" />
+                        Save & Close
+                      </Button>
+                      <Button 
+                        type="button"
+                        onClick={handleGenerateAndSend}
+                        disabled={createMutation.isPending || !createForm.propertyId || !createForm.unitId || !createForm.tenantName || !createForm.tenantEmail || !createForm.startDate || !createForm.endDate || !createForm.monthlyRent}
+                        data-testid="button-generate-send"
+                      >
+                        <Send className="h-4 w-4 mr-2" />
+                        {createMutation.isPending ? 'Creating...' : 'Generate & Send Agreement'}
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-3">
+                    You can also attach a lease document later from the lease details page.
+                  </p>
                 </div>
-              </form>
+              </div>
             </CardContent>
           </Card>
         </div>
