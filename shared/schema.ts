@@ -41,6 +41,7 @@ export type User = typeof users.$inferSelect;
 // Properties table
 export const properties = pgTable("properties", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  systemId: integer("system_id"),
   name: text("name").notNull(),
   type: text("type").notNull(),
   address: text("address").notNull(),
@@ -100,6 +101,7 @@ export type Unit = typeof units.$inferSelect;
 // Tenants table (for tenant profiles/lease info)
 export const tenants = pgTable("tenants", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  systemId: integer("system_id"),
   userId: integer("user_id").references(() => users.id),
   name: text("name").notNull(),
   email: text("email").notNull(),
@@ -122,6 +124,7 @@ export type Tenant = typeof tenants.$inferSelect;
 // Vendors table
 export const vendors = pgTable("vendors", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  systemId: integer("system_id"),
   userId: integer("user_id").references(() => users.id),
   companyName: text("company_name").notNull(),
   contactName: text("contact_name"),
