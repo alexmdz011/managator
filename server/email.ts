@@ -515,7 +515,7 @@ export async function sendLeaseAgreementEmail(
   agreementId: number
 ): Promise<boolean> {
   try {
-    const client = getSendGridClient();
+    const { client, fromEmail } = getSendGridClient();
     if (!client) {
       console.log(`[EMAIL] SendGrid not configured. Lease agreement notification for ${toEmail}`);
       console.log(`[EMAIL] Agreement ID: ${agreementId}, Property: ${propertyName}`);
@@ -526,10 +526,7 @@ export async function sendLeaseAgreementEmail(
 
     const msg = {
       to: toEmail,
-      from: {
-        email: "noreply@managator.com",
-        name: "Managator"
-      },
+      from: fromEmail,
       subject: `Managator sent you a Lease Agreement to sign`,
       html: `
         <!DOCTYPE html>
