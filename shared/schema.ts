@@ -401,6 +401,7 @@ export const announcements = pgTable("announcements", {
   status: text("status").notNull().default("draft"), // draft, active, archived
   createdById: integer("created_by_id").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
+  systemId: integer("system_id").references(() => systems.id),
 });
 
 export const insertAnnouncementSchema = createInsertSchema(announcements).omit({
