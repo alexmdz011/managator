@@ -4168,10 +4168,8 @@ Be concise, professional, and helpful. Reference the actual data above when answ
         await storage.toggleSystemModule(system.id, moduleName, true);
       }
       
-      // Add sample data if requested (only for trial systems)
-      if (includeSampleData && system.planType === 'trial') {
-        await seedSystemWithSampleData(system.id, storage);
-      }
+      // Sample data seeding is disabled - new systems should start empty
+      // Demo data is only available in the designated demo system (ID 6)
       
       res.status(201).json(system);
     } catch (error) {
