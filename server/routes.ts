@@ -327,6 +327,16 @@ export async function registerRoutes(
       }
     }
 
+    // Get user's system and enabled modules
+    let enabledModules: string[] = [];
+    const systemUsers = await storage.getSystemUsersByUser(user.id);
+    if (systemUsers.length > 0) {
+      const systemModules = await storage.getSystemModules(systemUsers[0].systemId);
+      enabledModules = systemModules
+        .filter(m => m.enabled)
+        .map(m => m.moduleName);
+    }
+
     res.json({
       id: user.id,
       email: user.email,
@@ -335,7 +345,8 @@ export async function registerRoutes(
       role: user.role,
       phone: user.phone,
       avatarUrl: user.avatarUrl,
-      impersonation
+      impersonation,
+      enabledModules
     });
   });
 
@@ -3273,6 +3284,86 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete package" });
+    }
+  });
+
+  // Waitlist Management (SuperAdmin)
+  app.get("/api/superadmin/waitlist", requireRole("superadmin"), async (req, res) => {
+    try {
+      const entries = await storage.getWaitlistEntries();
+      res.json(entries);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch waitlist entries" });
+    }
+  });
+
+  app.patch("/api/superadmin/waitlist/:id", requireRole("superadmin"), async (req, res) => {
+    try {
+      const entry = await storage.updateWaitlistEntry(parseInt(req.params.id), req.body);
+      if (!entry) {
+        return res.status(404).json({ error: "Waitlist entry not found" });
+      }
+      res.json(entry);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update waitlist entry" });
+    }
+  });
+
+  app.delete("/api/superadmin/waitlist/:id", requireRole("superadmin"), async (req, res) => {
+    try {
+      await storage.deleteWaitlistEntry(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete waitlist entry" });
+    }
+  });
+
+  // Create system from waitlist entry
+  app.post("/api/superadmin/waitlist/:id/create-system", requireRole("superadmin"), async (req, res) => {
+    try {
+      const waitlistEntry = await storage.getWaitlistEntry(parseInt(req.params.id));
+      if (!waitlistEntry) {
+        return res.status(404).json({ error: "Waitlist entry not found" });
+      }
+
+      const { planType = "trial" } = req.body;
+      
+      // Create slug from company name
+      const slug = waitlistEntry.companyOrWebsite
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .substring(0, 30);
+      
+      // Create the system
+      const system = await storage.createSystem({
+        name: waitlistEntry.companyOrWebsite,
+        slug: slug + '-' + Date.now().toString(36),
+        planType,
+        status: "active",
+        maxProperties: planType === "trial" ? 3 : 10,
+        maxUnits: waitlistEntry.numberOfUnits,
+        maxUsers: planType === "trial" ? 5 : 20,
+        organizationName: waitlistEntry.companyOrWebsite,
+        organizationEmail: waitlistEntry.email,
+        organizationPhone: waitlistEntry.phone,
+      });
+
+      // Initialize all modules as enabled by default
+      for (const moduleName of AvailableModules) {
+        await storage.toggleSystemModule(system.id, moduleName, true);
+      }
+
+      // Update waitlist entry status to converted
+      await storage.updateWaitlistEntry(waitlistEntry.id, {
+        status: "converted",
+        notes: `Converted to system ID: ${system.id} on ${new Date().toISOString()}`
+      });
+
+      res.status(201).json({ system, message: "System created successfully from waitlist" });
+    } catch (error) {
+      console.error("Failed to create system from waitlist:", error);
+      res.status(500).json({ error: "Failed to create system from waitlist" });
     }
   });
 
