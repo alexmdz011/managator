@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import puppeteer from "puppeteer-core";
 import { Lease, Property, Unit, LeaseAgreement } from "@shared/schema";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -212,4 +213,54 @@ export function getLeaseAgreementStyles(): string {
       }
     </style>
   `;
+}
+
+export async function generatePdfFromHtml(htmlContent: string): Promise<Buffer> {
+  const fullHtml = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      ${getLeaseAgreementStyles()}
+    </head>
+    <body style="margin: 0; padding: 0; background: white;">
+      ${htmlContent}
+    </body>
+    </html>
+  `;
+
+  let browser = null;
+  try {
+    browser = await puppeteer.launch({
+      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || '/nix/store/zi4f80l169xlmivz8vja8wlphq74qqk0-chromium-125.0.6422.141/bin/chromium',
+      headless: true,
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu'
+      ]
+    });
+
+    const page = await browser.newPage();
+    await page.setContent(fullHtml, { waitUntil: 'networkidle0' });
+    
+    const pdfBuffer = await page.pdf({
+      format: 'Letter',
+      printBackground: true,
+      margin: {
+        top: '0.5in',
+        right: '0.5in',
+        bottom: '0.5in',
+        left: '0.5in'
+      }
+    });
+
+    return Buffer.from(pdfBuffer);
+  } finally {
+    if (browser) {
+      await browser.close();
+    }
+  }
 }

@@ -2747,6 +2747,52 @@ Be concise, professional, and helpful. Reference the actual data above when answ
     }
   });
 
+  app.get("/api/lease-agreements/:id/pdf", requireAuth, async (req, res) => {
+    try {
+      const agreement = await storage.getLeaseAgreement(parseInt(req.params.id));
+      if (!agreement) {
+        return res.status(404).json({ error: "Agreement not found" });
+      }
+
+      const { generatePdfFromHtml } = await import("./agreementService");
+      const pdfBuffer = await generatePdfFromHtml(agreement.htmlContent);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="lease-agreement-${agreement.id}.pdf"`);
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
+  app.patch("/api/lease-agreements/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const agreementId = parseInt(req.params.id);
+      const { htmlContent } = req.body;
+      
+      if (!htmlContent) {
+        return res.status(400).json({ error: "HTML content is required" });
+      }
+
+      const { getLeaseAgreementStyles } = await import("./agreementService");
+      const fullHtml = getLeaseAgreementStyles() + htmlContent;
+
+      const updatedAgreement = await storage.updateLeaseAgreement(agreementId, {
+        htmlContent: fullHtml
+      });
+
+      if (!updatedAgreement) {
+        return res.status(404).json({ error: "Agreement not found" });
+      }
+
+      res.json(updatedAgreement);
+    } catch (error) {
+      console.error("Error updating agreement:", error);
+      res.status(500).json({ error: "Failed to update agreement" });
+    }
+  });
+
   app.post("/api/leases/:leaseId/generate-agreement", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const leaseId = parseInt(req.params.leaseId);
