@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { DatePicker } from "@/components/ui/date-picker";
+import { DatePicker, startDateQuickSelects, endDateQuickSelects } from "@/components/ui/date-picker";
 import { 
   Select,
   SelectContent,
@@ -105,7 +105,8 @@ export default function Leases() {
     preferredPaymentMethod: "",
     enforcePaymentMethod: false,
     autoRenew: false,
-    renewalTermMonths: "12",
+    renewalTermValue: "1",
+    renewalTermUnit: "years" as "months" | "years",
     notes: "",
     status: "Draft"
   });
@@ -227,7 +228,9 @@ export default function Leases() {
           preferredPaymentMethod: data.preferredPaymentMethod || null,
           enforcePaymentMethod: data.enforcePaymentMethod,
           autoRenew: data.autoRenew,
-          renewalTermMonths: parseInt(data.renewalTermMonths) || 12,
+          renewalTermMonths: data.renewalTermUnit === "years" 
+            ? (parseInt(data.renewalTermValue) || 1) * 12 
+            : (parseInt(data.renewalTermValue) || 12),
           notes: data.notes || null,
           status: data.status,
           leaseAgreementStatus: data.generateAgreement ? 'Draft' : null
@@ -310,7 +313,8 @@ export default function Leases() {
       preferredPaymentMethod: "",
       enforcePaymentMethod: false,
       autoRenew: false,
-      renewalTermMonths: "12",
+      renewalTermValue: "1",
+      renewalTermUnit: "years",
       notes: "",
       status: "Draft"
     });
@@ -623,11 +627,22 @@ export default function Leases() {
                     </div>
                     <div className="space-y-2">
                       <Label>Start Date *</Label>
-                      <DatePicker value={createForm.startDate} onChange={(v) => setCreateForm(f => ({ ...f, startDate: v }))} placeholder="Select start date" />
+                      <DatePicker 
+                        value={createForm.startDate} 
+                        onChange={(v) => setCreateForm(f => ({ ...f, startDate: v }))} 
+                        placeholder="Select start date" 
+                        quickSelects={startDateQuickSelects}
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label>End Date *</Label>
-                      <DatePicker value={createForm.endDate} onChange={(v) => setCreateForm(f => ({ ...f, endDate: v }))} placeholder="Select end date" />
+                      <DatePicker 
+                        value={createForm.endDate} 
+                        onChange={(v) => setCreateForm(f => ({ ...f, endDate: v }))} 
+                        placeholder="Select end date"
+                        quickSelects={endDateQuickSelects}
+                        baseDate={createForm.startDate ? new Date(createForm.startDate) : undefined}
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label>Status</Label>
@@ -727,19 +742,52 @@ export default function Leases() {
 
                 <div className="border-t pt-6">
                   <h3 className="text-lg font-medium mb-4">Renewal Settings</h3>
-                  <div className="flex items-center gap-4">
-                    <Switch checked={createForm.autoRenew} onCheckedChange={(v) => setCreateForm(f => ({ ...f, autoRenew: v }))} data-testid="switch-auto-renew" />
-                    <Label>Auto-renew lease</Label>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex items-center gap-3">
+                      <Switch checked={createForm.autoRenew} onCheckedChange={(v) => setCreateForm(f => ({ ...f, autoRenew: v }))} data-testid="switch-auto-renew" />
+                      <Label>Auto-renew lease</Label>
+                    </div>
                     {createForm.autoRenew && (
-                      <div className="flex items-center gap-2">
-                        <Label>for</Label>
-                        <Input type="number" className="w-20" value={createForm.renewalTermMonths} onChange={(e) => setCreateForm(f => ({ ...f, renewalTermMonths: e.target.value }))} />
-                        <Label>months</Label>
+                      <div className="flex items-center gap-2 ml-4">
+                        <Label className="text-muted-foreground">for</Label>
+                        <Input 
+                          type="number" 
+                          className="w-16 text-center" 
+                          min="1"
+                          value={createForm.renewalTermValue} 
+                          onChange={(e) => setCreateForm(f => ({ ...f, renewalTermValue: e.target.value }))} 
+                        />
+                        <div className="flex rounded-md border border-input overflow-hidden">
+                          <button
+                            type="button"
+                            className={cn(
+                              "px-3 py-1.5 text-sm transition-colors",
+                              createForm.renewalTermUnit === "months" 
+                                ? "bg-primary text-primary-foreground" 
+                                : "bg-background hover:bg-muted"
+                            )}
+                            onClick={() => setCreateForm(f => ({ ...f, renewalTermUnit: "months" }))}
+                          >
+                            Months
+                          </button>
+                          <button
+                            type="button"
+                            className={cn(
+                              "px-3 py-1.5 text-sm transition-colors border-l",
+                              createForm.renewalTermUnit === "years" 
+                                ? "bg-primary text-primary-foreground" 
+                                : "bg-background hover:bg-muted"
+                            )}
+                            onClick={() => setCreateForm(f => ({ ...f, renewalTermUnit: "years" }))}
+                          >
+                            Years
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
                   {createForm.autoRenew && (
-                    <p className="text-sm text-muted-foreground mt-2">
+                    <p className="text-sm text-muted-foreground mt-3">
                       Tenant will be notified before lease expiration to confirm renewal
                     </p>
                   )}
