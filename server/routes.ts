@@ -472,6 +472,8 @@ export async function registerRoutes(
     // Get user's system and enabled modules
     let enabledModules: string[] = [];
     let activeSystemId: number | null = null;
+    let activeSystemName: string | null = null;
+    let organizationName: string | null = null;
     const systemUsers = await storage.getSystemUsersByUser(user.id);
     if (systemUsers.length > 0) {
       activeSystemId = systemUsers[0].systemId;
@@ -479,6 +481,13 @@ export async function registerRoutes(
       enabledModules = systemModules
         .filter(m => m.enabled)
         .map(m => m.moduleName);
+      
+      // Get system details for organization name
+      const activeSystem = await storage.getSystem(activeSystemId);
+      if (activeSystem) {
+        activeSystemName = activeSystem.name;
+        organizationName = activeSystem.organizationName || activeSystem.name;
+      }
     }
 
     res.json({
@@ -491,6 +500,8 @@ export async function registerRoutes(
       avatarUrl: user.avatarUrl,
       mustChangePassword: user.mustChangePassword ?? false,
       activeSystemId,
+      activeSystemName,
+      organizationName,
       impersonation,
       enabledModules
     });
