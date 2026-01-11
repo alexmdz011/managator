@@ -523,7 +523,8 @@ export async function sendLeaseAgreementEmail(
       return false;
     }
 
-    const signUrl = `https://managator.replit.app/sign/${signToken}`;
+    const baseUrl = process.env.APP_BASE_URL || 'https://app.managator.com';
+    const signUrl = `${baseUrl}/sign/${signToken}`;
 
     const msg = {
       to: toEmail,
