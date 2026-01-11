@@ -1101,8 +1101,20 @@ Be concise, professional, and helpful. Reference the actual data above when answ
           .filter(p => p.ownerId === userId)
           .map(p => p.id);
         units = units.filter(u => ownedPropertyIds.includes(u.propertyId));
+      } else if (role !== "superadmin" && userId) {
+        // Managers only see units from properties in their system
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          units = units.filter(u => systemPropertyIds.includes(u.propertyId));
+        } else {
+          units = [];
+        }
       }
-      // Managers and superadmins see all
       
       res.json(units);
     } catch (error) {
