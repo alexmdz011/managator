@@ -17,6 +17,7 @@ export interface AuthUser {
   phone?: string;
   avatarUrl?: string;
   impersonation?: ImpersonationInfo | null;
+  enabledModules?: string[];
 }
 
 interface AuthContextType {

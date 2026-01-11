@@ -65,66 +65,72 @@ const SIDEBAR_SCROLL_KEY = "sidebar-scroll-position";
 const SIDEBAR_COLLAPSED_KEY = "sidebar-collapsed-groups";
 
 const standaloneItems = [
-  { title: "Dashboard", href: "/manager", icon: LayoutDashboard },
-  { title: "AI Agent", href: "/manager/ai", icon: Sparkles },
+  { title: "Dashboard", href: "/manager", icon: LayoutDashboard, module: null },
+  { title: "AI Agent", href: "/manager/ai", icon: Sparkles, module: null },
 ];
 
 const navItems = [
   {
     title: "Portfolio",
     items: [
-      { title: "Properties", href: "/manager/properties", icon: Building2 },
-      { title: "Units", href: "/manager/units", icon: DoorOpen },
-      { title: "Amenities", href: "/manager/amenities", icon: Waves },
-      { title: "Parking", href: "/manager/parking", icon: Car },
-      { title: "Assets", href: "/manager/assets", icon: Box },
-      { title: "Inspections", href: "/manager/inspections", icon: ClipboardCheck },
-      { title: "Violations", href: "/manager/violations", icon: AlertTriangle },
+      { title: "Properties", href: "/manager/properties", icon: Building2, module: "properties" },
+      { title: "Units", href: "/manager/units", icon: DoorOpen, module: "units" },
+      { title: "Amenities", href: "/manager/amenities", icon: Waves, module: "amenities" },
+      { title: "Parking", href: "/manager/parking", icon: Car, module: "parking" },
+      { title: "Assets", href: "/manager/assets", icon: Box, module: "assets" },
+      { title: "Inspections", href: "/manager/inspections", icon: ClipboardCheck, module: "inspections" },
+      { title: "Violations", href: "/manager/violations", icon: AlertTriangle, module: "violations" },
     ],
   },
   {
     title: "Leasing",
     items: [
-      { title: "Applications", href: "/manager/applications", icon: FileText },
-      { title: "Showings", href: "/manager/showings", icon: Calendar },
-      { title: "Availability", href: "/manager/availability", icon: Settings },
-      { title: "Leases", href: "/manager/leases", icon: Key },
-      { title: "Terminations", href: "/manager/terminations", icon: FileX },
-      { title: "Rent Roll", href: "/manager/rent-roll", icon: ScrollText },
+      { title: "Applications", href: "/manager/applications", icon: FileText, module: "applications" },
+      { title: "Showings", href: "/manager/showings", icon: Calendar, module: "showings" },
+      { title: "Availability", href: "/manager/availability", icon: Settings, module: "showings" },
+      { title: "Leases", href: "/manager/leases", icon: Key, module: "leases" },
+      { title: "Terminations", href: "/manager/terminations", icon: FileX, module: "terminations" },
+      { title: "Rent Roll", href: "/manager/rent-roll", icon: ScrollText, module: "leases" },
     ],
   },
   {
     title: "Maintenance",
     items: [
-      { title: "Requests", href: "/manager/maintenance", icon: Wrench },
-      { title: "Vendors", href: "/manager/vendors", icon: HardHat },
+      { title: "Requests", href: "/manager/maintenance", icon: Wrench, module: "maintenance" },
+      { title: "Vendors", href: "/manager/vendors", icon: HardHat, module: "vendors" },
     ],
   },
   {
     title: "Community",
     items: [
-      { title: "Tenants", href: "/manager/tenants", icon: Users },
-      { title: "Complaints", href: "/manager/complaints", icon: FileText },
-      { title: "Tasks", href: "/manager/tasks", icon: CheckSquare },
-      { title: "Inbox", href: "/manager/inbox", icon: Inbox },
-      { title: "Announcements", href: "/manager/announcements", icon: Megaphone },
+      { title: "Tenants", href: "/manager/tenants", icon: Users, module: "tenants" },
+      { title: "Complaints", href: "/manager/complaints", icon: FileText, module: "complaints" },
+      { title: "Tasks", href: "/manager/tasks", icon: CheckSquare, module: "tasks" },
+      { title: "Inbox", href: "/manager/inbox", icon: Inbox, module: null },
+      { title: "Announcements", href: "/manager/announcements", icon: Megaphone, module: "announcements" },
     ],
   },
   {
     title: "Financials",
     items: [
-      { title: "Payments", href: "/manager/payments", icon: CreditCard },
-      { title: "Expenses", href: "/manager/expenses", icon: Receipt },
+      { title: "Payments", href: "/manager/payments", icon: CreditCard, module: "payments" },
+      { title: "Expenses", href: "/manager/expenses", icon: Receipt, module: "expenses" },
     ],
   },
   {
     title: "Data",
     items: [
-      { title: "Documents", href: "/manager/documents", icon: FolderOpen },
-      { title: "Reports", href: "/manager/reports", icon: PieChart },
+      { title: "Documents", href: "/manager/documents", icon: FolderOpen, module: null },
+      { title: "Reports", href: "/manager/reports", icon: PieChart, module: null },
     ],
   }
 ];
+
+const isModuleEnabled = (moduleName: string | null, enabledModules?: string[]): boolean => {
+  if (moduleName === null) return true;
+  if (!enabledModules || enabledModules.length === 0) return true;
+  return enabledModules.includes(moduleName);
+};
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -212,8 +218,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               })}
             </div>
             {navItems.map((group) => {
+              const filteredItems = group.items.filter(item => 
+                isModuleEnabled(item.module, user?.enabledModules)
+              );
+              if (filteredItems.length === 0) return null;
+              
               const isCollapsed = collapsedGroups[group.title] ?? false;
-              const hasActiveItem = group.items.some(item => location === item.href);
+              const hasActiveItem = filteredItems.some(item => location === item.href);
               
               return (
                 <Collapsible 
@@ -230,7 +241,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     )}
                   </CollapsibleTrigger>
                   <CollapsibleContent className="space-y-1 mt-1">
-                    {group.items.map((item) => {
+                    {filteredItems.map((item) => {
                       const isActive = location === item.href;
                       return (
                         <Link 

@@ -63,13 +63,16 @@ import {
   Copy,
   Mail,
   CheckCircle,
-  Link as LinkIcon
+  Link as LinkIcon,
+  Clock,
+  Phone,
+  Loader2
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import type { System, SystemModule, SubscriptionPackage } from "@shared/schema";
+import type { System, SystemModule, SubscriptionPackage, Waitlist } from "@shared/schema";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 import logo_website from "@/assets/logo-website.png";
@@ -213,6 +216,16 @@ export default function SuperAdminDashboard() {
     }
   });
 
+  // Fetch waitlist entries
+  const { data: waitlistEntries = [], isLoading: loadingWaitlist } = useQuery<Waitlist[]>({
+    queryKey: ['/api/superadmin/waitlist'],
+    queryFn: async () => {
+      const res = await fetch('/api/superadmin/waitlist', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch waitlist');
+      return res.json();
+    }
+  });
+
   // Create system mutation
   const createSystemMutation = useMutation({
     mutationFn: async (data: typeof newSystem) => {
@@ -304,6 +317,64 @@ export default function SuperAdminDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/superadmin/packages'] });
       toast({ title: "Package deleted successfully" });
+    }
+  });
+
+  // Create system from waitlist mutation
+  const createSystemFromWaitlistMutation = useMutation({
+    mutationFn: async ({ waitlistId, planType }: { waitlistId: number; planType: string }) => {
+      const res = await fetch(`/api/superadmin/waitlist/${waitlistId}/create-system`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ planType })
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || 'Failed to create system');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/waitlist'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/systems'] });
+      toast({ title: "System created successfully from waitlist entry" });
+    },
+    onError: (error: Error) => {
+      toast({ title: error.message, variant: "destructive" });
+    }
+  });
+
+  // Update waitlist entry mutation
+  const updateWaitlistMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<Waitlist> }) => {
+      const res = await fetch(`/api/superadmin/waitlist/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error('Failed to update waitlist entry');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/waitlist'] });
+      toast({ title: "Waitlist entry updated" });
+    }
+  });
+
+  // Delete waitlist entry mutation
+  const deleteWaitlistMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/superadmin/waitlist/${id}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (!res.ok) throw new Error('Failed to delete waitlist entry');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/superadmin/waitlist'] });
+      toast({ title: "Waitlist entry deleted" });
     }
   });
 
@@ -565,10 +636,14 @@ export default function SuperAdminDashboard() {
             </div>
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-              <TabsList className="grid w-full max-w-lg grid-cols-4">
+              <TabsList className="grid w-full max-w-2xl grid-cols-5">
                 <TabsTrigger value="systems" data-testid="tab-systems">
                   <Building2 className="h-4 w-4 mr-2" />
                   Systems
+                </TabsTrigger>
+                <TabsTrigger value="waitlist" data-testid="tab-waitlist">
+                  <Clock className="h-4 w-4 mr-2" />
+                  Waitlist
                 </TabsTrigger>
                 <TabsTrigger value="packages" data-testid="tab-packages">
                   <Package className="h-4 w-4 mr-2" />
@@ -787,6 +862,134 @@ export default function SuperAdminDashboard() {
                                     size="icon"
                                     onClick={() => deleteSystemMutation.mutate(system.id)}
                                     data-testid={`button-delete-${system.id}`}
+                                  >
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Waitlist Tab */}
+              <TabsContent value="waitlist" className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-xl font-semibold">Waitlist</h2>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Manage early access waitlist entries and convert them to systems.
+                    </p>
+                  </div>
+                </div>
+
+                <Card>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Name</TableHead>
+                          <TableHead>Company</TableHead>
+                          <TableHead>Email</TableHead>
+                          <TableHead>Phone</TableHead>
+                          <TableHead>Units</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Date</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {loadingWaitlist ? (
+                          <TableRow>
+                            <TableCell colSpan={8} className="text-center py-8">
+                              <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground" />
+                            </TableCell>
+                          </TableRow>
+                        ) : waitlistEntries.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                              No waitlist entries yet
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          waitlistEntries.map((entry) => (
+                            <TableRow key={entry.id}>
+                              <TableCell className="font-medium">{entry.fullName}</TableCell>
+                              <TableCell>{entry.companyOrWebsite}</TableCell>
+                              <TableCell>
+                                <a href={`mailto:${entry.email}`} className="text-primary hover:underline">
+                                  {entry.email}
+                                </a>
+                              </TableCell>
+                              <TableCell>
+                                <a href={`tel:${entry.phone}`} className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+                                  <Phone className="h-3 w-3" />
+                                  {entry.phone}
+                                </a>
+                              </TableCell>
+                              <TableCell>{entry.numberOfUnits}</TableCell>
+                              <TableCell>
+                                <Badge variant={
+                                  entry.status === "converted" ? "default" :
+                                  entry.status === "contacted" ? "secondary" :
+                                  entry.status === "rejected" ? "destructive" : "outline"
+                                }>
+                                  {entry.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-muted-foreground text-sm">
+                                {entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : '-'}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex items-center justify-end gap-1">
+                                  {entry.status !== "converted" && (
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button variant="default" size="sm" className="gap-1">
+                                          <Plus className="h-3 w-3" />
+                                          Create System
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end">
+                                        <DropdownMenuLabel>Select Plan Type</DropdownMenuLabel>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                          onClick={() => createSystemFromWaitlistMutation.mutate({ waitlistId: entry.id, planType: "trial" })}
+                                        >
+                                          <Badge variant="outline" className="mr-2">Trial</Badge>
+                                          Create Trial System
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          onClick={() => createSystemFromWaitlistMutation.mutate({ waitlistId: entry.id, planType: "standard" })}
+                                        >
+                                          <Badge variant="default" className="mr-2">Standard</Badge>
+                                          Create Standard System
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  )}
+                                  <Select
+                                    value={entry.status}
+                                    onValueChange={(value) => updateWaitlistMutation.mutate({ id: entry.id, data: { status: value } })}
+                                  >
+                                    <SelectTrigger className="w-28 h-8">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="pending">Pending</SelectItem>
+                                      <SelectItem value="contacted">Contacted</SelectItem>
+                                      <SelectItem value="converted">Converted</SelectItem>
+                                      <SelectItem value="rejected">Rejected</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => deleteWaitlistMutation.mutate(entry.id)}
                                   >
                                     <Trash2 className="h-4 w-4 text-destructive" />
                                   </Button>
