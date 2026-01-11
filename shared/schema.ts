@@ -26,6 +26,7 @@ export const users = pgTable("users", {
   role: text("role").notNull().default("tenant"),
   status: text("status").notNull().default("active"),
   avatarUrl: text("avatar_url"),
+  mustChangePassword: boolean("must_change_password").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
