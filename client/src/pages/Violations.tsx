@@ -1,3 +1,4 @@
+import { useLocation } from "wouter";
 import Layout from "@/components/layout/Layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,9 +13,9 @@ import {
   SelectValue, 
 } from "@/components/ui/select";
 import { 
-  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, AlertTriangle, Calendar
+  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, AlertTriangle, Calendar, X
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -59,17 +60,27 @@ const initialFormData = {
 };
 
 export default function Violations() {
+  const [location, navigate] = useLocation();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [editingViolationId, setEditingViolationId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [propertyFilter, setPropertyFilter] = useState<string>("all");
+  const [tenantFilter, setTenantFilter] = useState<number | null>(null);
   const [formData, setFormData] = useState(initialFormData);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [violationToDelete, setViolationToDelete] = useState<number | null>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tenantId = params.get('tenantId');
+    if (tenantId) {
+      setTenantFilter(parseInt(tenantId));
+    }
+  }, [location]);
 
   const { data: violations = [], isLoading } = useQuery<Violation[]>({
     queryKey: ['/api/violations'],
@@ -226,8 +237,19 @@ export default function Violations() {
       (violation.description?.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesStatus = statusFilter === "all" || violation.status === statusFilter;
     const matchesProperty = propertyFilter === "all" || violation.propertyId.toString() === propertyFilter;
-    return matchesSearch && matchesStatus && matchesProperty;
+    const matchesTenant = !tenantFilter || violation.tenantId === tenantFilter;
+    return matchesSearch && matchesStatus && matchesProperty && matchesTenant;
   });
+
+  const getTenantNameById = (id: number) => {
+    const tenant = tenants.find(t => t.id === id);
+    return tenant?.name || 'Unknown Tenant';
+  };
+
+  const clearTenantFilter = () => {
+    setTenantFilter(null);
+    navigate('/manager/violations');
+  };
 
   const filteredUnits = formData.propertyId 
     ? units.filter(u => u.propertyId === formData.propertyId)
@@ -483,6 +505,19 @@ export default function Violations() {
                   ))}
                 </SelectContent>
               </Select>
+              {tenantFilter && (
+                <Badge variant="secondary" className="flex items-center gap-1">
+                  Tenant: {getTenantNameById(tenantFilter)}
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="h-4 w-4 p-0 ml-1"
+                    onClick={clearTenantFilter}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </Badge>
+              )}
             </div>
 
             <Tabs value={statusFilter} onValueChange={setStatusFilter} className="mb-4">

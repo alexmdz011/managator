@@ -1,3 +1,4 @@
+import { useLocation } from "wouter";
 import Layout from "@/components/layout/Layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,9 +14,9 @@ import {
   SelectValue, 
 } from "@/components/ui/select";
 import { 
-  Search, Plus, MoreHorizontal, Trash2, Eye, DollarSign, Calendar, CreditCard, ArrowLeft, CheckCircle, AlertCircle, Clock, TrendingUp, Download
+  Search, Plus, MoreHorizontal, Trash2, Eye, DollarSign, Calendar, CreditCard, ArrowLeft, CheckCircle, AlertCircle, Clock, TrendingUp, Download, X
 } from "lucide-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -66,11 +67,13 @@ const getStatusColor = (status: string) => {
 };
 
 export default function Payments() {
+  const [location, navigate] = useLocation();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [tenantFilter, setTenantFilter] = useState<number | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [paymentToDelete, setPaymentToDelete] = useState<number | null>(null);
   const [recordPaymentDialogOpen, setRecordPaymentDialogOpen] = useState(false);
@@ -79,6 +82,14 @@ export default function Payments() {
     paymentMethod: "",
     referenceNumber: ""
   });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tenantId = params.get('tenantId');
+    if (tenantId) {
+      setTenantFilter(parseInt(tenantId));
+    }
+  }, [location]);
 
   const [createForm, setCreateForm] = useState({
     type: "Rent",
@@ -254,8 +265,19 @@ export default function Payments() {
       (payment.referenceNumber?.toLowerCase().includes(searchQuery.toLowerCase()) || false);
     const matchesStatus = statusFilter === "all" || payment.status === statusFilter;
     const matchesType = typeFilter === "all" || payment.type === typeFilter;
-    return matchesSearch && matchesStatus && matchesType;
+    const matchesTenant = !tenantFilter || payment.tenantId === tenantFilter;
+    return matchesSearch && matchesStatus && matchesType && matchesTenant;
   });
+
+  const clearTenantFilter = () => {
+    setTenantFilter(null);
+    navigate('/manager/payments');
+  };
+
+  const getTenantNameById = (id: number) => {
+    const tenant = tenants.find(t => t.id === id);
+    return tenant?.name || 'Unknown Tenant';
+  };
 
   const statistics = useMemo(() => {
     const totalDue = payments.filter(p => ['Pending', 'Partial', 'Late', 'Overdue'].includes(p.status))
@@ -703,6 +725,19 @@ export default function Payments() {
               ))}
             </SelectContent>
           </Select>
+          {tenantFilter && (
+            <Badge variant="secondary" className="flex items-center gap-1">
+              Tenant: {getTenantNameById(tenantFilter)}
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="h-4 w-4 p-0 ml-1"
+                onClick={clearTenantFilter}
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            </Badge>
+          )}
         </div>
 
         <Card>

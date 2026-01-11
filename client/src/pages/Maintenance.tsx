@@ -1,3 +1,4 @@
+import { useLocation } from "wouter";
 import Layout from "@/components/layout/Layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,9 +13,9 @@ import {
   SelectValue, 
 } from "@/components/ui/select";
 import { 
-  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, Calendar
+  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, Calendar, X
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -69,11 +70,13 @@ const initialFormData = {
 };
 
 export default function Maintenance() {
+  const [location, navigate] = useLocation();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [editingRequestId, setEditingRequestId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
   const [propertyFilter, setPropertyFilter] = useState<string>("all");
+  const [tenantFilter, setTenantFilter] = useState<number | null>(null);
   const [formData, setFormData] = useState(initialFormData);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [requestToDelete, setRequestToDelete] = useState<number | null>(null);
@@ -81,6 +84,15 @@ export default function Maintenance() {
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Parse URL parameters for filtering
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tenantId = params.get('tenantId');
+    if (tenantId) {
+      setTenantFilter(parseInt(tenantId));
+    }
+  }, [location]);
 
   const { data: maintenanceRequests = [], isLoading: requestsLoading } = useQuery<MaintenanceRequest[]>({
     queryKey: ['/api/maintenance'],
@@ -188,14 +200,38 @@ export default function Maintenance() {
     }
   });
 
+  const { data: tenants = [] } = useQuery<{id: number; userId: number | null; name: string}[]>({
+    queryKey: ['/api/tenants'],
+    queryFn: async () => {
+      const res = await fetch('/api/tenants', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch tenants');
+      return res.json();
+    }
+  });
+
   const filteredRequests = maintenanceRequests.filter(r => {
     const matchesSearch = r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           (r.requestId?.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchesPriority = priorityFilter === "all" || r.priority === priorityFilter;
     const matchesProperty = propertyFilter === "all" || r.propertyId?.toString() === propertyFilter;
     const matchesTab = activeTab === "all" || r.status === activeTab;
-    return matchesSearch && matchesPriority && matchesProperty && matchesTab;
+    // Filter by tenant if set - match by requestedById (userId of tenant)
+    const matchesTenant = !tenantFilter || (() => {
+      const tenant = tenants.find(t => t.id === tenantFilter);
+      return tenant?.userId === r.requestedById;
+    })();
+    return matchesSearch && matchesPriority && matchesProperty && matchesTab && matchesTenant;
   });
+
+  const getTenantNameById = (tenantId: number) => {
+    const tenant = tenants.find(t => t.id === tenantId);
+    return tenant?.name || 'Unknown Tenant';
+  };
+
+  const clearTenantFilter = () => {
+    setTenantFilter(null);
+    navigate('/manager/maintenance');
+  };
 
   const getPropertyName = (propertyId: number | null) => {
     if (!propertyId) return "-";
@@ -616,6 +652,19 @@ export default function Maintenance() {
               ))}
             </SelectContent>
           </Select>
+          {tenantFilter && (
+            <Badge variant="secondary" className="flex items-center gap-1">
+              Tenant: {getTenantNameById(tenantFilter)}
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="h-4 w-4 p-0 ml-1"
+                onClick={clearTenantFilter}
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            </Badge>
+          )}
         </div>
 
         <Card>
