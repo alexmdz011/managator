@@ -907,6 +907,35 @@ export const insertLeaseSchema = createInsertSchema(leases).omit({
 export type InsertLease = z.infer<typeof insertLeaseSchema>;
 export type Lease = typeof leases.$inferSelect;
 
+// Lease Agreements (generated documents for signing)
+export const leaseAgreements = pgTable("lease_agreements", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  leaseId: integer("lease_id").notNull().references(() => leases.id),
+  version: integer("version").notNull().default(1),
+  province: text("province"), // Province/state for template selection
+  templateType: text("template_type").default("standard"), // standard, custom
+  htmlContent: text("html_content"), // Generated HTML content
+  storageKey: text("storage_key"), // Object storage key for PDF
+  status: text("status").notNull().default("Draft"), // Draft, Sent, Viewed, Signed, Expired
+  sentAt: timestamp("sent_at"),
+  viewedAt: timestamp("viewed_at"),
+  signedAt: timestamp("signed_at"),
+  signedByName: text("signed_by_name"),
+  signedByIp: text("signed_by_ip"),
+  expiresAt: timestamp("expires_at"),
+  aiModel: text("ai_model"), // AI model used for generation
+  createdById: integer("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertLeaseAgreementSchema = createInsertSchema(leaseAgreements).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertLeaseAgreement = z.infer<typeof insertLeaseAgreementSchema>;
+export type LeaseAgreement = typeof leaseAgreements.$inferSelect;
+
 // Lease Charges (recurring and one-time charges)
 export const leaseCharges = pgTable("lease_charges", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
