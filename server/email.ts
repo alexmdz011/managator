@@ -2,7 +2,7 @@
 import sgMail from '@sendgrid/mail';
 
 const FROM_EMAIL = 'no-reply@managator.com';
-const LOGO_URL = 'https://mc.sendgrid.com/images/logo-website-light.png';
+const LOGO_URL = 'http://cdn.mcauto-images-production.sendgrid.net/7c71728e837d7d84/74b03521-793b-4442-9f69-53bb426fc461/1796x239.png';
 
 function getSendGridClient() {
   const apiKey = process.env.SENDGRID_API_KEY;
