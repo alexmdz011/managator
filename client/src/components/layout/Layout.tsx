@@ -167,6 +167,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   
   const [userCollapsed, setUserCollapsed] = useState<Record<string, boolean>>({});
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
+  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const toggleSidebar = useCallback(() => {
     setSidebarMinimized(prev => {
@@ -198,8 +199,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   
   const handleGroupHover = useCallback((title: string, isHovering: boolean) => {
     if (isHovering) {
-      setHoveredGroup(title);
+      if (hoverTimeoutRef.current) {
+        clearTimeout(hoverTimeoutRef.current);
+      }
+      hoverTimeoutRef.current = setTimeout(() => {
+        setHoveredGroup(title);
+      }, 500);
     } else {
+      if (hoverTimeoutRef.current) {
+        clearTimeout(hoverTimeoutRef.current);
+        hoverTimeoutRef.current = null;
+      }
       setHoveredGroup(prev => prev === title ? null : prev);
     }
   }, []);
