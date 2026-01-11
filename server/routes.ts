@@ -440,6 +440,7 @@ export async function registerRoutes(
       role: user.role,
       phone: user.phone,
       avatarUrl: user.avatarUrl,
+      mustChangePassword: user.mustChangePassword ?? false,
       impersonation,
       enabledModules
     });
