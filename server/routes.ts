@@ -3989,9 +3989,9 @@ Be concise, professional, and helpful. Reference the actual data above when answ
 
   // Get messageable users based on role
   // Rules:
-  // - Managers/superadmins can message any vendor or tenant
-  // - Tenants can only message managers/superadmins (their property managers)
-  // - Vendors can message managers and tenants assigned to their maintenance requests
+  // - Managers/superadmins can message any vendor or tenant (not other managers)
+  // - Tenants can only message their property manager
+  // - Vendors can only message managers and tenants assigned to their maintenance requests
   app.get("/api/messages/available-recipients", requireAuth, async (req, res) => {
     try {
       const userId = req.session.userId!;
@@ -4004,20 +4004,31 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       let recipients: Array<{ id: number; email: string; firstName: string; lastName: string; role: string }> = [];
       
       if (user.role === 'manager' || user.role === 'superadmin') {
-        // Managers can message any tenant or vendor
+        // Managers can only message tenants and vendors (not other managers/superadmins)
         const allUsers = await storage.getAllUsers();
         recipients = allUsers
-          .filter(u => u.id !== userId && (u.role === 'tenant' || u.role === 'vendor' || u.role === 'manager' || u.role === 'superadmin'))
+          .filter(u => u.id !== userId && (u.role === 'tenant' || u.role === 'vendor'))
           .map(({ password, ...u }) => u);
       } else if (user.role === 'tenant') {
-        // Tenants can only message managers and superadmins
-        const managers = await storage.getUsersByRole('manager');
-        const superadmins = await storage.getUsersByRole('superadmin');
-        recipients = [...managers, ...superadmins].map(({ password, ...u }) => u);
+        // Tenants can only message the manager of their property
+        const tenant = await storage.getTenantByUserId(userId);
+        if (tenant && tenant.property) {
+          // Find property by name to get managerId
+          const properties = await storage.getProperties();
+          const property = properties.find(p => p.name === tenant.property);
+          
+          if (property?.managerId) {
+            const manager = await storage.getUser(property.managerId);
+            if (manager) {
+              const { password, ...managerWithoutPassword } = manager;
+              recipients = [managerWithoutPassword];
+            }
+          }
+        }
+        // No fallback - if tenant has no assigned property/manager, they can't message anyone
       } else if (user.role === 'vendor') {
         // Vendors can message managers and tenants from their assigned maintenance requests
         const managers = await storage.getUsersByRole('manager');
-        const superadmins = await storage.getUsersByRole('superadmin');
         
         // Get vendor record for this user
         const vendors = await storage.getVendors();
@@ -4041,7 +4052,7 @@ Be concise, professional, and helpful. Reference the actual data above when answ
           u.role === 'tenant' && assignedTenantUserIds.includes(u.id)
         );
         
-        recipients = [...managers, ...superadmins, ...assignedTenants].map(({ password, ...u }) => u);
+        recipients = [...managers, ...assignedTenants].map(({ password, ...u }) => u);
       }
       
       // Remove duplicates by id
