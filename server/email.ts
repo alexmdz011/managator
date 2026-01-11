@@ -507,3 +507,115 @@ export async function sendMessageDigestEmail(options: MessageDigestEmailOptions)
     return false;
   }
 }
+
+export async function sendLeaseAgreementEmail(
+  toEmail: string,
+  tenantName: string,
+  propertyName: string,
+  agreementId: number
+): Promise<boolean> {
+  try {
+    const client = getSendGridClient();
+    if (!client) {
+      console.log(`[EMAIL] SendGrid not configured. Lease agreement notification for ${toEmail}`);
+      console.log(`[EMAIL] Agreement ID: ${agreementId}, Property: ${propertyName}`);
+      return false;
+    }
+
+    const signUrl = `https://managator.replit.app/tenant/agreements/${agreementId}`;
+
+    const msg = {
+      to: toEmail,
+      from: {
+        email: "noreply@managator.com",
+        name: "Managator"
+      },
+      subject: `Lease Agreement Ready for Signature - ${propertyName}`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
+        <body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background-color: #f1f5f9;">
+            <tr>
+              <td style="padding: 40px 20px;">
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                  
+                  <!-- Header -->
+                  <tr>
+                    <td style="padding: 32px 40px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: 12px 12px 0 0;">
+                      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+                        <tr>
+                          <td>
+                            <img src="https://imagedelivery.net/f6S0elXmb5l8rr-Cim4aeA/06b3f1f9-cd01-4d49-5127-eab30f0e0c00/public" alt="Managator" height="40" style="display: block;">
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  
+                  <!-- Content -->
+                  <tr>
+                    <td style="padding: 40px;">
+                      <h1 style="margin: 0 0 24px 0; font-size: 24px; font-weight: 600; color: #0f172a;">
+                        Your Lease Agreement is Ready
+                      </h1>
+                      
+                      <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #475569;">
+                        Hello ${tenantName},
+                      </p>
+                      
+                      <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #475569;">
+                        Your lease agreement for <strong>${propertyName}</strong> is ready for your review and signature. Please review the document carefully and sign it electronically to complete your lease.
+                      </p>
+                      
+                      <div style="background-color: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
+                        <p style="margin: 0; font-size: 14px; color: #166534;">
+                          <strong>Important:</strong> Please review and sign your lease agreement within 7 days to secure your rental.
+                        </p>
+                      </div>
+                      
+                      <div style="text-align: center; margin: 32px 0;">
+                        <a href="${signUrl}" style="display: inline-block; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 32px; border-radius: 8px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);">
+                          Review & Sign Agreement
+                        </a>
+                      </div>
+                      
+                      <p style="margin: 24px 0 0 0; font-size: 14px; color: #94a3b8;">
+                        If the button doesn't work, copy and paste this link into your browser:<br>
+                        <a href="${signUrl}" style="color: #10b981;">${signUrl}</a>
+                      </p>
+                    </td>
+                  </tr>
+                  
+                  <!-- Footer -->
+                  <tr>
+                    <td style="padding: 24px 40px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; border-radius: 0 0 12px 12px;">
+                      <p style="margin: 0 0 8px 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        This is an automated message from Managator.
+                      </p>
+                      <p style="margin: 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        &copy; ${new Date().getFullYear()} Managator. All rights reserved.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `,
+    };
+
+    await client.send(msg);
+    console.log(`[EMAIL] Lease agreement notification sent to ${toEmail}`);
+    return true;
+  } catch (error) {
+    console.error('[EMAIL] Failed to send lease agreement email:', error);
+    return false;
+  }
+}

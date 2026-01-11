@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages, subscriptionPackages, waitlist, documents, aiChatSessions,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseAgreements, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages, subscriptionPackages, waitlist, documents, aiChatSessions,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -26,6 +26,7 @@ import {
   type ManagerBlackoutDate, type InsertManagerBlackoutDate,
   type Showing, type InsertShowing,
   type Lease, type InsertLease,
+  type LeaseAgreement, type InsertLeaseAgreement,
   type LeaseCharge, type InsertLeaseCharge,
   type LeasePayment, type InsertLeasePayment,
   type Termination, type InsertTermination,
@@ -253,6 +254,13 @@ export interface IStorage {
   createLease(lease: InsertLease): Promise<Lease>;
   updateLease(id: number, lease: Partial<InsertLease>): Promise<Lease | undefined>;
   deleteLease(id: number): Promise<void>;
+
+  // Lease Agreements
+  getLeaseAgreements(leaseId: number): Promise<LeaseAgreement[]>;
+  getLeaseAgreement(id: number): Promise<LeaseAgreement | undefined>;
+  createLeaseAgreement(agreement: InsertLeaseAgreement): Promise<LeaseAgreement>;
+  updateLeaseAgreement(id: number, agreement: Partial<InsertLeaseAgreement>): Promise<LeaseAgreement | undefined>;
+  getPendingAgreementsForTenant(tenantEmail: string): Promise<LeaseAgreement[]>;
 
   // Lease Charges
   getLeaseCharges(leaseId: number): Promise<LeaseCharge[]>;
@@ -1279,6 +1287,42 @@ export class DatabaseStorage implements IStorage {
 
   async deleteLease(id: number): Promise<void> {
     await db.delete(leases).where(eq(leases.id, id));
+  }
+
+  // Lease Agreements
+  async getLeaseAgreements(leaseId: number): Promise<LeaseAgreement[]> {
+    return await db.select().from(leaseAgreements).where(eq(leaseAgreements.leaseId, leaseId));
+  }
+
+  async getLeaseAgreement(id: number): Promise<LeaseAgreement | undefined> {
+    const [agreement] = await db.select().from(leaseAgreements).where(eq(leaseAgreements.id, id));
+    return agreement;
+  }
+
+  async createLeaseAgreement(insertAgreement: InsertLeaseAgreement): Promise<LeaseAgreement> {
+    const [agreement] = await db
+      .insert(leaseAgreements)
+      .values(insertAgreement)
+      .returning();
+    return agreement;
+  }
+
+  async updateLeaseAgreement(id: number, updates: Partial<InsertLeaseAgreement>): Promise<LeaseAgreement | undefined> {
+    const [agreement] = await db
+      .update(leaseAgreements)
+      .set(updates)
+      .where(eq(leaseAgreements.id, id))
+      .returning();
+    return agreement;
+  }
+
+  async getPendingAgreementsForTenant(tenantEmail: string): Promise<LeaseAgreement[]> {
+    const result = await db
+      .select()
+      .from(leaseAgreements)
+      .innerJoin(leases, eq(leaseAgreements.leaseId, leases.id))
+      .where(eq(leases.tenantEmail, tenantEmail));
+    return result.filter(r => r.lease_agreements.status === 'Sent').map(r => r.lease_agreements);
   }
 
   // Lease Charges

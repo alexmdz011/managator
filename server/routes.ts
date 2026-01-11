@@ -2725,6 +2725,181 @@ Be concise, professional, and helpful. Reference the actual data above when answ
     }
   });
 
+  // ============ LEASE AGREEMENTS ============
+  app.get("/api/leases/:leaseId/agreements", requireAuth, async (req, res) => {
+    try {
+      const agreements = await storage.getLeaseAgreements(parseInt(req.params.leaseId));
+      res.json(agreements);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch agreements" });
+    }
+  });
+
+  app.get("/api/lease-agreements/:id", requireAuth, async (req, res) => {
+    try {
+      const agreement = await storage.getLeaseAgreement(parseInt(req.params.id));
+      if (!agreement) {
+        return res.status(404).json({ error: "Agreement not found" });
+      }
+      res.json(agreement);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch agreement" });
+    }
+  });
+
+  app.post("/api/leases/:leaseId/generate-agreement", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const leaseId = parseInt(req.params.leaseId);
+      const lease = await storage.getLease(leaseId);
+      if (!lease) {
+        return res.status(404).json({ error: "Lease not found" });
+      }
+
+      const property = await storage.getProperty(lease.propertyId);
+      const unit = await storage.getUnit(lease.unitId);
+      if (!property || !unit) {
+        return res.status(404).json({ error: "Property or unit not found" });
+      }
+
+      const { generateLeaseAgreement, getLeaseAgreementStyles } = await import("./agreementService");
+      const result = await generateLeaseAgreement({ lease, property, unit });
+
+      const existingAgreements = await storage.getLeaseAgreements(leaseId);
+      const version = existingAgreements.length + 1;
+
+      const agreement = await storage.createLeaseAgreement({
+        leaseId,
+        version,
+        province: result.province,
+        templateType: "standard",
+        htmlContent: getLeaseAgreementStyles() + result.htmlContent,
+        status: "Draft",
+        aiModel: result.aiModel,
+        createdById: req.session.userId!
+      });
+
+      await storage.updateLease(leaseId, {
+        leaseAgreementStatus: "Draft"
+      });
+
+      res.status(201).json(agreement);
+    } catch (error) {
+      console.error("Error generating agreement:", error);
+      res.status(500).json({ error: "Failed to generate agreement" });
+    }
+  });
+
+  app.post("/api/lease-agreements/:id/send", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const agreementId = parseInt(req.params.id);
+      const agreement = await storage.getLeaseAgreement(agreementId);
+      if (!agreement) {
+        return res.status(404).json({ error: "Agreement not found" });
+      }
+
+      const lease = await storage.getLease(agreement.leaseId);
+      if (!lease) {
+        return res.status(404).json({ error: "Lease not found" });
+      }
+
+      const property = await storage.getProperty(lease.propertyId);
+      const propertyName = property?.name || "Your Property";
+
+      const { sendLeaseAgreementEmail } = await import("./email");
+      await sendLeaseAgreementEmail(
+        lease.tenantEmail,
+        lease.tenantName,
+        propertyName,
+        agreementId
+      );
+
+      const updatedAgreement = await storage.updateLeaseAgreement(agreementId, {
+        status: "Sent",
+        sentAt: new Date()
+      });
+
+      await storage.updateLease(agreement.leaseId, {
+        leaseAgreementStatus: "Sent",
+        leaseAgreementSentAt: new Date().toISOString()
+      });
+
+      res.json(updatedAgreement);
+    } catch (error) {
+      console.error("Error sending agreement:", error);
+      res.status(500).json({ error: "Failed to send agreement" });
+    }
+  });
+
+  app.post("/api/lease-agreements/:id/sign", requireAuth, async (req, res) => {
+    try {
+      const agreementId = parseInt(req.params.id);
+      const { signedByName } = req.body;
+
+      const agreement = await storage.getLeaseAgreement(agreementId);
+      if (!agreement) {
+        return res.status(404).json({ error: "Agreement not found" });
+      }
+
+      if (agreement.status !== "Sent" && agreement.status !== "Viewed") {
+        return res.status(400).json({ error: "Agreement is not ready for signing" });
+      }
+
+      const clientIp = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown";
+
+      const updatedAgreement = await storage.updateLeaseAgreement(agreementId, {
+        status: "Signed",
+        signedAt: new Date(),
+        signedByName: signedByName || "Tenant",
+        signedByIp: String(clientIp)
+      });
+
+      await storage.updateLease(agreement.leaseId, {
+        leaseAgreementStatus: "Signed",
+        signedDate: new Date().toISOString()
+      });
+
+      res.json(updatedAgreement);
+    } catch (error) {
+      console.error("Error signing agreement:", error);
+      res.status(500).json({ error: "Failed to sign agreement" });
+    }
+  });
+
+  app.post("/api/lease-agreements/:id/view", requireAuth, async (req, res) => {
+    try {
+      const agreementId = parseInt(req.params.id);
+      const agreement = await storage.getLeaseAgreement(agreementId);
+      if (!agreement) {
+        return res.status(404).json({ error: "Agreement not found" });
+      }
+
+      if (agreement.status === "Sent") {
+        await storage.updateLeaseAgreement(agreementId, {
+          status: "Viewed",
+          viewedAt: new Date()
+        });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to mark as viewed" });
+    }
+  });
+
+  app.get("/api/tenant/pending-agreements", requireAuth, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const agreements = await storage.getPendingAgreementsForTenant(user.email);
+      res.json(agreements);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch pending agreements" });
+    }
+  });
+
   // ============ LEASE CHARGES ============
   app.get("/api/leases/:leaseId/charges", requireAuth, async (req, res) => {
     try {
