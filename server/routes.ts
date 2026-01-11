@@ -302,6 +302,93 @@ export async function registerRoutes(
     });
   });
 
+  // ============ GLOBAL SEARCH ============
+  app.get("/api/search", requireAuth, async (req, res) => {
+    try {
+      const query = (req.query.q as string || "").toLowerCase().trim();
+      if (query.length < 2) {
+        return res.json({ results: [] });
+      }
+
+      const results: any[] = [];
+
+      const tenants = await storage.getTenants();
+      tenants.filter(t => 
+        t.name?.toLowerCase().includes(query) ||
+        t.email?.toLowerCase().includes(query)
+      ).slice(0, 3).forEach(t => {
+        results.push({
+          id: t.id,
+          type: "tenant",
+          title: t.name,
+          subtitle: t.email,
+          href: `/manager/tenants/${t.id}`
+        });
+      });
+
+      const properties = await storage.getProperties();
+      properties.filter(p => 
+        p.name?.toLowerCase().includes(query) ||
+        p.address?.toLowerCase().includes(query)
+      ).slice(0, 3).forEach(p => {
+        results.push({
+          id: p.id,
+          type: "property",
+          title: p.name,
+          subtitle: p.address,
+          href: `/manager/properties`
+        });
+      });
+
+      const units = await storage.getUnits();
+      units.filter(u => 
+        u.number?.toLowerCase().includes(query) ||
+        u.tenant?.toLowerCase().includes(query)
+      ).slice(0, 3).forEach(u => {
+        results.push({
+          id: u.id,
+          type: "unit",
+          title: `Unit ${u.number}`,
+          subtitle: u.tenant || "Vacant",
+          href: `/manager/units`
+        });
+      });
+
+      const leases = await storage.getLeases();
+      leases.filter(l => 
+        l.tenantName?.toLowerCase().includes(query) ||
+        l.tenantEmail?.toLowerCase().includes(query)
+      ).slice(0, 3).forEach(l => {
+        results.push({
+          id: l.id,
+          type: "lease",
+          title: l.tenantName,
+          subtitle: l.status,
+          href: `/manager/leases`
+        });
+      });
+
+      const maintenanceRequests = await storage.getMaintenanceRequests();
+      maintenanceRequests.filter(m => 
+        m.title?.toLowerCase().includes(query) ||
+        m.description?.toLowerCase().includes(query)
+      ).slice(0, 3).forEach(m => {
+        results.push({
+          id: m.id,
+          type: "maintenance",
+          title: m.title,
+          subtitle: m.status,
+          href: `/manager/maintenance`
+        });
+      });
+
+      res.json({ results: results.slice(0, 10) });
+    } catch (error) {
+      console.error("Search error:", error);
+      res.status(500).json({ error: "Search failed" });
+    }
+  });
+
   app.get("/api/auth/me", async (req, res) => {
     if (!req.session.userId) {
       return res.status(401).json({ error: "Not authenticated" });

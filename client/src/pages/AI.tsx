@@ -130,6 +130,22 @@ export default function AIAssistant() {
   useEffect(() => { currentSessionIdRef.current = currentSessionId; }, [currentSessionId]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const queryFromUrl = params.get("q");
+    if (queryFromUrl && queryFromUrl.trim()) {
+      setInput(queryFromUrl.trim());
+      window.history.replaceState({}, "", window.location.pathname);
+      
+      setTimeout(() => {
+        const submitButton = document.querySelector('[data-testid="button-send-ai"]') as HTMLButtonElement;
+        if (submitButton && !submitButton.disabled) {
+          submitButton.click();
+        }
+      }, 100);
+    }
+  }, []);
+
+  useEffect(() => {
     if ('speechSynthesis' in window) {
       synthRef.current = window.speechSynthesis;
       window.speechSynthesis.getVoices();
@@ -635,7 +651,7 @@ export default function AIAssistant() {
                     onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !isConversationMode && handleSend()}
                     disabled={isConversationMode}
                   />
-                  <Button size="icon" className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm" onClick={handleSend} disabled={!input.trim() || isLoading || isConversationMode}>
+                  <Button size="icon" className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm" onClick={handleSend} disabled={!input.trim() || isLoading || isConversationMode} data-testid="button-send-ai">
                     <Send className="h-4 w-4" />
                   </Button>
                 </div>

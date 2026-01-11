@@ -28,7 +28,6 @@ import {
   Settings,
   ChevronDown,
   ChevronRight,
-  Search,
   Bell,
   User,
   LogOut,
@@ -45,7 +44,7 @@ import {
 } from "@/components/ui/collapsible";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Input } from "@/components/ui/input";
+import GlobalSearch from "@/components/GlobalSearch";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -270,14 +269,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       {/* Main Content - Adjusted margin left to match new sidebar width */}
       <main className="flex-1 md:ml-[160px] flex flex-col min-h-screen overflow-auto">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 glass-header px-6">
-          <div className="relative flex-1 md:max-w-md">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search for tenants, units, leases, documents, and more..."
-              className="w-full bg-secondary/50 pl-9 focus-visible:ring-1"
-            />
-          </div>
+          <GlobalSearch />
           <div className="ml-auto flex items-center gap-4">
             <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
               <Link href="/manager/inbox">
