@@ -3,6 +3,7 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { seedDemoAccounts } from "./seed-demo-accounts";
+import { startNotificationProcessor } from "./notificationProcessor";
 
 const app = express();
 const httpServer = createServer(app);
@@ -96,6 +97,9 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      
+      // Start background notification processor
+      startNotificationProcessor();
     },
   );
 })();
