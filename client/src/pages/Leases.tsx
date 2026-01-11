@@ -169,10 +169,19 @@ export default function Leases() {
 
   useEffect(() => {
     if (selectedUnit?.rent) {
+      setCreateForm(f => {
+        const shouldAutoUpdate = !f.monthlyRent || f.monthlyRent === f.recommendedRent;
+        return {
+          ...f,
+          recommendedRent: String(selectedUnit.rent),
+          monthlyRent: shouldAutoUpdate ? String(selectedUnit.rent) : f.monthlyRent
+        };
+      });
+    } else {
       setCreateForm(f => ({
         ...f,
-        recommendedRent: String(selectedUnit.rent),
-        monthlyRent: f.monthlyRent || String(selectedUnit.rent)
+        recommendedRent: "",
+        monthlyRent: f.monthlyRent === f.recommendedRent ? "" : f.monthlyRent
       }));
     }
   }, [selectedUnit]);
