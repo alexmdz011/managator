@@ -1545,9 +1545,21 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       } else if (role === "tenant") {
         // Tenants only see their own requests
         requests = requests.filter(r => r.tenantId === userId);
+      } else if (role !== "superadmin" && userId) {
+        // Managers only see requests for properties in their system
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          requests = requests.filter(r => r.propertyId && systemPropertyIds.includes(r.propertyId));
+        } else {
+          requests = [];
+        }
       }
-      // Managers and superadmins see all
-      // Owners are blocked by requireRole
+      // Superadmins see all
       
       res.json(requests);
     } catch (error) {
@@ -1676,15 +1688,33 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // Amenities (Manager/SuperAdmin management, Tenant read access for their property)
   app.get("/api/amenities", requireAuth, async (req, res) => {
     try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
       const propertyId = req.query.propertyId ? parseInt(req.query.propertyId as string) : undefined;
       
+      let amenities;
       if (propertyId) {
-        const amenities = await storage.getAmenitiesByProperty(propertyId);
-        res.json(amenities);
+        amenities = await storage.getAmenitiesByProperty(propertyId);
       } else {
-        const amenities = await storage.getAmenities();
-        res.json(amenities);
+        amenities = await storage.getAmenities();
       }
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          amenities = amenities.filter(a => systemPropertyIds.includes(a.propertyId));
+        } else {
+          amenities = [];
+        }
+      }
+      
+      res.json(amenities);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch amenities" });
     }
@@ -1739,6 +1769,8 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // Parking Spaces (Manager/SuperAdmin management)
   app.get("/api/parking", requireAuth, async (req, res) => {
     try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
       const propertyId = req.query.propertyId ? parseInt(req.query.propertyId as string) : undefined;
       const status = req.query.status as string | undefined;
       
@@ -1752,6 +1784,21 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       // Filter by status if provided
       if (status) {
         parkingSpaces = parkingSpaces.filter(p => p.status === status);
+      }
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          parkingSpaces = parkingSpaces.filter(p => systemPropertyIds.includes(p.propertyId));
+        } else {
+          parkingSpaces = [];
+        }
       }
       
       res.json(parkingSpaces);
@@ -1824,6 +1871,8 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // Assets (Manager/SuperAdmin management)
   app.get("/api/assets", requireRole("manager", "superadmin"), async (req, res) => {
     try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
       const propertyId = req.query.propertyId ? parseInt(req.query.propertyId as string) : undefined;
       const unitId = req.query.unitId ? parseInt(req.query.unitId as string) : undefined;
       
@@ -1834,6 +1883,21 @@ Be concise, professional, and helpful. Reference the actual data above when answ
         assets = await storage.getAssetsByUnit(unitId);
       } else {
         assets = await storage.getAssets();
+      }
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          assets = assets.filter(a => systemPropertyIds.includes(a.propertyId));
+        } else {
+          assets = [];
+        }
       }
       
       res.json(assets);
@@ -1916,7 +1980,29 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // Announcements
   app.get("/api/announcements", requireRole("manager", "superadmin"), async (req, res) => {
     try {
-      const announcements = await storage.getAnnouncements();
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
+      let announcements = await storage.getAnnouncements();
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          announcements = announcements.filter(a => 
+            a.targetType === 'all' || 
+            (a.targetType === 'property' && a.targetId && systemPropertyIds.includes(a.targetId))
+          );
+        } else {
+          announcements = [];
+        }
+      }
+      
       res.json(announcements);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch announcements" });
@@ -1972,7 +2058,26 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // Inspections
   app.get("/api/inspections", requireRole("manager", "superadmin"), async (req, res) => {
     try {
-      const inspections = await storage.getInspections();
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
+      let inspections = await storage.getInspections();
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          inspections = inspections.filter(i => systemPropertyIds.includes(i.propertyId));
+        } else {
+          inspections = [];
+        }
+      }
+      
       res.json(inspections);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch inspections" });
@@ -2111,7 +2216,26 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // Violations
   app.get("/api/violations", requireRole("manager", "superadmin"), async (req, res) => {
     try {
-      const violations = await storage.getViolations();
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
+      let violations = await storage.getViolations();
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          violations = violations.filter(v => systemPropertyIds.includes(v.propertyId));
+        } else {
+          violations = [];
+        }
+      }
+      
       res.json(violations);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch violations" });
@@ -2167,7 +2291,26 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // Complaints
   app.get("/api/complaints", requireRole("manager", "superadmin"), async (req, res) => {
     try {
-      const complaints = await storage.getComplaints();
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
+      let complaints = await storage.getComplaints();
+      
+      // Managers only see complaints for properties in their system
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          complaints = complaints.filter(c => systemPropertyIds.includes(c.propertyId));
+        } else {
+          complaints = [];
+        }
+      }
+      
       res.json(complaints);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch complaints" });
@@ -2348,7 +2491,26 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // Applications
   app.get("/api/applications", requireRole("manager", "superadmin"), async (req, res) => {
     try {
-      const applications = await storage.getApplications();
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
+      let applications = await storage.getApplications();
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          applications = applications.filter(a => a.propertyId && systemPropertyIds.includes(a.propertyId));
+        } else {
+          applications = [];
+        }
+      }
+      
       res.json(applications);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch applications" });
@@ -2669,6 +2831,9 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // Showings Routes
   app.get("/api/showings", requireAuth, async (req, res) => {
     try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
       let showings;
       if (req.query.propertyId) {
         showings = await storage.getShowingsByProperty(parseInt(req.query.propertyId as string));
@@ -2679,6 +2844,22 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       } else {
         showings = await storage.getShowings();
       }
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          showings = showings.filter(s => systemPropertyIds.includes(s.propertyId));
+        } else {
+          showings = [];
+        }
+      }
+      
       res.json(showings);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch showings" });
@@ -2870,6 +3051,9 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // ============ LEASES ============
   app.get("/api/leases", requireAuth, async (req, res) => {
     try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
       let leasesList;
       if (req.query.propertyId) {
         leasesList = await storage.getLeasesByProperty(parseInt(req.query.propertyId as string));
@@ -2880,6 +3064,22 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       } else {
         leasesList = await storage.getLeases();
       }
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          leasesList = leasesList.filter(l => systemPropertyIds.includes(l.propertyId));
+        } else {
+          leasesList = [];
+        }
+      }
+      
       res.json(leasesList);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch leases" });
@@ -3354,6 +3554,9 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // ============ TERMINATIONS ============
   app.get("/api/terminations", requireAuth, async (req, res) => {
     try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
       let terminationsList;
       if (req.query.leaseId) {
         terminationsList = await storage.getTerminationsByLease(parseInt(req.query.leaseId as string));
@@ -3364,6 +3567,22 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       } else {
         terminationsList = await storage.getTerminations();
       }
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          terminationsList = terminationsList.filter(t => systemPropertyIds.includes(t.propertyId));
+        } else {
+          terminationsList = [];
+        }
+      }
+      
       res.json(terminationsList);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch terminations" });
@@ -3442,6 +3661,9 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // ========== TASKS ROUTES ==========
   app.get("/api/tasks", requireAuth, async (req, res) => {
     try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
       let tasksList;
       if (req.query.propertyId) {
         tasksList = await storage.getTasksByProperty(parseInt(req.query.propertyId as string));
@@ -3452,6 +3674,22 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       } else {
         tasksList = await storage.getTasks();
       }
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          tasksList = tasksList.filter(t => t.propertyId && systemPropertyIds.includes(t.propertyId));
+        } else {
+          tasksList = [];
+        }
+      }
+      
       res.json(tasksList);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch tasks" });
@@ -3511,6 +3749,9 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // ========== PAYMENTS ROUTES ==========
   app.get("/api/payments", requireAuth, async (req, res) => {
     try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
       let paymentsList;
       if (req.query.propertyId) {
         paymentsList = await storage.getPaymentsByProperty(parseInt(req.query.propertyId as string));
@@ -3521,6 +3762,22 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       } else {
         paymentsList = await storage.getPayments();
       }
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          paymentsList = paymentsList.filter(p => p.propertyId && systemPropertyIds.includes(p.propertyId));
+        } else {
+          paymentsList = [];
+        }
+      }
+      
       res.json(paymentsList);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch payments" });
@@ -3581,6 +3838,9 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // ========== EXPENSES ROUTES ==========
   app.get("/api/expenses", requireAuth, async (req, res) => {
     try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      
       let expensesList;
       if (req.query.propertyId) {
         expensesList = await storage.getExpensesByProperty(parseInt(req.query.propertyId as string));
@@ -3591,6 +3851,22 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       } else {
         expensesList = await storage.getExpenses();
       }
+      
+      // Filter by user's system for non-superadmins
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          const properties = await storage.getProperties();
+          const systemPropertyIds = properties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+          expensesList = expensesList.filter(e => e.propertyId && systemPropertyIds.includes(e.propertyId));
+        } else {
+          expensesList = [];
+        }
+      }
+      
       res.json(expensesList);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch expenses" });
