@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import Layout from "@/components/layout/Layout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -8,9 +9,91 @@ import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Plus, Trash2, Edit2, Shield, Globe, Mail, Phone, MapPin, Building, CreditCard } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { Plus, Trash2, Edit2, Shield, Globe, Mail, Phone, MapPin, Building, CreditCard, Bell, Loader2 } from "lucide-react";
+
+interface NotificationPreferences {
+  id: number;
+  userId: number;
+  messageEmailFrequency: string;
+  digestIntervalMinutes: number;
+  maintenanceEmails: boolean;
+  paymentEmails: boolean;
+  announcementEmails: boolean;
+  leaseEmails: boolean;
+}
 
 export default function Settings() {
+  const { toast } = useToast();
+  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences | null>(null);
+  const [loadingPrefs, setLoadingPrefs] = useState(false);
+  const [savingPrefs, setSavingPrefs] = useState(false);
+
+  useEffect(() => {
+    fetchNotificationPreferences();
+  }, []);
+
+  const fetchNotificationPreferences = async () => {
+    setLoadingPrefs(true);
+    try {
+      const response = await fetch('/api/notification-preferences', { credentials: 'include' });
+      if (response.ok) {
+        const prefs = await response.json();
+        setNotificationPrefs(prefs);
+      } else {
+        setNotificationPrefs(getDefaultPrefs());
+      }
+    } catch (error) {
+      console.error('Failed to fetch notification preferences:', error);
+      setNotificationPrefs(getDefaultPrefs());
+    } finally {
+      setLoadingPrefs(false);
+    }
+  };
+
+  const getDefaultPrefs = (): NotificationPreferences => ({
+    id: 0,
+    userId: 0,
+    messageEmailFrequency: 'digest',
+    digestIntervalMinutes: 30,
+    maintenanceEmails: true,
+    paymentEmails: true,
+    announcementEmails: true,
+    leaseEmails: true
+  });
+
+  const updateNotificationPreferences = async (updates: Partial<NotificationPreferences>) => {
+    setSavingPrefs(true);
+    try {
+      const currentPrefs = notificationPrefs || getDefaultPrefs();
+      const response = await fetch('/api/notification-preferences', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ ...currentPrefs, ...updates })
+      });
+      if (response.ok) {
+        const updatedPrefs = await response.json();
+        setNotificationPrefs(updatedPrefs);
+        toast({
+          title: "Preferences saved",
+          description: "Your notification preferences have been updated."
+        });
+      } else {
+        throw new Error('Failed to update preferences');
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save notification preferences.",
+        variant: "destructive"
+      });
+    } finally {
+      setSavingPrefs(false);
+    }
+  };
+
   return (
     <Layout>
       <div className="space-y-6">
@@ -21,14 +104,144 @@ export default function Settings() {
           </p>
         </div>
 
-        <Tabs defaultValue="users" className="space-y-4">
+        <Tabs defaultValue="notifications" className="space-y-4">
           <TabsList className="bg-muted/50 border border-sidebar-border w-full justify-start h-auto p-1 overflow-x-auto">
+            <TabsTrigger value="notifications" className="data-[state=active]:bg-background">Notifications</TabsTrigger>
             <TabsTrigger value="users" className="data-[state=active]:bg-background">Users and Roles</TabsTrigger>
             <TabsTrigger value="company" className="data-[state=active]:bg-background">Company</TabsTrigger>
             <TabsTrigger value="tenant-portal" className="data-[state=active]:bg-background">Tenant Portal</TabsTrigger>
             <TabsTrigger value="vendor-portal" className="data-[state=active]:bg-background">Vendor Portal</TabsTrigger>
             <TabsTrigger value="integrations" className="data-[state=active]:bg-background">Integrations</TabsTrigger>
           </TabsList>
+
+          {/* Notifications Tab */}
+          <TabsContent value="notifications" className="space-y-4">
+            <Card className="border-sidebar-border/50">
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Bell className="h-5 w-5 text-primary" />
+                  <CardTitle>Email Notifications</CardTitle>
+                </div>
+                <CardDescription>Control how and when you receive email notifications.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {loadingPrefs ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-4">
+                      <h3 className="text-sm font-medium">Message Notifications</h3>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label htmlFor="message-frequency">Email Frequency</Label>
+                          <Select 
+                            value={notificationPrefs?.messageEmailFrequency || 'digest'}
+                            onValueChange={(value) => updateNotificationPreferences({ messageEmailFrequency: value })}
+                            disabled={savingPrefs}
+                          >
+                            <SelectTrigger id="message-frequency" data-testid="select-message-frequency">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="immediate">Immediate</SelectItem>
+                              <SelectItem value="digest">Digest (batched)</SelectItem>
+                              <SelectItem value="disabled">Disabled</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <p className="text-xs text-muted-foreground">
+                            {notificationPrefs?.messageEmailFrequency === 'immediate' 
+                              ? 'Get notified immediately when you receive new messages.'
+                              : notificationPrefs?.messageEmailFrequency === 'disabled'
+                                ? 'You will not receive email notifications for messages.'
+                                : 'Receive a summary email at regular intervals.'}
+                          </p>
+                        </div>
+                        {notificationPrefs?.messageEmailFrequency === 'digest' && (
+                          <div className="space-y-2">
+                            <Label htmlFor="digest-interval">Digest Interval</Label>
+                            <Select 
+                              value={String(notificationPrefs?.digestIntervalMinutes || 30)}
+                              onValueChange={(value) => updateNotificationPreferences({ digestIntervalMinutes: parseInt(value) })}
+                              disabled={savingPrefs}
+                            >
+                              <SelectTrigger id="digest-interval" data-testid="select-digest-interval">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="15">Every 15 minutes</SelectItem>
+                                <SelectItem value="30">Every 30 minutes</SelectItem>
+                                <SelectItem value="60">Every hour</SelectItem>
+                                <SelectItem value="240">Every 4 hours</SelectItem>
+                                <SelectItem value="1440">Once daily</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <Separator />
+
+                    <div className="space-y-4">
+                      <h3 className="text-sm font-medium">Other Notifications</h3>
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <Label className="text-base">Maintenance Updates</Label>
+                            <p className="text-sm text-muted-foreground">Get notified about maintenance request status changes.</p>
+                          </div>
+                          <Switch 
+                            checked={notificationPrefs?.maintenanceEmails ?? true}
+                            onCheckedChange={(checked) => updateNotificationPreferences({ maintenanceEmails: checked })}
+                            disabled={savingPrefs}
+                            data-testid="switch-maintenance-emails"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <Label className="text-base">Payment Notifications</Label>
+                            <p className="text-sm text-muted-foreground">Get notified about payment confirmations and reminders.</p>
+                          </div>
+                          <Switch 
+                            checked={notificationPrefs?.paymentEmails ?? true}
+                            onCheckedChange={(checked) => updateNotificationPreferences({ paymentEmails: checked })}
+                            disabled={savingPrefs}
+                            data-testid="switch-payment-emails"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <Label className="text-base">Announcements</Label>
+                            <p className="text-sm text-muted-foreground">Get notified about property and community announcements.</p>
+                          </div>
+                          <Switch 
+                            checked={notificationPrefs?.announcementEmails ?? true}
+                            onCheckedChange={(checked) => updateNotificationPreferences({ announcementEmails: checked })}
+                            disabled={savingPrefs}
+                            data-testid="switch-announcement-emails"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <Label className="text-base">Lease Notifications</Label>
+                            <p className="text-sm text-muted-foreground">Get notified about lease renewals and expirations.</p>
+                          </div>
+                          <Switch 
+                            checked={notificationPrefs?.leaseEmails ?? true}
+                            onCheckedChange={(checked) => updateNotificationPreferences({ leaseEmails: checked })}
+                            disabled={savingPrefs}
+                            data-testid="switch-lease-emails"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           {/* Users and Roles Tab */}
           <TabsContent value="users" className="space-y-4">
