@@ -46,4 +46,4 @@ integrations = ["javascript_database:1.0.0", "sendgrid:1.0.0", "javascript_objec
 [userenv]
 
 [userenv.shared]
-APP_BASE_URL = "https://app.managator.com"
+APP_BASE_URL = "https://managator.app"
