@@ -618,3 +618,123 @@ export async function sendLeaseAgreementEmail(
     return false;
   }
 }
+
+export interface WelcomeEmailOptions {
+  toEmail: string;
+  firstName: string;
+  organizationName: string;
+  temporaryPassword: string;
+  loginUrl: string;
+}
+
+export async function sendWelcomeEmail(options: WelcomeEmailOptions): Promise<boolean> {
+  const { toEmail, firstName, organizationName, temporaryPassword, loginUrl } = options;
+  
+  try {
+    const { client, fromEmail } = getSendGridClient();
+    
+    const msg = {
+      to: toEmail,
+      from: fromEmail,
+      subject: `Welcome to ${organizationName} on Managator - Your Login Credentials`,
+      text: `Hello ${firstName},\n\nYour account has been created for ${organizationName} on Managator.\n\nEmail: ${toEmail}\nTemporary Password: ${temporaryPassword}\n\nPlease log in at ${loginUrl} and change your password on first login.\n\nIf you have any questions, please contact your administrator.`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
+        <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc;">
+            <tr>
+              <td align="center" style="padding: 40px 20px;">
+                <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);">
+                  <!-- Header with Logo -->
+                  <tr>
+                    <td style="padding: 32px 40px 24px 40px; text-align: center; border-bottom: 1px solid #e2e8f0;">
+                      <img src="${LOGO_URL}" alt="Managator" style="max-width: 100px; height: auto;" />
+                    </td>
+                  </tr>
+                  
+                  <!-- Main Content -->
+                  <tr>
+                    <td style="padding: 40px;">
+                      <h1 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 600; color: #1e293b; text-align: center;">
+                        Welcome to Managator!
+                      </h1>
+                      <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #475569; text-align: center;">
+                        Hello ${firstName}, your account has been created for <strong style="color: #1e293b;">${organizationName}</strong>.
+                      </p>
+                      
+                      <!-- Credentials Card -->
+                      <div style="background-color: #f1f5f9; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
+                        <p style="margin: 0 0 12px 0; font-size: 14px; color: #64748b; text-align: center;">Your login credentials</p>
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="8">
+                          <tr>
+                            <td style="font-size: 14px; color: #64748b; text-align: right; width: 40%;">Email:</td>
+                            <td style="font-size: 14px; font-weight: 600; color: #1e293b;">${toEmail}</td>
+                          </tr>
+                          <tr>
+                            <td style="font-size: 14px; color: #64748b; text-align: right;">Temporary Password:</td>
+                            <td style="font-size: 14px; font-weight: 600; color: #1e293b; font-family: monospace; background-color: #e2e8f0; padding: 4px 8px; border-radius: 4px;">${temporaryPassword}</td>
+                          </tr>
+                        </table>
+                      </div>
+                      
+                      <div style="background-color: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
+                        <p style="margin: 0; font-size: 14px; color: #92400e; text-align: center;">
+                          <strong>Important:</strong> You will be prompted to change your password after your first login.
+                        </p>
+                      </div>
+                      
+                      <!-- CTA Button -->
+                      <div style="text-align: center; margin-bottom: 30px;">
+                        <a href="${loginUrl}" style="display: inline-block; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 32px; border-radius: 8px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);">
+                          Log In Now
+                        </a>
+                      </div>
+                      
+                      <!-- Link Fallback -->
+                      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin-top: 24px;">
+                        <p style="margin: 0 0 8px 0; font-size: 12px; color: #64748b;">
+                          If the button doesn't work, copy and paste this link into your browser:
+                        </p>
+                        <p style="margin: 0; font-size: 12px; color: #10b981; word-break: break-all;">
+                          ${loginUrl}
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                  
+                  <!-- Footer -->
+                  <tr>
+                    <td style="padding: 24px 40px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; border-radius: 0 0 12px 12px;">
+                      <p style="margin: 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        If you did not expect this email, please contact your administrator.
+                      </p>
+                      <p style="margin: 12px 0 0 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        &copy; ${new Date().getFullYear()} Managator. All rights reserved.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `,
+    };
+
+    await client.send(msg);
+    console.log(`[EMAIL] Welcome email sent to ${toEmail}`);
+    return true;
+  } catch (error) {
+    console.error('[EMAIL] Failed to send welcome email:', error);
+    // Log the temporary password to console as fallback
+    console.log(`[EMAIL FALLBACK] Welcome email for ${toEmail}:`);
+    console.log(`[EMAIL FALLBACK] Temporary Password: ${temporaryPassword}`);
+    return false;
+  }
+}
