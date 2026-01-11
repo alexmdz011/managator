@@ -394,3 +394,116 @@ export async function sendWaitlistNotificationToAdmin(options: WaitlistEmailOpti
     return false;
   }
 }
+
+export interface MessageDigestEmailOptions {
+  toEmail: string;
+  recipientName: string;
+  messages: Array<{
+    senderName: string;
+    content: string;
+    subject?: string;
+    sentAt: Date;
+  }>;
+}
+
+export async function sendMessageDigestEmail(options: MessageDigestEmailOptions): Promise<boolean> {
+  const { toEmail, recipientName, messages } = options;
+  
+  try {
+    const { client, fromEmail } = getSendGridClient();
+    
+    const messageCount = messages.length;
+    const messageText = messageCount === 1 ? '1 new message' : `${messageCount} new messages`;
+    
+    const messagesHtml = messages.map(msg => {
+      const time = new Date(msg.sentAt).toLocaleString('en-US', { 
+        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true 
+      });
+      return `
+        <div style="background-color: #f8fafc; border-left: 3px solid #10b981; padding: 16px; margin-bottom: 12px; border-radius: 0 6px 6px 0;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+            <span style="font-weight: 600; color: #1e293b;">${msg.senderName}</span>
+            <span style="font-size: 12px; color: #64748b;">${time}</span>
+          </div>
+          ${msg.subject ? `<p style="margin: 0 0 8px 0; font-size: 14px; font-weight: 500; color: #475569;">Re: ${msg.subject}</p>` : ''}
+          <p style="margin: 0; font-size: 14px; color: #475569; line-height: 1.5;">${msg.content.substring(0, 200)}${msg.content.length > 200 ? '...' : ''}</p>
+        </div>
+      `;
+    }).join('');
+    
+    const msg = {
+      to: toEmail,
+      from: fromEmail,
+      subject: `You have ${messageText} on Managator`,
+      text: `Hi ${recipientName},\n\nYou have ${messageText} waiting for you on Managator.\n\n${messages.map(m => `From: ${m.senderName}\n${m.content}\n`).join('\n---\n')}\n\nLog in to Managator to respond.`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
+        <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc;">
+            <tr>
+              <td align="center" style="padding: 40px 20px;">
+                <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);">
+                  <!-- Header with Logo -->
+                  <tr>
+                    <td style="padding: 32px 40px 24px 40px; text-align: center; border-bottom: 1px solid #e2e8f0;">
+                      <img src="${LOGO_URL}" alt="Managator" style="max-width: 100px; height: auto;" />
+                    </td>
+                  </tr>
+                  
+                  <!-- Main Content -->
+                  <tr>
+                    <td style="padding: 40px;">
+                      <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 600; color: #1e293b; text-align: center;">
+                        You Have New Messages
+                      </h1>
+                      <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #475569; text-align: center;">
+                        Hi ${recipientName}, you have <strong style="color: #10b981;">${messageText}</strong> waiting for you.
+                      </p>
+                      
+                      <!-- Messages -->
+                      <div style="margin-bottom: 30px;">
+                        ${messagesHtml}
+                      </div>
+                      
+                      <!-- CTA Button -->
+                      <div style="text-align: center; margin-bottom: 20px;">
+                        <a href="https://managator.replit.app/messages" style="display: inline-block; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 32px; border-radius: 8px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);">
+                          View Messages
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                  
+                  <!-- Footer -->
+                  <tr>
+                    <td style="padding: 24px 40px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; border-radius: 0 0 12px 12px;">
+                      <p style="margin: 0 0 8px 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        You can manage your notification preferences in your Settings.
+                      </p>
+                      <p style="margin: 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        &copy; ${new Date().getFullYear()} Managator. All rights reserved.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `,
+    };
+
+    await client.send(msg);
+    console.log(`[EMAIL] Message digest sent to ${toEmail} with ${messageCount} messages`);
+    return true;
+  } catch (error) {
+    console.error('[EMAIL] Failed to send message digest email:', error);
+    return false;
+  }
+}
