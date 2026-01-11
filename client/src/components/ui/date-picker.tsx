@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { format, parse, isValid } from "date-fns"
+import { format, parse, isValid, addMonths, addYears } from "date-fns"
 import { CalendarIcon, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -13,6 +13,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 
+type QuickSelectOption = {
+  label: string
+  getValue: (baseDate?: Date) => Date
+}
+
 interface DatePickerProps {
   value?: string
   onChange?: (value: string) => void
@@ -22,6 +27,8 @@ interface DatePickerProps {
   clearable?: boolean
   minDate?: Date
   maxDate?: Date
+  quickSelects?: QuickSelectOption[]
+  baseDate?: Date
 }
 
 export function DatePicker({
@@ -33,6 +40,8 @@ export function DatePicker({
   clearable = true,
   minDate,
   maxDate,
+  quickSelects,
+  baseDate,
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false)
 
@@ -51,6 +60,12 @@ export function DatePicker({
     setOpen(false)
   }
 
+  const handleQuickSelect = (option: QuickSelectOption) => {
+    const newDate = option.getValue(baseDate)
+    onChange?.(format(newDate, "yyyy-MM-dd"))
+    setOpen(false)
+  }
+
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation()
     onChange?.("")
@@ -63,13 +78,13 @@ export function DatePicker({
           variant="outline"
           disabled={disabled}
           className={cn(
-            "w-full justify-start text-left font-normal h-10",
+            "w-full justify-start text-left font-normal h-10 border-border/60 hover:border-border hover:bg-accent/50 transition-all",
             !date && "text-muted-foreground",
             className
           )}
           data-testid="date-picker-trigger"
         >
-          <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+          <CalendarIcon className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="flex-1 truncate">
             {date ? format(date, "MMM d, yyyy") : placeholder}
           </span>
@@ -81,23 +96,51 @@ export function DatePicker({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
-          mode="single"
-          selected={date}
-          onSelect={handleSelect}
-          disabled={(d) => {
-            if (minDate && d < minDate) return true
-            if (maxDate && d > maxDate) return true
-            return false
-          }}
-          initialFocus
-          captionLayout="dropdown"
-        />
+      <PopoverContent className="w-auto p-0 shadow-lg border-border/60" align="start">
+        <div className="flex flex-col">
+          {quickSelects && quickSelects.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 p-3 border-b border-border/40 bg-muted/30">
+              {quickSelects.map((option, idx) => (
+                <Button
+                  key={idx}
+                  variant="secondary"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs font-medium"
+                  onClick={() => handleQuickSelect(option)}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          )}
+          <Calendar
+            mode="single"
+            selected={date}
+            onSelect={handleSelect}
+            disabled={(d) => {
+              if (minDate && d < minDate) return true
+              if (maxDate && d > maxDate) return true
+              return false
+            }}
+            initialFocus
+            captionLayout="dropdown"
+            className="p-3"
+          />
+        </div>
       </PopoverContent>
     </Popover>
   )
 }
+
+export const startDateQuickSelects: QuickSelectOption[] = [
+  { label: "Today", getValue: () => new Date() },
+]
+
+export const endDateQuickSelects: QuickSelectOption[] = [
+  { label: "6 Months", getValue: (base) => addMonths(base || new Date(), 6) },
+  { label: "1 Year", getValue: (base) => addYears(base || new Date(), 1) },
+  { label: "2 Years", getValue: (base) => addYears(base || new Date(), 2) },
+]
 
 interface DateRangePickerProps {
   startValue?: string
