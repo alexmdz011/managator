@@ -530,7 +530,7 @@ export async function sendLeaseAgreementEmail(
         email: "noreply@managator.com",
         name: "Managator"
       },
-      subject: `Lease Agreement Ready for Signature - ${propertyName}`,
+      subject: `Managator sent you a Lease Agreement to sign`,
       html: `
         <!DOCTYPE html>
         <html>
@@ -561,7 +561,7 @@ export async function sendLeaseAgreementEmail(
                   <tr>
                     <td style="padding: 40px;">
                       <h1 style="margin: 0 0 24px 0; font-size: 24px; font-weight: 600; color: #0f172a;">
-                        Your Lease Agreement is Ready
+                        Managator sent you a Lease Agreement to sign
                       </h1>
                       
                       <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #475569;">
@@ -569,7 +569,7 @@ export async function sendLeaseAgreementEmail(
                       </p>
                       
                       <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #475569;">
-                        Your lease agreement for <strong>${propertyName}</strong> is ready for your review and signature. Please review the document carefully and sign it electronically to complete your lease.
+                        A lease agreement for <strong>${propertyName}</strong> has been sent to you for review and digital signature. Please click the button below to review the agreement and sign it electronically.
                       </p>
                       
                       <div style="background-color: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
