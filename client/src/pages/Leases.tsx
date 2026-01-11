@@ -1005,6 +1005,164 @@ export default function Leases() {
             </CardContent>
           </Card>
         </div>
+
+        <Dialog open={agreementPreviewOpen} onOpenChange={(open) => {
+          if (!open) {
+            setShowGeneratingUI(false);
+            setGenerationProgress(0);
+          }
+          setAgreementPreviewOpen(open);
+        }}>
+          <DialogContent className="max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+            {showGeneratingUI ? (
+              <div className="flex flex-col items-center justify-center py-20 px-8">
+                <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
+                  <svg
+                    className="w-10 h-10 text-primary animate-pulse"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z" />
+                    <path d="M7 14a1 1 0 0 1 1 1v1" />
+                    <path d="M17 14a1 1 0 0 0-1 1v1" />
+                  </svg>
+                </div>
+                <h3 className="text-xl font-semibold mb-2">Generating Lease Agreement</h3>
+                <p className="text-muted-foreground text-center mb-8 max-w-md">
+                  Our AI is creating a customized lease agreement based on the property details and local regulations...
+                </p>
+                <div className="w-full max-w-md">
+                  <Progress value={generationProgress} className="h-2 mb-2" />
+                  <p className="text-sm text-muted-foreground text-center">
+                    {generationProgress < 30 && "Initializing..."}
+                    {generationProgress >= 30 && generationProgress < 60 && "Analyzing lease terms..."}
+                    {generationProgress >= 60 && generationProgress < 90 && "Generating agreement content..."}
+                    {generationProgress >= 90 && "Finalizing document..."}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <DialogHeader>
+                  <DialogTitle>Lease Agreement</DialogTitle>
+                  <DialogDescription>
+                    Review, edit, or send the agreement to the tenant for e-signature
+                  </DialogDescription>
+                </DialogHeader>
+                
+                <div className="flex items-center justify-between border-b pb-3">
+                  <div className="flex gap-2">
+                    <Button
+                      variant={previewTab === 'preview' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setPreviewTab('preview')}
+                    >
+                      <FileText className="h-4 w-4 mr-2" />
+                      Preview
+                    </Button>
+                    <Button
+                      variant={previewTab === 'edit' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={openEditMode}
+                    >
+                      <Edit2 className="h-4 w-4 mr-2" />
+                      Edit
+                    </Button>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={handleDownloadPdf}>
+                      <Download className="h-4 w-4 mr-2" />
+                      Download
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={handlePrintPdf}>
+                      <Printer className="h-4 w-4 mr-2" />
+                      Print
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-hidden">
+                  {previewTab === 'preview' ? (
+                    <div className="h-full border rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-900 relative">
+                      {currentAgreementId && (
+                        <>
+                          {isPdfLoading && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
+                              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                              <span className="ml-2">Loading PDF...</span>
+                            </div>
+                          )}
+                          <iframe
+                            key={`pdf-${currentAgreementId}-${pdfVersion}`}
+                            src={`/api/lease-agreements/${currentAgreementId}/pdf`}
+                            className="w-full h-[500px]"
+                            onLoad={() => setIsPdfLoading(false)}
+                            title="Lease Agreement PDF"
+                          />
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="h-full flex flex-col gap-3">
+                      <div className="flex-1 min-h-0">
+                        <textarea
+                          className="w-full h-[450px] p-4 font-mono text-sm border rounded-lg resize-none bg-background"
+                          value={editedHtml}
+                          onChange={(e) => setEditedHtml(e.target.value)}
+                          placeholder="Edit the HTML content..."
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button variant="outline" onClick={() => setPreviewTab('preview')}>
+                          Cancel
+                        </Button>
+                        <Button onClick={handleSaveEdit} disabled={isSavingEdit}>
+                          {isSavingEdit ? (
+                            <>
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              Saving...
+                            </>
+                          ) : (
+                            <>
+                              <Save className="h-4 w-4 mr-2" />
+                              Save Changes
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <DialogFooter className="mt-4 gap-2 border-t pt-4">
+                  <Button variant="outline" onClick={handleClosePreview}>
+                    Save as Draft
+                  </Button>
+                  <Button 
+                    onClick={handleSendAgreement} 
+                    disabled={isSending || previewTab === 'edit'}
+                  >
+                    {isSending ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Sending...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-4 w-4 mr-2" />
+                        Send for E-Sign
+                      </>
+                    )}
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
       </Layout>
     );
   }
