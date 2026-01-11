@@ -3822,11 +3822,28 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       await storage.addConversationParticipant({ conversationId: conversation.id, userId: recipientId });
       
       if (content) {
-        await storage.createMessage({
+        const message = await storage.createMessage({
           conversationId: conversation.id,
           senderId,
           content
         });
+        
+        // Queue email notification for recipient
+        try {
+          const prefs = await storage.getUserNotificationPreferences(recipientId);
+          const frequency = prefs?.messageEmailFrequency || 'digest';
+          
+          if (frequency !== 'disabled') {
+            await storage.createPendingMessageNotification({
+              recipientId,
+              messageId: message.id,
+              conversationId: conversation.id,
+              senderId
+            });
+          }
+        } catch (notifError) {
+          console.error("Failed to queue message notification:", notifError);
+        }
       }
       
       res.json(conversation);
@@ -3860,6 +3877,30 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       
       const sender = await storage.getUser(senderId);
       
+      // Queue email notifications for other participants
+      try {
+        const participants = await storage.getConversationParticipants(conversationId);
+        for (const participant of participants) {
+          if (participant.userId !== senderId) {
+            // Check recipient's notification preferences
+            const prefs = await storage.getUserNotificationPreferences(participant.userId);
+            const frequency = prefs?.messageEmailFrequency || 'digest';
+            
+            if (frequency !== 'disabled') {
+              await storage.createPendingMessageNotification({
+                recipientId: participant.userId,
+                messageId: message.id,
+                conversationId,
+                senderId
+              });
+            }
+          }
+        }
+      } catch (notifError) {
+        console.error("Failed to queue message notifications:", notifError);
+        // Don't fail the message send if notification queueing fails
+      }
+      
       res.json({
         ...message,
         sender: sender ? { id: sender.id, firstName: sender.firstName, lastName: sender.lastName, role: sender.role } : null
@@ -3867,6 +3908,56 @@ Be concise, professional, and helpful. Reference the actual data above when answ
     } catch (error) {
       console.error("Failed to send message:", error);
       res.status(500).json({ error: "Failed to send message" });
+    }
+  });
+
+  // User Notification Preferences
+  app.get("/api/notification-preferences", requireAuth, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      let prefs = await storage.getUserNotificationPreferences(userId);
+      
+      // Return defaults if no preferences exist
+      if (!prefs) {
+        prefs = {
+          id: 0,
+          userId,
+          messageEmailFrequency: 'digest',
+          digestIntervalMinutes: 30,
+          maintenanceEmails: true,
+          paymentEmails: true,
+          announcementEmails: true,
+          leaseEmails: true,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        };
+      }
+      
+      res.json(prefs);
+    } catch (error) {
+      console.error("Failed to get notification preferences:", error);
+      res.status(500).json({ error: "Failed to get notification preferences" });
+    }
+  });
+
+  app.put("/api/notification-preferences", requireAuth, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const { messageEmailFrequency, digestIntervalMinutes, maintenanceEmails, paymentEmails, announcementEmails, leaseEmails } = req.body;
+      
+      const prefs = await storage.createOrUpdateUserNotificationPreferences(userId, {
+        messageEmailFrequency,
+        digestIntervalMinutes,
+        maintenanceEmails,
+        paymentEmails,
+        announcementEmails,
+        leaseEmails
+      });
+      
+      res.json(prefs);
+    } catch (error) {
+      console.error("Failed to update notification preferences:", error);
+      res.status(500).json({ error: "Failed to update notification preferences" });
     }
   });
 
