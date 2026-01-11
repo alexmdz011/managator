@@ -3988,6 +3988,10 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   });
 
   // Get messageable users based on role
+  // Rules:
+  // - Managers/superadmins can message any vendor or tenant
+  // - Tenants can only message managers/superadmins (their property managers)
+  // - Vendors can message managers and tenants assigned to their maintenance requests
   app.get("/api/messages/available-recipients", requireAuth, async (req, res) => {
     try {
       const userId = req.session.userId!;
@@ -4000,21 +4004,52 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       let recipients: Array<{ id: number; email: string; firstName: string; lastName: string; role: string }> = [];
       
       if (user.role === 'manager' || user.role === 'superadmin') {
+        // Managers can message any tenant or vendor
         const allUsers = await storage.getAllUsers();
         recipients = allUsers
-          .filter(u => u.id !== userId)
+          .filter(u => u.id !== userId && (u.role === 'tenant' || u.role === 'vendor' || u.role === 'manager' || u.role === 'superadmin'))
           .map(({ password, ...u }) => u);
       } else if (user.role === 'tenant') {
+        // Tenants can only message managers and superadmins
         const managers = await storage.getUsersByRole('manager');
         const superadmins = await storage.getUsersByRole('superadmin');
         recipients = [...managers, ...superadmins].map(({ password, ...u }) => u);
       } else if (user.role === 'vendor') {
+        // Vendors can message managers and tenants from their assigned maintenance requests
         const managers = await storage.getUsersByRole('manager');
         const superadmins = await storage.getUsersByRole('superadmin');
-        recipients = [...managers, ...superadmins].map(({ password, ...u }) => u);
+        
+        // Get vendor record for this user
+        const vendors = await storage.getVendors();
+        const vendor = vendors.find(v => v.userId === userId);
+        
+        let assignedTenantUserIds: number[] = [];
+        if (vendor) {
+          // Get maintenance requests assigned to this vendor
+          const maintenanceRequests = await storage.getMaintenanceRequests();
+          const assignedRequests = maintenanceRequests.filter(m => m.assignedVendorId === vendor.id);
+          
+          // Get the requestedById (user who submitted the request - should be a tenant)
+          assignedTenantUserIds = assignedRequests
+            .map(m => m.requestedById)
+            .filter((id): id is number => id != null);
+        }
+        
+        // Get unique tenant users from assigned requests
+        const allUsers = await storage.getAllUsers();
+        const assignedTenants = allUsers.filter(u => 
+          u.role === 'tenant' && assignedTenantUserIds.includes(u.id)
+        );
+        
+        recipients = [...managers, ...superadmins, ...assignedTenants].map(({ password, ...u }) => u);
       }
       
-      res.json(recipients);
+      // Remove duplicates by id
+      const uniqueRecipients = recipients.filter((r, index, self) => 
+        index === self.findIndex(t => t.id === r.id)
+      );
+      
+      res.json(uniqueRecipients);
     } catch (error) {
       console.error("Failed to fetch available recipients:", error);
       res.status(500).json({ error: "Failed to fetch available recipients" });
