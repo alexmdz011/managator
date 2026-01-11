@@ -424,9 +424,11 @@ export async function registerRoutes(
 
     // Get user's system and enabled modules
     let enabledModules: string[] = [];
+    let activeSystemId: number | null = null;
     const systemUsers = await storage.getSystemUsersByUser(user.id);
     if (systemUsers.length > 0) {
-      const systemModules = await storage.getSystemModules(systemUsers[0].systemId);
+      activeSystemId = systemUsers[0].systemId;
+      const systemModules = await storage.getSystemModules(activeSystemId);
       enabledModules = systemModules
         .filter(m => m.enabled)
         .map(m => m.moduleName);
@@ -441,6 +443,7 @@ export async function registerRoutes(
       phone: user.phone,
       avatarUrl: user.avatarUrl,
       mustChangePassword: user.mustChangePassword ?? false,
+      activeSystemId,
       impersonation,
       enabledModules
     });
@@ -988,7 +991,18 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       
       let properties = await storage.getProperties();
       
-      // Scope by role: owners only see their properties
+      // Get user's system for multi-tenant filtering
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          properties = properties.filter(p => p.systemId === userSystemId);
+        } else {
+          properties = [];
+        }
+      }
+      
+      // Additional scope by role: owners only see their properties
       if (role === "owner" && userId) {
         properties = properties.filter(p => p.ownerId === userId);
       } else if (role === "tenant" || role === "vendor") {
@@ -1030,7 +1044,17 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   app.post("/api/properties", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const validatedData = insertPropertySchema.parse(req.body);
-      const property = await storage.createProperty(validatedData);
+      
+      // Automatically set systemId from user's system
+      let systemId = req.body.systemId;
+      if (!systemId && req.session.userId && req.session.userRole !== "superadmin") {
+        const systemUsers = await storage.getSystemUsersByUser(req.session.userId);
+        if (systemUsers.length > 0) {
+          systemId = systemUsers[0].systemId;
+        }
+      }
+      
+      const property = await storage.createProperty({ ...validatedData, systemId });
       res.status(201).json(property);
     } catch (error) {
       res.status(400).json({ error: "Invalid property data" });
@@ -1147,7 +1171,21 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // Tenants
   app.get("/api/tenants", requireRole("manager", "superadmin"), async (req, res) => {
     try {
-      const tenants = await storage.getTenants();
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      let tenants = await storage.getTenants();
+      
+      // Filter by user's system for multi-tenant isolation
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          tenants = tenants.filter(t => t.systemId === userSystemId);
+        } else {
+          tenants = [];
+        }
+      }
+      
       res.json(tenants);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch tenants" });
@@ -1216,7 +1254,17 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   app.post("/api/tenants", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const validatedData = insertTenantSchema.parse(req.body);
-      const tenant = await storage.createTenant(validatedData);
+      
+      // Automatically set systemId from user's system
+      let systemId = req.body.systemId;
+      if (!systemId && req.session.userId && req.session.userRole !== "superadmin") {
+        const systemUsers = await storage.getSystemUsersByUser(req.session.userId);
+        if (systemUsers.length > 0) {
+          systemId = systemUsers[0].systemId;
+        }
+      }
+      
+      const tenant = await storage.createTenant({ ...validatedData, systemId });
       res.status(201).json(tenant);
     } catch (error) {
       res.status(400).json({ error: "Invalid tenant data" });
@@ -1393,7 +1441,21 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   // Vendors
   app.get("/api/vendors", requireRole("manager", "superadmin"), async (req, res) => {
     try {
-      const vendors = await storage.getVendors();
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      let vendors = await storage.getVendors();
+      
+      // Filter by user's system for multi-tenant isolation
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          vendors = vendors.filter(v => v.systemId === userSystemId);
+        } else {
+          vendors = [];
+        }
+      }
+      
       res.json(vendors);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch vendors" });
@@ -1416,7 +1478,17 @@ Be concise, professional, and helpful. Reference the actual data above when answ
   app.post("/api/vendors", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const validatedData = insertVendorSchema.parse(req.body);
-      const vendor = await storage.createVendor(validatedData);
+      
+      // Automatically set systemId from user's system
+      let systemId = req.body.systemId;
+      if (!systemId && req.session.userId && req.session.userRole !== "superadmin") {
+        const systemUsers = await storage.getSystemUsersByUser(req.session.userId);
+        if (systemUsers.length > 0) {
+          systemId = systemUsers[0].systemId;
+        }
+      }
+      
+      const vendor = await storage.createVendor({ ...validatedData, systemId });
       res.status(201).json(vendor);
     } catch (error) {
       res.status(400).json({ error: "Invalid vendor data" });

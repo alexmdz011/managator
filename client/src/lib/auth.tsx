@@ -19,6 +19,7 @@ export interface AuthUser {
   impersonation?: ImpersonationInfo | null;
   enabledModules?: string[];
   mustChangePassword?: boolean;
+  activeSystemId?: number | null;
 }
 
 interface AuthContextType {
