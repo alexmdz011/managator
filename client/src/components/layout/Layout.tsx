@@ -164,6 +164,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       return {};
     }
   });
+  
+  const [userCollapsed, setUserCollapsed] = useState<Record<string, boolean>>({});
+  const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
 
   const toggleSidebar = useCallback(() => {
     setSidebarMinimized(prev => {
@@ -173,13 +176,39 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const toggleGroup = useCallback((title: string) => {
+  const handleGroupClick = useCallback((title: string) => {
+    const isCurrentlyOpen = !(collapsedGroups[title] ?? false);
+    
+    if (isCurrentlyOpen) {
+      setUserCollapsed(prev => ({ ...prev, [title]: true }));
+    } else {
+      setUserCollapsed(prev => {
+        const updated = { ...prev };
+        delete updated[title];
+        return updated;
+      });
+    }
+    
     setCollapsedGroups(prev => {
       const updated = { ...prev, [title]: !prev[title] };
       localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(updated));
       return updated;
     });
+  }, [collapsedGroups]);
+  
+  const handleGroupHover = useCallback((title: string, isHovering: boolean) => {
+    if (isHovering) {
+      setHoveredGroup(title);
+    } else {
+      setHoveredGroup(prev => prev === title ? null : prev);
+    }
   }, []);
+
+  const isGroupOpen = useCallback((title: string) => {
+    if (userCollapsed[title]) return false;
+    if (hoveredGroup === title) return true;
+    return !(collapsedGroups[title] ?? false);
+  }, [userCollapsed, hoveredGroup, collapsedGroups]);
 
   useEffect(() => {
     const viewport = scrollRef.current?.querySelector('[data-radix-scroll-area-viewport]') as HTMLElement | null;
@@ -194,6 +223,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (sidebarMinimized) return;
     
+    const isStandaloneActive = standaloneItems.some(item => location === item.href);
+    
+    if (isStandaloneActive) {
+      const newCollapsedState: Record<string, boolean> = {};
+      navItems.forEach(group => {
+        newCollapsedState[group.title] = true;
+      });
+      setCollapsedGroups(newCollapsedState);
+      setUserCollapsed({});
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(newCollapsedState));
+      return;
+    }
+    
     const activeGroup = navItems.find(group => 
       group.items.some(item => location === item.href)
     );
@@ -204,6 +246,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         newCollapsedState[group.title] = group.title !== activeGroup.title;
       });
       setCollapsedGroups(newCollapsedState);
+      setUserCollapsed({});
       localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(newCollapsedState));
     }
   }, [location, sidebarMinimized]);
@@ -334,44 +377,53 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     );
                     if (filteredItems.length === 0) return null;
                     
-                    const isCollapsed = collapsedGroups[group.title] ?? false;
+                    const groupOpen = isGroupOpen(group.title);
                     const hasActiveItem = filteredItems.some(item => location === item.href);
                     
                     return (
-                      <Collapsible 
-                        key={group.title} 
-                        open={!isCollapsed}
-                        onOpenChange={() => toggleGroup(group.title)}
+                      <div 
+                        key={group.title}
+                        onMouseEnter={() => handleGroupHover(group.title, true)}
+                        onMouseLeave={() => handleGroupHover(group.title, false)}
                       >
-                        <CollapsibleTrigger className="flex w-full items-center justify-between px-2 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground transition-colors group">
-                          <span className={cn(hasActiveItem && isCollapsed && "text-primary")}>{group.title}</span>
-                          {isCollapsed ? (
-                            <ChevronRight className="h-3 w-3 transition-transform" />
-                          ) : (
-                            <ChevronDown className="h-3 w-3 transition-transform" />
-                          )}
-                        </CollapsibleTrigger>
-                        <CollapsibleContent className="space-y-1 mt-1">
-                          {filteredItems.map((item) => {
-                            const isActive = location === item.href;
-                            return (
-                              <Link 
-                                key={item.href} 
-                                href={item.href}
-                                className={cn(
-                                  "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
-                                  isActive
-                                    ? "bg-primary/10 text-primary"
-                                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                                )}
-                              >
-                                <item.icon className="h-4 w-4 shrink-0" />
-                                <span className="truncate">{item.title}</span>
-                              </Link>
-                            );
-                          })}
-                        </CollapsibleContent>
-                      </Collapsible>
+                        <Collapsible 
+                          open={groupOpen}
+                        >
+                          <CollapsibleTrigger 
+                            className="flex w-full items-center justify-between px-2 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground transition-colors group"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              handleGroupClick(group.title);
+                            }}
+                          >
+                            <span className={cn(hasActiveItem && !groupOpen && "text-primary")}>{group.title}</span>
+                            <ChevronDown className={cn(
+                              "h-3 w-3 transition-transform duration-200",
+                              !groupOpen && "-rotate-90"
+                            )} />
+                          </CollapsibleTrigger>
+                          <CollapsibleContent className="space-y-1 mt-1 overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up">
+                            {filteredItems.map((item) => {
+                              const isActive = location === item.href;
+                              return (
+                                <Link 
+                                  key={item.href} 
+                                  href={item.href}
+                                  className={cn(
+                                    "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
+                                    isActive
+                                      ? "bg-primary/10 text-primary"
+                                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                                  )}
+                                >
+                                  <item.icon className="h-4 w-4 shrink-0" />
+                                  <span className="truncate">{item.title}</span>
+                                </Link>
+                              );
+                            })}
+                          </CollapsibleContent>
+                        </Collapsible>
+                      </div>
                     );
                   })}
                 </>
