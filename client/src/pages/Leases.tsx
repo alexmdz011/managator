@@ -128,6 +128,7 @@ export default function Leases() {
   const [editedHtml, setEditedHtml] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isPdfLoading, setIsPdfLoading] = useState(true);
+  const [pdfVersion, setPdfVersion] = useState(0);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -451,23 +452,27 @@ export default function Leases() {
     }
   };
 
+  const extractBodyContent = (html: string): string => {
+    const match = html.match(/<div class="lease-agreement">[\s\S]*<\/div>\s*$/);
+    return match ? match[0] : html;
+  };
+
   const handleSaveEdit = async () => {
     if (!currentAgreementId) return;
     setIsSavingEdit(true);
     try {
-      const bodyContent = editedHtml.match(/<div class="lease-agreement">[\s\S]*<\/div>/)?.[0] || editedHtml;
       const res = await fetch(`/api/lease-agreements/${currentAgreementId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ htmlContent: bodyContent })
+        body: JSON.stringify({ htmlContent: editedHtml })
       });
       if (!res.ok) throw new Error('Failed to save');
       const updated = await res.json();
       setAgreementHtml(updated.htmlContent);
-      setEditedHtml(updated.htmlContent);
       setPreviewTab('preview');
       setIsPdfLoading(true);
+      setPdfVersion(v => v + 1);
       toast({ title: "Agreement updated" });
     } catch (error) {
       toast({ title: "Failed to save changes", variant: "destructive" });
@@ -477,7 +482,7 @@ export default function Leases() {
   };
 
   const openEditMode = () => {
-    setEditedHtml(agreementHtml);
+    setEditedHtml(extractBodyContent(agreementHtml));
     setPreviewTab('edit');
   };
 
@@ -1272,7 +1277,7 @@ export default function Leases() {
                         </div>
                       )}
                       <iframe
-                        key={`pdf-${currentAgreementId}-${Date.now()}`}
+                        key={`pdf-${currentAgreementId}-${pdfVersion}`}
                         src={`/api/lease-agreements/${currentAgreementId}/pdf`}
                         className="w-full h-[500px]"
                         onLoad={() => setIsPdfLoading(false)}

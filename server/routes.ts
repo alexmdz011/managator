@@ -2775,11 +2775,8 @@ Be concise, professional, and helpful. Reference the actual data above when answ
         return res.status(400).json({ error: "HTML content is required" });
       }
 
-      const { getLeaseAgreementStyles } = await import("./agreementService");
-      const fullHtml = getLeaseAgreementStyles() + htmlContent;
-
       const updatedAgreement = await storage.updateLeaseAgreement(agreementId, {
-        htmlContent: fullHtml
+        htmlContent: htmlContent
       });
 
       if (!updatedAgreement) {
