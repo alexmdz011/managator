@@ -21,9 +21,10 @@ interface DataTableProps<T> {
   title?: string;
   action?: React.ReactNode;
   searchPlaceholder?: string;
+  onRowClick?: (item: T) => void;
 }
 
-export function DataTable<T>({ data, columns, title, action, searchPlaceholder = "Search..." }: DataTableProps<T>) {
+export function DataTable<T>({ data, columns, title, action, searchPlaceholder = "Search...", onRowClick }: DataTableProps<T>) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -55,7 +56,11 @@ export function DataTable<T>({ data, columns, title, action, searchPlaceholder =
           </TableHeader>
           <TableBody>
             {data.map((item, i) => (
-              <TableRow key={i} className="border-sidebar-border hover:bg-accent/50">
+              <TableRow 
+                key={i} 
+                className={`border-sidebar-border hover:bg-accent/50 ${onRowClick ? 'cursor-pointer' : ''}`}
+                onClick={() => onRowClick?.(item)}
+              >
                 {columns.map((col, j) => (
                   <TableCell key={j} className={col.className}>
                     {col.cell ? col.cell(item) : (item as any)[col.accessorKey!]}

@@ -1,3 +1,4 @@
+import { useLocation } from "wouter";
 import Layout from "@/components/layout/Layout";
 import { DataTable } from "@/components/ui/data-table-wrapper";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useTenants } from "@/lib/api";
 
 export default function Tenants() {
+  const [, navigate] = useLocation();
   const { data: tenants = [], isLoading } = useTenants();
 
   if (isLoading) {
@@ -43,6 +45,7 @@ export default function Tenants() {
             </Button>
           }
           data={tenants}
+          onRowClick={(tenant) => navigate(`/manager/tenants/${tenant.id}`)}
           columns={[
             {
               header: "Tenant",
