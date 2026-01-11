@@ -43,10 +43,14 @@ import {
   type SubscriptionPackage, type InsertSubscriptionPackage,
   type Waitlist, type InsertWaitlist,
   type Document, type InsertDocument,
-  type AiChatSession, type InsertAiChatSession
+  type AiChatSession, type InsertAiChatSession,
+  type UserNotificationPreferences, type InsertUserNotificationPreferences,
+  type PendingMessageNotification, type InsertPendingMessageNotification,
+  userNotificationPreferences,
+  pendingMessageNotifications
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gt, or, ilike, isNull } from "drizzle-orm";
+import { eq, and, gt, or, ilike, isNull, inArray } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 export interface IStorage {
@@ -388,6 +392,16 @@ export interface IStorage {
   createAiChatSession(session: InsertAiChatSession): Promise<AiChatSession>;
   updateAiChatSession(id: number, updates: Partial<InsertAiChatSession>): Promise<AiChatSession | undefined>;
   deleteAiChatSession(id: number): Promise<void>;
+
+  // User Notification Preferences
+  getUserNotificationPreferences(userId: number): Promise<UserNotificationPreferences | undefined>;
+  createOrUpdateUserNotificationPreferences(userId: number, prefs: Partial<InsertUserNotificationPreferences>): Promise<UserNotificationPreferences>;
+
+  // Pending Message Notifications
+  createPendingMessageNotification(notification: InsertPendingMessageNotification): Promise<PendingMessageNotification>;
+  getPendingMessageNotifications(recipientId: number): Promise<PendingMessageNotification[]>;
+  getUnsentPendingNotifications(): Promise<PendingMessageNotification[]>;
+  markNotificationsSent(ids: number[]): Promise<void>;
 }
 
 const SALT_ROUNDS = 10;
@@ -1875,6 +1889,56 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAiChatSession(id: number): Promise<void> {
     await db.delete(aiChatSessions).where(eq(aiChatSessions.id, id));
+  }
+
+  // User Notification Preferences
+  async getUserNotificationPreferences(userId: number): Promise<UserNotificationPreferences | undefined> {
+    const [prefs] = await db.select().from(userNotificationPreferences).where(eq(userNotificationPreferences.userId, userId));
+    return prefs || undefined;
+  }
+
+  async createOrUpdateUserNotificationPreferences(userId: number, prefs: Partial<InsertUserNotificationPreferences>): Promise<UserNotificationPreferences> {
+    const existing = await this.getUserNotificationPreferences(userId);
+    if (existing) {
+      const [updated] = await db.update(userNotificationPreferences)
+        .set({ ...prefs, updatedAt: new Date() })
+        .where(eq(userNotificationPreferences.userId, userId))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(userNotificationPreferences)
+        .values({ userId, ...prefs })
+        .returning();
+      return created;
+    }
+  }
+
+  // Pending Message Notifications
+  async createPendingMessageNotification(notification: InsertPendingMessageNotification): Promise<PendingMessageNotification> {
+    const [created] = await db.insert(pendingMessageNotifications).values(notification).returning();
+    return created;
+  }
+
+  async getPendingMessageNotifications(recipientId: number): Promise<PendingMessageNotification[]> {
+    return await db.select().from(pendingMessageNotifications)
+      .where(and(
+        eq(pendingMessageNotifications.recipientId, recipientId),
+        eq(pendingMessageNotifications.sent, false)
+      ))
+      .orderBy(pendingMessageNotifications.createdAt);
+  }
+
+  async getUnsentPendingNotifications(): Promise<PendingMessageNotification[]> {
+    return await db.select().from(pendingMessageNotifications)
+      .where(eq(pendingMessageNotifications.sent, false))
+      .orderBy(pendingMessageNotifications.createdAt);
+  }
+
+  async markNotificationsSent(ids: number[]): Promise<void> {
+    if (ids.length === 0) return;
+    await db.update(pendingMessageNotifications)
+      .set({ sent: true, sentAt: new Date() })
+      .where(inArray(pendingMessageNotifications.id, ids));
   }
 }
 
