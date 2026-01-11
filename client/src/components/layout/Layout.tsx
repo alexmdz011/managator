@@ -465,17 +465,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <header className="sticky top-0 z-20 flex h-16 items-center gap-4 glass-header px-6">
             <GlobalSearch />
             <div className="ml-auto flex items-center gap-4">
+              {user?.organizationName && (
+                <>
+                  <span className="text-sm font-medium text-foreground">{user.organizationName}</span>
+                  <div className="h-6 w-px bg-border" />
+                </>
+              )}
               <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
                 <Link href="/manager/inbox">
                   <Inbox className="h-5 w-5" />
                 </Link>
               </Button>
-              {user?.organizationName && (
-                <>
-                  <div className="h-6 w-px bg-border" />
-                  <span className="text-sm font-medium text-foreground">{user.organizationName}</span>
-                </>
-              )}
               <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
                 <Link href="/manager/notifications">
                   <Bell className="h-5 w-5" />
