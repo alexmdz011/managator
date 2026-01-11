@@ -20,6 +20,8 @@ export interface AuthUser {
   enabledModules?: string[];
   mustChangePassword?: boolean;
   activeSystemId?: number | null;
+  activeSystemName?: string | null;
+  organizationName?: string | null;
 }
 
 interface AuthContextType {

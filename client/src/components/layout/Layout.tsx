@@ -470,6 +470,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   <Inbox className="h-5 w-5" />
                 </Link>
               </Button>
+              {user?.organizationName && (
+                <>
+                  <div className="h-6 w-px bg-border" />
+                  <span className="text-sm font-medium text-foreground">{user.organizationName}</span>
+                </>
+              )}
               <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
                 <Link href="/manager/notifications">
                   <Bell className="h-5 w-5" />
