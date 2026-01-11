@@ -27,9 +27,9 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { 
-  Search, Plus, MoreHorizontal, Trash2, Eye, Calendar, Key, User, DollarSign, Building2, FileText, Edit2, ArrowLeft, Check, ChevronsUpDown, UserPlus, Mail, Phone, Send, Save, Upload, Download, Printer, Loader2
+  Search, Plus, MoreHorizontal, Trash2, Eye, Calendar, Key, User, DollarSign, Building2, FileText, Edit2, ArrowLeft, Check, ChevronsUpDown, UserPlus, Mail, Phone, Send, Save, Upload, Download, Printer, Loader2, Sparkles, Bold, Italic, Underline, List, ListOrdered, X, CheckCircle2
 } from "lucide-react";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -119,19 +119,17 @@ export default function Leases() {
   const [propertySearch, setPropertySearch] = useState("");
   const [unitSearch, setUnitSearch] = useState("");
   const [tenantSearch, setTenantSearch] = useState("");
-  const [agreementPreviewOpen, setAgreementPreviewOpen] = useState(false);
   const [agreementHtml, setAgreementHtml] = useState("");
   const [currentLeaseId, setCurrentLeaseId] = useState<number | null>(null);
   const [currentAgreementId, setCurrentAgreementId] = useState<number | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  const [previewTab, setPreviewTab] = useState<'preview' | 'edit'>('preview');
-  const [editedHtml, setEditedHtml] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isPdfLoading, setIsPdfLoading] = useState(true);
   const [pdfVersion, setPdfVersion] = useState(0);
   const [generationProgress, setGenerationProgress] = useState(0);
-  const [showGeneratingUI, setShowGeneratingUI] = useState(false);
+  const [agreementWorkspaceMode, setAgreementWorkspaceMode] = useState<'hidden' | 'generating' | 'preview' | 'edit'>('hidden');
+  const editorRef = useRef<HTMLDivElement>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -355,9 +353,8 @@ export default function Leases() {
 
   const handleGenerateAndSend = async () => {
     setIsGenerating(true);
-    setShowGeneratingUI(true);
+    setAgreementWorkspaceMode('generating');
     setGenerationProgress(0);
-    setAgreementPreviewOpen(true);
     
     let progressInterval: NodeJS.Timeout | null = null;
     progressInterval = setInterval(() => {
@@ -419,15 +416,14 @@ export default function Leases() {
       
       setCurrentAgreementId(agreement.id);
       setAgreementHtml(agreement.htmlContent);
-      setShowGeneratingUI(false);
+      setAgreementWorkspaceMode('preview');
       setIsPdfLoading(true);
       setPdfVersion(v => v + 1);
       queryClient.invalidateQueries({ queryKey: ['/api/leases'] });
     } catch (error) {
       console.error('Error generating agreement:', error);
       toast({ title: "Failed to generate agreement", variant: "destructive" });
-      setShowGeneratingUI(false);
-      setAgreementPreviewOpen(false);
+      setAgreementWorkspaceMode('hidden');
     } finally {
       if (progressInterval) clearInterval(progressInterval);
       setIsGenerating(false);
@@ -445,7 +441,7 @@ export default function Leases() {
       if (!res.ok) throw new Error('Failed to send agreement');
       
       toast({ title: "Lease agreement sent to tenant" });
-      setAgreementPreviewOpen(false);
+      setAgreementWorkspaceMode('hidden');
       setViewMode('list');
       resetCreateForm();
       queryClient.invalidateQueries({ queryKey: ['/api/leases'] });
@@ -458,10 +454,57 @@ export default function Leases() {
   };
 
   const handleClosePreview = () => {
-    setAgreementPreviewOpen(false);
-    setPreviewTab('preview');
+    setAgreementWorkspaceMode('hidden');
     setViewMode('list');
     resetCreateForm();
+  };
+
+  const extractTextContent = (html: string): string => {
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    const content = div.querySelector('body') || div;
+    return content.innerHTML;
+  };
+
+  const openEditMode = useCallback(() => {
+    const textContent = extractTextContent(agreementHtml);
+    setAgreementWorkspaceMode('edit');
+    setTimeout(() => {
+      if (editorRef.current) {
+        editorRef.current.innerHTML = textContent;
+      }
+    }, 0);
+  }, [agreementHtml]);
+
+  const applyFormatting = (command: string, value?: string) => {
+    document.execCommand(command, false, value);
+    editorRef.current?.focus();
+  };
+
+  const handleEditorSave = async () => {
+    if (!currentAgreementId || !editorRef.current) return;
+    setIsSavingEdit(true);
+    try {
+      const newContent = editorRef.current.innerHTML;
+      const res = await fetch(`/api/lease-agreements/${currentAgreementId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ htmlContent: newContent }),
+      });
+      if (!res.ok) throw new Error('Failed to save');
+      const updated = await res.json();
+      setAgreementHtml(updated.htmlContent);
+      setPdfVersion(v => v + 1);
+      setIsPdfLoading(true);
+      setAgreementWorkspaceMode('preview');
+      toast({ title: "Agreement updated" });
+    } catch (error) {
+      console.error('Error saving:', error);
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSavingEdit(false);
+    }
   };
 
   const handleDownloadPdf = () => {
@@ -477,40 +520,6 @@ export default function Leases() {
         printWindow.print();
       };
     }
-  };
-
-  const extractBodyContent = (html: string): string => {
-    const match = html.match(/<div class="lease-agreement">[\s\S]*<\/div>\s*$/);
-    return match ? match[0] : html;
-  };
-
-  const handleSaveEdit = async () => {
-    if (!currentAgreementId) return;
-    setIsSavingEdit(true);
-    try {
-      const res = await fetch(`/api/lease-agreements/${currentAgreementId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ htmlContent: editedHtml })
-      });
-      if (!res.ok) throw new Error('Failed to save');
-      const updated = await res.json();
-      setAgreementHtml(updated.htmlContent);
-      setPreviewTab('preview');
-      setIsPdfLoading(true);
-      setPdfVersion(v => v + 1);
-      toast({ title: "Agreement updated" });
-    } catch (error) {
-      toast({ title: "Failed to save changes", variant: "destructive" });
-    } finally {
-      setIsSavingEdit(false);
-    }
-  };
-
-  const openEditMode = () => {
-    setEditedHtml(extractBodyContent(agreementHtml));
-    setPreviewTab('edit');
   };
 
   const getPropertyName = (propertyId: number) => {
@@ -1006,74 +1015,55 @@ export default function Leases() {
           </Card>
         </div>
 
-        <Dialog open={agreementPreviewOpen} onOpenChange={(open) => {
-          if (!open) {
-            setShowGeneratingUI(false);
-            setGenerationProgress(0);
-          }
-          setAgreementPreviewOpen(open);
-        }}>
-          <DialogContent className="max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
-            {showGeneratingUI ? (
-              <div className="flex flex-col items-center justify-center py-20 px-8">
-                <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
-                  <svg
-                    className="w-10 h-10 text-primary animate-pulse"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z" />
-                    <path d="M7 14a1 1 0 0 1 1 1v1" />
-                    <path d="M17 14a1 1 0 0 0-1 1v1" />
-                  </svg>
-                </div>
-                <h3 className="text-xl font-semibold mb-2">Generating Lease Agreement</h3>
-                <p className="text-muted-foreground text-center mb-8 max-w-md">
-                  Our AI is creating a customized lease agreement based on the property details and local regulations...
-                </p>
-                <div className="w-full max-w-md">
-                  <Progress value={generationProgress} className="h-2 mb-2" />
-                  <p className="text-sm text-muted-foreground text-center">
-                    {generationProgress < 30 && "Initializing..."}
-                    {generationProgress >= 30 && generationProgress < 60 && "Analyzing lease terms..."}
-                    {generationProgress >= 60 && generationProgress < 90 && "Generating agreement content..."}
-                    {generationProgress >= 90 && "Finalizing document..."}
+        {agreementWorkspaceMode !== 'hidden' && (
+          <Card className="mt-6">
+            {agreementWorkspaceMode === 'generating' && (
+              <CardContent className="py-16">
+                <div className="flex flex-col items-center justify-center">
+                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center mb-6">
+                    <Sparkles className="w-8 h-8 text-primary animate-pulse" />
+                  </div>
+                  <h3 className="text-xl font-semibold mb-2">Generating Lease Agreement</h3>
+                  <p className="text-muted-foreground text-center mb-8 max-w-md">
+                    AI is creating a customized agreement based on property details and local regulations...
                   </p>
+                  <div className="w-full max-w-md">
+                    <Progress value={generationProgress} className="h-2 mb-3" />
+                    <p className="text-sm text-muted-foreground text-center">
+                      {generationProgress < 30 && "Initializing..."}
+                      {generationProgress >= 30 && generationProgress < 60 && "Analyzing lease terms..."}
+                      {generationProgress >= 60 && generationProgress < 90 && "Generating agreement content..."}
+                      {generationProgress >= 90 && "Finalizing document..."}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ) : (
+              </CardContent>
+            )}
+
+            {agreementWorkspaceMode === 'preview' && (
               <>
-                <DialogHeader>
-                  <DialogTitle>Lease Agreement</DialogTitle>
-                  <DialogDescription>
-                    Review, edit, or send the agreement to the tenant for e-signature
-                  </DialogDescription>
-                </DialogHeader>
-                
-                <div className="flex items-center justify-between border-b pb-3">
-                  <div className="flex gap-2">
-                    <Button
-                      variant={previewTab === 'preview' ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={() => setPreviewTab('preview')}
-                    >
-                      <FileText className="h-4 w-4 mr-2" />
-                      Preview
+                <CardHeader className="pb-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center">
+                        <CheckCircle2 className="w-5 h-5 text-green-500" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-lg">Lease Agreement Ready</CardTitle>
+                        <CardDescription>Review the agreement before sending to tenant</CardDescription>
+                      </div>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={handleClosePreview} className="text-muted-foreground hover:text-foreground">
+                      <X className="h-5 w-5" />
                     </Button>
-                    <Button
-                      variant={previewTab === 'edit' ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={openEditMode}
-                    >
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex flex-wrap gap-2 pb-4 border-b">
+                    <Button variant="outline" size="sm" onClick={openEditMode}>
                       <Edit2 className="h-4 w-4 mr-2" />
                       Edit
                     </Button>
-                  </div>
-                  <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={handleDownloadPdf}>
                       <Download className="h-4 w-4 mr-2" />
                       Download
@@ -1083,86 +1073,112 @@ export default function Leases() {
                       Print
                     </Button>
                   </div>
-                </div>
 
-                <div className="flex-1 min-h-0 overflow-hidden">
-                  {previewTab === 'preview' ? (
-                    <div className="h-full border rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-900 relative">
-                      {currentAgreementId && (
-                        <>
-                          {isPdfLoading && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
-                              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                              <span className="ml-2">Loading PDF...</span>
-                            </div>
-                          )}
-                          <iframe
-                            key={`pdf-${currentAgreementId}-${pdfVersion}`}
-                            src={`/api/lease-agreements/${currentAgreementId}/pdf`}
-                            className="w-full h-[500px]"
-                            onLoad={() => setIsPdfLoading(false)}
-                            title="Lease Agreement PDF"
-                          />
-                        </>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="h-full flex flex-col gap-3">
-                      <div className="flex-1 min-h-0">
-                        <textarea
-                          className="w-full h-[450px] p-4 font-mono text-sm border rounded-lg resize-none bg-background"
-                          value={editedHtml}
-                          onChange={(e) => setEditedHtml(e.target.value)}
-                          placeholder="Edit the HTML content..."
+                  <div className="border rounded-lg overflow-hidden bg-white dark:bg-[#191919]">
+                    {currentAgreementId && (
+                      <div className="relative">
+                        {isPdfLoading && (
+                          <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
+                            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                            <span className="ml-2 text-sm">Loading preview...</span>
+                          </div>
+                        )}
+                        <iframe
+                          key={`pdf-${currentAgreementId}-${pdfVersion}`}
+                          src={`/api/lease-agreements/${currentAgreementId}/pdf`}
+                          className="w-full h-[600px]"
+                          onLoad={() => setIsPdfLoading(false)}
+                          title="Lease Agreement PDF"
                         />
                       </div>
-                      <div className="flex justify-end gap-2">
-                        <Button variant="outline" onClick={() => setPreviewTab('preview')}>
-                          Cancel
-                        </Button>
-                        <Button onClick={handleSaveEdit} disabled={isSavingEdit}>
-                          {isSavingEdit ? (
-                            <>
-                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                              Saving...
-                            </>
-                          ) : (
-                            <>
-                              <Save className="h-4 w-4 mr-2" />
-                              Save Changes
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <DialogFooter className="mt-4 gap-2 border-t pt-4">
-                  <Button variant="outline" onClick={handleClosePreview}>
-                    Save as Draft
-                  </Button>
-                  <Button 
-                    onClick={handleSendAgreement} 
-                    disabled={isSending || previewTab === 'edit'}
-                  >
-                    {isSending ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Sending...
-                      </>
-                    ) : (
-                      <>
-                        <Send className="h-4 w-4 mr-2" />
-                        Send for E-Sign
-                      </>
                     )}
-                  </Button>
-                </DialogFooter>
+                  </div>
+
+                  <div className="flex justify-end gap-3 pt-4 border-t">
+                    <Button variant="outline" onClick={handleClosePreview}>
+                      Save as Draft
+                    </Button>
+                    <Button onClick={handleSendAgreement} disabled={isSending}>
+                      {isSending ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Sending...
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-4 w-4 mr-2" />
+                          Send for E-Sign
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
               </>
             )}
-          </DialogContent>
-        </Dialog>
+
+            {agreementWorkspaceMode === 'edit' && (
+              <>
+                <CardHeader className="pb-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-lg">Edit Agreement</CardTitle>
+                      <CardDescription>Make changes to the agreement content</CardDescription>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={() => setAgreementWorkspaceMode('preview')} className="text-muted-foreground hover:text-foreground">
+                      <X className="h-5 w-5" />
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit">
+                    <Button variant="ghost" size="sm" onClick={() => applyFormatting('bold')} className="h-8 w-8 p-0">
+                      <Bold className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => applyFormatting('italic')} className="h-8 w-8 p-0">
+                      <Italic className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => applyFormatting('underline')} className="h-8 w-8 p-0">
+                      <Underline className="h-4 w-4" />
+                    </Button>
+                    <div className="w-px bg-border mx-1" />
+                    <Button variant="ghost" size="sm" onClick={() => applyFormatting('insertUnorderedList')} className="h-8 w-8 p-0">
+                      <List className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => applyFormatting('insertOrderedList')} className="h-8 w-8 p-0">
+                      <ListOrdered className="h-4 w-4" />
+                    </Button>
+                  </div>
+
+                  <div
+                    ref={editorRef}
+                    contentEditable
+                    className="min-h-[500px] p-6 border rounded-lg bg-white dark:bg-[#191919] focus:outline-none focus:ring-2 focus:ring-primary/20 prose prose-sm dark:prose-invert max-w-none"
+                    style={{ lineHeight: '1.8' }}
+                  />
+
+                  <div className="flex justify-end gap-3 pt-4 border-t">
+                    <Button variant="outline" onClick={() => setAgreementWorkspaceMode('preview')}>
+                      Cancel
+                    </Button>
+                    <Button onClick={handleEditorSave} disabled={isSavingEdit}>
+                      {isSavingEdit ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        <>
+                          <Save className="h-4 w-4 mr-2" />
+                          Save Changes
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
+              </>
+            )}
+          </Card>
+        )}
       </Layout>
     );
   }
@@ -1410,74 +1426,55 @@ export default function Leases() {
           </Table>
         </Card>
 
-        <Dialog open={agreementPreviewOpen} onOpenChange={(open) => {
-          if (!open) {
-            setShowGeneratingUI(false);
-            setGenerationProgress(0);
-          }
-          setAgreementPreviewOpen(open);
-        }}>
-          <DialogContent className="max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
-            {showGeneratingUI ? (
-              <div className="flex flex-col items-center justify-center py-20 px-8">
-                <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
-                  <svg
-                    className="w-10 h-10 text-primary animate-pulse"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z" />
-                    <path d="M7 14a1 1 0 0 1 1 1v1" />
-                    <path d="M17 14a1 1 0 0 0-1 1v1" />
-                  </svg>
-                </div>
-                <h3 className="text-xl font-semibold mb-2">Generating Lease Agreement</h3>
-                <p className="text-muted-foreground text-center mb-8 max-w-md">
-                  Our AI is creating a customized lease agreement based on the property details and local regulations...
-                </p>
-                <div className="w-full max-w-md">
-                  <Progress value={generationProgress} className="h-2 mb-2" />
-                  <p className="text-sm text-muted-foreground text-center">
-                    {generationProgress < 30 && "Initializing..."}
-                    {generationProgress >= 30 && generationProgress < 60 && "Analyzing lease terms..."}
-                    {generationProgress >= 60 && generationProgress < 90 && "Generating agreement content..."}
-                    {generationProgress >= 90 && "Finalizing document..."}
+        {agreementWorkspaceMode !== 'hidden' && (
+          <Card className="mt-6">
+            {agreementWorkspaceMode === 'generating' && (
+              <CardContent className="py-16">
+                <div className="flex flex-col items-center justify-center">
+                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center mb-6">
+                    <Sparkles className="w-8 h-8 text-primary animate-pulse" />
+                  </div>
+                  <h3 className="text-xl font-semibold mb-2">Generating Lease Agreement</h3>
+                  <p className="text-muted-foreground text-center mb-8 max-w-md">
+                    AI is creating a customized agreement based on property details and local regulations...
                   </p>
+                  <div className="w-full max-w-md">
+                    <Progress value={generationProgress} className="h-2 mb-3" />
+                    <p className="text-sm text-muted-foreground text-center">
+                      {generationProgress < 30 && "Initializing..."}
+                      {generationProgress >= 30 && generationProgress < 60 && "Analyzing lease terms..."}
+                      {generationProgress >= 60 && generationProgress < 90 && "Generating agreement content..."}
+                      {generationProgress >= 90 && "Finalizing document..."}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ) : (
+              </CardContent>
+            )}
+
+            {agreementWorkspaceMode === 'preview' && (
               <>
-                <DialogHeader>
-                  <DialogTitle>Lease Agreement</DialogTitle>
-                  <DialogDescription>
-                    Review, edit, or send the agreement to the tenant for e-signature
-                  </DialogDescription>
-                </DialogHeader>
-                
-                <div className="flex items-center justify-between border-b pb-3">
-                  <div className="flex gap-2">
-                    <Button
-                      variant={previewTab === 'preview' ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={() => setPreviewTab('preview')}
-                    >
-                      <FileText className="h-4 w-4 mr-2" />
-                      Preview
+                <CardHeader className="pb-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center">
+                        <CheckCircle2 className="w-5 h-5 text-green-500" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-lg">Lease Agreement Ready</CardTitle>
+                        <CardDescription>Review the agreement before sending to tenant</CardDescription>
+                      </div>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={handleClosePreview} className="text-muted-foreground hover:text-foreground">
+                      <X className="h-5 w-5" />
                     </Button>
-                    <Button
-                      variant={previewTab === 'edit' ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={openEditMode}
-                    >
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex flex-wrap gap-2 pb-4 border-b">
+                    <Button variant="outline" size="sm" onClick={openEditMode}>
                       <Edit2 className="h-4 w-4 mr-2" />
                       Edit
                     </Button>
-                  </div>
-                  <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={handleDownloadPdf}>
                       <Download className="h-4 w-4 mr-2" />
                       Download
@@ -1487,86 +1484,112 @@ export default function Leases() {
                       Print
                     </Button>
                   </div>
-                </div>
 
-                <div className="flex-1 min-h-0 overflow-hidden">
-                  {previewTab === 'preview' ? (
-                    <div className="h-full border rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-900 relative">
-                      {currentAgreementId && (
-                        <>
-                          {isPdfLoading && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
-                              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                              <span className="ml-2">Loading PDF...</span>
-                            </div>
-                          )}
-                          <iframe
-                            key={`pdf-${currentAgreementId}-${pdfVersion}`}
-                            src={`/api/lease-agreements/${currentAgreementId}/pdf`}
-                            className="w-full h-[500px]"
-                            onLoad={() => setIsPdfLoading(false)}
-                            title="Lease Agreement PDF"
-                          />
-                        </>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="h-full flex flex-col gap-3">
-                      <div className="flex-1 min-h-0">
-                        <textarea
-                          className="w-full h-[450px] p-4 font-mono text-sm border rounded-lg resize-none bg-background"
-                          value={editedHtml}
-                          onChange={(e) => setEditedHtml(e.target.value)}
-                          placeholder="Edit the HTML content..."
+                  <div className="border rounded-lg overflow-hidden bg-white dark:bg-[#191919]">
+                    {currentAgreementId && (
+                      <div className="relative">
+                        {isPdfLoading && (
+                          <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
+                            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                            <span className="ml-2 text-sm">Loading preview...</span>
+                          </div>
+                        )}
+                        <iframe
+                          key={`pdf-${currentAgreementId}-${pdfVersion}`}
+                          src={`/api/lease-agreements/${currentAgreementId}/pdf`}
+                          className="w-full h-[600px]"
+                          onLoad={() => setIsPdfLoading(false)}
+                          title="Lease Agreement PDF"
                         />
                       </div>
-                      <div className="flex justify-end gap-2">
-                        <Button variant="outline" onClick={() => setPreviewTab('preview')}>
-                          Cancel
-                        </Button>
-                        <Button onClick={handleSaveEdit} disabled={isSavingEdit}>
-                          {isSavingEdit ? (
-                            <>
-                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                              Saving...
-                            </>
-                          ) : (
-                            <>
-                              <Save className="h-4 w-4 mr-2" />
-                              Save Changes
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <DialogFooter className="mt-4 gap-2 border-t pt-4">
-                  <Button variant="outline" onClick={handleClosePreview}>
-                    Save as Draft
-                  </Button>
-                  <Button 
-                    onClick={handleSendAgreement} 
-                    disabled={isSending || previewTab === 'edit'}
-                  >
-                    {isSending ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Sending...
-                      </>
-                    ) : (
-                      <>
-                        <Send className="h-4 w-4 mr-2" />
-                        Send for E-Sign
-                      </>
                     )}
-                  </Button>
-                </DialogFooter>
+                  </div>
+
+                  <div className="flex justify-end gap-3 pt-4 border-t">
+                    <Button variant="outline" onClick={handleClosePreview}>
+                      Save as Draft
+                    </Button>
+                    <Button onClick={handleSendAgreement} disabled={isSending}>
+                      {isSending ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Sending...
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-4 w-4 mr-2" />
+                          Send for E-Sign
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
               </>
             )}
-          </DialogContent>
-        </Dialog>
+
+            {agreementWorkspaceMode === 'edit' && (
+              <>
+                <CardHeader className="pb-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-lg">Edit Agreement</CardTitle>
+                      <CardDescription>Make changes to the agreement content</CardDescription>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={() => setAgreementWorkspaceMode('preview')} className="text-muted-foreground hover:text-foreground">
+                      <X className="h-5 w-5" />
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit">
+                    <Button variant="ghost" size="sm" onClick={() => applyFormatting('bold')} className="h-8 w-8 p-0">
+                      <Bold className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => applyFormatting('italic')} className="h-8 w-8 p-0">
+                      <Italic className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => applyFormatting('underline')} className="h-8 w-8 p-0">
+                      <Underline className="h-4 w-4" />
+                    </Button>
+                    <div className="w-px bg-border mx-1" />
+                    <Button variant="ghost" size="sm" onClick={() => applyFormatting('insertUnorderedList')} className="h-8 w-8 p-0">
+                      <List className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => applyFormatting('insertOrderedList')} className="h-8 w-8 p-0">
+                      <ListOrdered className="h-4 w-4" />
+                    </Button>
+                  </div>
+
+                  <div
+                    ref={editorRef}
+                    contentEditable
+                    className="min-h-[500px] p-6 border rounded-lg bg-white dark:bg-[#191919] focus:outline-none focus:ring-2 focus:ring-primary/20 prose prose-sm dark:prose-invert max-w-none"
+                    style={{ lineHeight: '1.8' }}
+                  />
+
+                  <div className="flex justify-end gap-3 pt-4 border-t">
+                    <Button variant="outline" onClick={() => setAgreementWorkspaceMode('preview')}>
+                      Cancel
+                    </Button>
+                    <Button onClick={handleEditorSave} disabled={isSavingEdit}>
+                      {isSavingEdit ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        <>
+                          <Save className="h-4 w-4 mr-2" />
+                          Save Changes
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
+              </>
+            )}
+          </Card>
+        )}
 
         <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
           <DialogContent>
