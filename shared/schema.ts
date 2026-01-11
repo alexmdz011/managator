@@ -1608,3 +1608,48 @@ export const insertAiChatSessionSchema = createInsertSchema(aiChatSessions).omit
 
 export type InsertAiChatSession = z.infer<typeof insertAiChatSessionSchema>;
 export type AiChatSession = typeof aiChatSessions.$inferSelect;
+
+// User Notification Preferences
+export const userNotificationPreferences = pgTable("user_notification_preferences", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  messageEmailFrequency: text("message_email_frequency").notNull().default("digest"), // "immediately", "digest", "daily", "never"
+  digestIntervalMinutes: integer("digest_interval_minutes").notNull().default(30), // for "digest" option
+  maintenanceEmails: boolean("maintenance_emails").notNull().default(true),
+  paymentEmails: boolean("payment_emails").notNull().default(true),
+  announcementEmails: boolean("announcement_emails").notNull().default(true),
+  leaseEmails: boolean("lease_emails").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertUserNotificationPreferencesSchema = createInsertSchema(userNotificationPreferences).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertUserNotificationPreferences = z.infer<typeof insertUserNotificationPreferencesSchema>;
+export type UserNotificationPreferences = typeof userNotificationPreferences.$inferSelect;
+
+// Pending Message Email Notifications (for batching)
+export const pendingMessageNotifications = pgTable("pending_message_notifications", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  recipientId: integer("recipient_id").notNull().references(() => users.id),
+  messageId: integer("message_id").notNull().references(() => messages.id),
+  conversationId: integer("conversation_id").notNull().references(() => conversations.id),
+  senderId: integer("sender_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  sent: boolean("sent").notNull().default(false),
+  sentAt: timestamp("sent_at"),
+});
+
+export const insertPendingMessageNotificationSchema = createInsertSchema(pendingMessageNotifications).omit({
+  id: true,
+  createdAt: true,
+  sent: true,
+  sentAt: true,
+});
+
+export type InsertPendingMessageNotification = z.infer<typeof insertPendingMessageNotificationSchema>;
+export type PendingMessageNotification = typeof pendingMessageNotifications.$inferSelect;
