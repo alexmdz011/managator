@@ -917,6 +917,7 @@ export const leaseAgreements = pgTable("lease_agreements", {
   htmlContent: text("html_content"), // Generated HTML content
   storageKey: text("storage_key"), // Object storage key for PDF
   status: text("status").notNull().default("Draft"), // Draft, Sent, Viewed, Signed, Expired
+  signToken: text("sign_token"), // Unique token for secure public signing access
   sentAt: timestamp("sent_at"),
   viewedAt: timestamp("viewed_at"),
   signedAt: timestamp("signed_at"),
