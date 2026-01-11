@@ -1052,17 +1052,37 @@ Be concise, professional, and helpful. Reference the actual data above when answ
         return res.status(404).json({ error: "Tenant not found" });
       }
 
+      // Get related data
       const maintenanceRequests = await db.select().from(maintenanceRequestsTable).where(eq(maintenanceRequestsTable.requestedById, tenant.userId || 0));
       const complaints = await storage.getComplaintsByTenant(id);
       const violations = await storage.getViolations();
       const tenantViolations = violations.filter(v => v.tenantId === id);
+      const payments = await storage.getPayments();
+      const tenantPayments = payments.filter(p => p.tenantId === id);
+
+      // Find propertyId and unitId by name
+      const properties = await storage.getProperties();
+      const property = properties.find(p => p.name === tenant.property);
+      const propertyId = property?.id || null;
+
+      const units = await storage.getUnits();
+      const unit = units.find(u => u.unitNumber === tenant.unit && u.propertyId === propertyId);
+      const unitId = unit?.id || null;
+
+      // Find active lease for this tenant
+      const leases = await storage.getLeases();
+      const lease = leases.find(l => l.tenantId === id && l.status === 'Active');
+      const leaseId = lease?.id || null;
 
       res.json({
         ...tenant,
+        propertyId,
+        unitId,
+        leaseId,
         maintenanceCount: maintenanceRequests.length,
         complaintCount: complaints.length,
         violationCount: tenantViolations.length,
-        paymentCount: 0
+        paymentCount: tenantPayments.length
       });
     } catch (error) {
       console.error("Failed to fetch tenant profile:", error);

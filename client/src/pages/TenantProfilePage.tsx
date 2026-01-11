@@ -96,8 +96,8 @@ export default function TenantProfilePage() {
             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Tenants
           </Button>
           {tenant.userId && (
-            <Button onClick={handleMessageTenant} data-testid="button-message-tenant">
-              <MessageSquare className="mr-2 h-4 w-4" /> Message Tenant
+            <Button onClick={() => navigate(`/manager/inbox?userId=${tenant.userId}`)} data-testid="button-send-message">
+              <MessageSquare className="mr-2 h-4 w-4" /> Send Message
             </Button>
           )}
         </div>
@@ -145,16 +145,38 @@ export default function TenantProfilePage() {
 
               <div className="space-y-3">
                 <h3 className="font-medium flex items-center gap-2">
-                  <Building className="h-4 w-4" /> Property & Unit
+                  <Building className="h-4 w-4" /> Property Information
                 </h3>
                 <div className="grid gap-2 sm:grid-cols-2 text-sm">
                   <div>
                     <span className="text-muted-foreground">Property:</span>{" "}
-                    <span className="font-medium" data-testid="text-tenant-property">{tenant.property}</span>
+                    {tenant.propertyId ? (
+                      <Button 
+                        variant="link" 
+                        className="p-0 h-auto font-medium"
+                        onClick={() => navigate(`/manager/properties?propertyId=${tenant.propertyId}`)}
+                        data-testid="link-tenant-property"
+                      >
+                        {tenant.property}
+                      </Button>
+                    ) : (
+                      <span className="font-medium" data-testid="text-tenant-property">{tenant.property}</span>
+                    )}
                   </div>
                   <div>
                     <span className="text-muted-foreground">Unit:</span>{" "}
-                    <span className="font-medium" data-testid="text-tenant-unit">{tenant.unit}</span>
+                    {tenant.unitId ? (
+                      <Button 
+                        variant="link" 
+                        className="p-0 h-auto font-medium"
+                        onClick={() => navigate(`/manager/units?unitId=${tenant.unitId}`)}
+                        data-testid="link-tenant-unit"
+                      >
+                        {tenant.unit}
+                      </Button>
+                    ) : (
+                      <span className="font-medium" data-testid="text-tenant-unit">{tenant.unit}</span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -162,9 +184,22 @@ export default function TenantProfilePage() {
               <Separator />
 
               <div className="space-y-3">
-                <h3 className="font-medium flex items-center gap-2">
-                  <FileText className="h-4 w-4" /> Lease Information
-                </h3>
+                <div className="flex items-center justify-between">
+                  <h3 className="font-medium flex items-center gap-2">
+                    <FileText className="h-4 w-4" /> Lease Information
+                  </h3>
+                  {tenant.leaseId && (
+                    <Button 
+                      variant="link" 
+                      size="sm"
+                      className="h-auto p-0 text-xs"
+                      onClick={() => navigate(`/manager/leases?leaseId=${tenant.leaseId}`)}
+                      data-testid="link-view-lease"
+                    >
+                      View Lease
+                    </Button>
+                  )}
+                </div>
                 <div className="grid gap-2 sm:grid-cols-2 text-sm">
                   <div className="flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-muted-foreground" />

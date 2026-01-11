@@ -1,3 +1,4 @@
+import { useLocation } from "wouter";
 import Layout from "@/components/layout/Layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,9 +13,9 @@ import {
   SelectValue, 
 } from "@/components/ui/select";
 import { 
-  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, MessageSquareWarning
+  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, MessageSquareWarning, X
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -62,18 +63,28 @@ const initialFormData = {
 };
 
 export default function Complaints() {
+  const [location, navigate] = useLocation();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [editingComplaintId, setEditingComplaintId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [propertyFilter, setPropertyFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [tenantFilter, setTenantFilter] = useState<number | null>(null);
   const [formData, setFormData] = useState(initialFormData);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [complaintToDelete, setComplaintToDelete] = useState<number | null>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tenantId = params.get('tenantId');
+    if (tenantId) {
+      setTenantFilter(parseInt(tenantId));
+    }
+  }, [location]);
 
   const { data: complaints = [], isLoading } = useQuery<Complaint[]>({
     queryKey: ['/api/complaints'],
@@ -231,8 +242,19 @@ export default function Complaints() {
     const matchesStatus = statusFilter === "all" || complaint.status === statusFilter;
     const matchesProperty = propertyFilter === "all" || complaint.propertyId.toString() === propertyFilter;
     const matchesCategory = categoryFilter === "all" || complaint.category === categoryFilter;
-    return matchesSearch && matchesStatus && matchesProperty && matchesCategory;
+    const matchesTenant = !tenantFilter || complaint.tenantId === tenantFilter;
+    return matchesSearch && matchesStatus && matchesProperty && matchesCategory && matchesTenant;
   });
+
+  const getTenantNameById = (id: number) => {
+    const tenant = tenants.find(t => t.id === id);
+    return tenant?.name || 'Unknown Tenant';
+  };
+
+  const clearTenantFilter = () => {
+    setTenantFilter(null);
+    navigate('/manager/complaints');
+  };
 
   const filteredUnits = formData.propertyId 
     ? units.filter(u => u.propertyId === formData.propertyId)
@@ -542,6 +564,19 @@ export default function Complaints() {
                   ))}
                 </SelectContent>
               </Select>
+              {tenantFilter && (
+                <Badge variant="secondary" className="flex items-center gap-1">
+                  Tenant: {getTenantNameById(tenantFilter)}
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="h-4 w-4 p-0 ml-1"
+                    onClick={clearTenantFilter}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </Badge>
+              )}
               <Select
                 value={categoryFilter}
                 onValueChange={setCategoryFilter}

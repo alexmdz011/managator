@@ -1,12 +1,14 @@
+import { useLocation } from "wouter";
 import Layout from "@/components/layout/Layout";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Search, Send, Phone, Video, MoreVertical } from "lucide-react";
+import { Search, Send, Phone, Video, MoreVertical, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 const conversations = [
   {
@@ -51,7 +53,30 @@ const messages = [
 ];
 
 export default function Inbox() {
+  const [location] = useLocation();
   const [selectedId, setSelectedId] = useState(1);
+  const [targetUserId, setTargetUserId] = useState<number | null>(null);
+
+  // Fetch available recipients to look up user info
+  const { data: recipients = [] } = useQuery<{id: number; firstName: string; lastName: string; email: string; role: string}[]>({
+    queryKey: ['/api/messages/available-recipients'],
+    queryFn: async () => {
+      const res = await fetch('/api/messages/available-recipients', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
+  // Parse URL parameter to start conversation with specific user
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const userId = params.get('userId');
+    if (userId) {
+      setTargetUserId(parseInt(userId));
+    }
+  }, [location]);
+
+  const targetUser = targetUserId ? recipients.find(r => r.id === targetUserId) : null;
 
   return (
     <Layout>
@@ -106,59 +131,99 @@ export default function Inbox() {
 
           {/* Chat Area */}
           <Card className="flex-1 flex flex-col border-sidebar-border/50 overflow-hidden">
-            <div className="p-4 border-b border-sidebar-border flex items-center justify-between bg-card/50 backdrop-blur">
-              <div className="flex items-center gap-3">
-                <Avatar>
-                  <AvatarFallback>{conversations.find(c => c.id === selectedId)?.initials || "S"}</AvatarFallback>
-                </Avatar>
-                <div>
-                  <h3 className="font-semibold">Sarah Smith</h3>
-                  <p className="text-xs text-muted-foreground">Unit 4B • Sunset Apartments</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" size="icon"><Phone className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="icon"><Video className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="icon"><MoreVertical className="h-4 w-4" /></Button>
-              </div>
-            </div>
-
-            <ScrollArea className="flex-1 p-4">
-              <div className="space-y-4">
-                {messages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={cn(
-                      "flex max-w-[80%] flex-col",
-                      msg.sender === "me" ? "ml-auto items-end" : "items-start"
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        "rounded-2xl px-4 py-2 text-sm",
-                        msg.sender === "me"
-                          ? "bg-primary text-primary-foreground rounded-br-none"
-                          : "bg-muted rounded-bl-none"
-                      )}
-                    >
-                      {msg.text}
+            {targetUser ? (
+              <>
+                <div className="p-4 border-b border-sidebar-border flex items-center justify-between bg-card/50 backdrop-blur">
+                  <div className="flex items-center gap-3">
+                    <Avatar>
+                      <AvatarFallback>{targetUser.firstName.charAt(0)}{targetUser.lastName.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <h3 className="font-semibold">{targetUser.firstName} {targetUser.lastName}</h3>
+                      <p className="text-xs text-muted-foreground capitalize">{targetUser.role}</p>
                     </div>
-                    <span className="text-[10px] text-muted-foreground mt-1 px-1">
-                      {msg.time}
-                    </span>
                   </div>
-                ))}
-              </div>
-            </ScrollArea>
+                  <Button variant="ghost" size="sm" onClick={() => setTargetUserId(null)}>
+                    Cancel
+                  </Button>
+                </div>
 
-            <div className="p-4 border-t border-sidebar-border bg-card/50 backdrop-blur">
-              <div className="flex gap-2">
-                <Input placeholder="Type a message..." className="flex-1 bg-background" />
-                <Button size="icon" className="shrink-0">
-                  <Send className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
+                <div className="flex-1 flex items-center justify-center">
+                  <div className="text-center p-8">
+                    <MessageSquare className="h-16 w-16 mx-auto mb-4 text-muted-foreground/50" />
+                    <h3 className="text-lg font-semibold mb-2">Start a new conversation</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Send a message to {targetUser.firstName} {targetUser.lastName}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-4 border-t border-sidebar-border bg-card/50 backdrop-blur">
+                  <div className="flex gap-2">
+                    <Input placeholder={`Message ${targetUser.firstName}...`} className="flex-1 bg-background" data-testid="input-new-message" />
+                    <Button size="icon" className="shrink-0" data-testid="button-send-message">
+                      <Send className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="p-4 border-b border-sidebar-border flex items-center justify-between bg-card/50 backdrop-blur">
+                  <div className="flex items-center gap-3">
+                    <Avatar>
+                      <AvatarFallback>{conversations.find(c => c.id === selectedId)?.initials || "S"}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <h3 className="font-semibold">{conversations.find(c => c.id === selectedId)?.name || "Sarah Smith"}</h3>
+                      <p className="text-xs text-muted-foreground">Unit 4B • Sunset Apartments</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="icon"><Phone className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon"><Video className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon"><MoreVertical className="h-4 w-4" /></Button>
+                  </div>
+                </div>
+
+                <ScrollArea className="flex-1 p-4">
+                  <div className="space-y-4">
+                    {messages.map((msg) => (
+                      <div
+                        key={msg.id}
+                        className={cn(
+                          "flex max-w-[80%] flex-col",
+                          msg.sender === "me" ? "ml-auto items-end" : "items-start"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "rounded-2xl px-4 py-2 text-sm",
+                            msg.sender === "me"
+                              ? "bg-primary text-primary-foreground rounded-br-none"
+                              : "bg-muted rounded-bl-none"
+                          )}
+                        >
+                          {msg.text}
+                        </div>
+                        <span className="text-[10px] text-muted-foreground mt-1 px-1">
+                          {msg.time}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+
+                <div className="p-4 border-t border-sidebar-border bg-card/50 backdrop-blur">
+                  <div className="flex gap-2">
+                    <Input placeholder="Type a message..." className="flex-1 bg-background" />
+                    <Button size="icon" className="shrink-0">
+                      <Send className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
           </Card>
         </div>
       </div>
