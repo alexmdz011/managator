@@ -10,7 +10,7 @@ import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaint
 import crypto from "crypto";
 import type { User } from "@shared/schema";
 import { z } from "zod";
-import { sendPasswordResetEmail, sendInviteEmail, sendWaitlistConfirmationEmail, sendWaitlistNotificationToAdmin } from "./email";
+import { sendPasswordResetEmail, sendInviteEmail, sendWaitlistConfirmationEmail, sendWaitlistNotificationToAdmin, sendWelcomeEmail } from "./email";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import OpenAI from "openai";
 
@@ -291,6 +291,7 @@ export async function registerRoutes(
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
+        mustChangePassword: user.mustChangePassword ?? false,
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -542,6 +543,33 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Reset password error:", error);
       res.status(500).json({ error: "Failed to reset password" });
+    }
+  });
+
+  // Force change password (for users with mustChangePassword flag)
+  app.post("/api/auth/force-change-password", requireAuth, async (req, res) => {
+    try {
+      const { newPassword } = req.body;
+      
+      if (!newPassword || newPassword.length < 6) {
+        return res.status(400).json({ error: "Password must be at least 6 characters" });
+      }
+
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Update password and clear mustChangePassword flag
+      await storage.updateUser(user.id, { 
+        password: newPassword,
+        mustChangePassword: false,
+      });
+
+      res.json({ message: "Password changed successfully" });
+    } catch (error) {
+      console.error("Force change password error:", error);
+      res.status(500).json({ error: "Failed to change password" });
     }
   });
 
@@ -3816,13 +3844,54 @@ Be concise, professional, and helpful. Reference the actual data above when answ
         await storage.toggleSystemModule(system.id, moduleName, true);
       }
 
+      // Parse full name into first and last name
+      const nameParts = waitlistEntry.fullName.trim().split(/\s+/);
+      const firstName = nameParts[0] || "Manager";
+      const lastName = nameParts.slice(1).join(" ") || "";
+
+      // Generate a secure temporary password
+      const temporaryPassword = crypto.randomBytes(6).toString('base64').replace(/[+/=]/g, 'x').substring(0, 10) + "A1!";
+
+      // Create the manager user with mustChangePassword flag
+      const managerUser = await storage.createUser({
+        email: waitlistEntry.email,
+        password: temporaryPassword,
+        firstName,
+        lastName,
+        phone: waitlistEntry.phone,
+        role: "manager",
+        status: "active",
+        mustChangePassword: true,
+      });
+
+      // Link user to system
+      await storage.createSystemUser({
+        systemId: system.id,
+        userId: managerUser.id,
+        role: "manager",
+      });
+
+      // Send welcome email with temporary password
+      const loginUrl = process.env.APP_BASE_URL ? `${process.env.APP_BASE_URL}/login` : "https://app.managator.com/login";
+      await sendWelcomeEmail({
+        toEmail: waitlistEntry.email,
+        firstName,
+        organizationName: waitlistEntry.companyOrWebsite,
+        temporaryPassword,
+        loginUrl,
+      });
+
       // Update waitlist entry status to converted
       await storage.updateWaitlistEntry(waitlistEntry.id, {
         status: "converted",
         notes: `Converted to system ID: ${system.id} on ${new Date().toISOString()}`
       });
 
-      res.status(201).json({ system, message: "System created successfully from waitlist" });
+      res.status(201).json({ 
+        system, 
+        user: { id: managerUser.id, email: managerUser.email, firstName, lastName },
+        message: "System created successfully from waitlist. Welcome email sent with login credentials." 
+      });
     } catch (error) {
       console.error("Failed to create system from waitlist:", error);
       res.status(500).json({ error: "Failed to create system from waitlist" });

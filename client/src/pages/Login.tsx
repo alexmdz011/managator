@@ -5,10 +5,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useAuth } from "@/lib/auth";
-import { ArrowLeft } from "lucide-react";
+import { useAuth, AuthUser } from "@/lib/auth";
+import { ArrowLeft, KeyRound } from "lucide-react";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { useTheme } from "@/components/theme-provider";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import logoDark from "@/assets/logo-website.png";
 import logoLight from "@/assets/logo-website-light.png";
 
@@ -16,7 +23,7 @@ type ForgotPasswordStep = "email" | "code" | "newPassword" | "success";
 
 export default function Login() {
   const [, setLocation] = useLocation();
-  const { user, isLoading: authLoading, login } = useAuth();
+  const { user, isLoading: authLoading, login, refetch } = useAuth();
   const { theme } = useTheme();
 
   useEffect(() => {
@@ -36,18 +43,72 @@ export default function Login() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
+  const [showForcePasswordChange, setShowForcePasswordChange] = useState(false);
+  const [forceNewPassword, setForceNewPassword] = useState("");
+  const [forceConfirmPassword, setForceConfirmPassword] = useState("");
+  const [forcePasswordError, setForcePasswordError] = useState<string | null>(null);
+  const [forcePasswordLoading, setForcePasswordLoading] = useState(false);
+  const [pendingUser, setPendingUser] = useState<AuthUser | null>(null);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setIsLoading(true);
     
     try {
-      const user = await login(loginData.email, loginData.password, rememberMe);
-      redirectToPortal(user.role);
+      const loggedInUser = await login(loginData.email, loginData.password, rememberMe);
+      
+      if (loggedInUser.mustChangePassword) {
+        setPendingUser(loggedInUser);
+        setShowForcePasswordChange(true);
+      } else {
+        redirectToPortal(loggedInUser.role);
+      }
     } catch (err: any) {
       setError(err.message || "Login failed");
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleForcePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForcePasswordError(null);
+
+    if (forceNewPassword !== forceConfirmPassword) {
+      setForcePasswordError("Passwords do not match");
+      return;
+    }
+
+    if (forceNewPassword.length < 6) {
+      setForcePasswordError("Password must be at least 6 characters");
+      return;
+    }
+
+    setForcePasswordLoading(true);
+
+    try {
+      const response = await fetch("/api/auth/force-change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword: forceNewPassword }),
+        credentials: "include",
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to change password");
+      }
+
+      await refetch();
+      setShowForcePasswordChange(false);
+      if (pendingUser) {
+        redirectToPortal(pendingUser.role);
+      }
+    } catch (err: any) {
+      setForcePasswordError(err.message);
+    } finally {
+      setForcePasswordLoading(false);
     }
   };
 
@@ -410,6 +471,67 @@ export default function Login() {
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={showForcePasswordChange} onOpenChange={() => {}}>
+        <DialogContent className="sm:max-w-md" onPointerDownOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                <KeyRound className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <DialogTitle>Set Your New Password</DialogTitle>
+                <DialogDescription>
+                  Please create a new password to continue
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+          <form onSubmit={handleForcePasswordChange} className="space-y-4 mt-4">
+            <div className="space-y-2">
+              <Label htmlFor="force-new-password">New Password</Label>
+              <Input
+                id="force-new-password"
+                type="password"
+                placeholder="Enter new password"
+                value={forceNewPassword}
+                onChange={(e) => setForceNewPassword(e.target.value)}
+                required
+                minLength={6}
+                className="h-11"
+                data-testid="input-force-new-password"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="force-confirm-password">Confirm Password</Label>
+              <Input
+                id="force-confirm-password"
+                type="password"
+                placeholder="Confirm new password"
+                value={forceConfirmPassword}
+                onChange={(e) => setForceConfirmPassword(e.target.value)}
+                required
+                minLength={6}
+                className="h-11"
+                data-testid="input-force-confirm-password"
+              />
+            </div>
+            {forcePasswordError && (
+              <p className="text-sm text-destructive" data-testid="force-password-error">
+                {forcePasswordError}
+              </p>
+            )}
+            <Button 
+              type="submit" 
+              className="w-full h-11" 
+              disabled={forcePasswordLoading}
+              data-testid="button-force-change-password"
+            >
+              {forcePasswordLoading ? "Changing Password..." : "Set New Password"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

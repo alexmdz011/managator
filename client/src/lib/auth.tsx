@@ -18,6 +18,7 @@ export interface AuthUser {
   avatarUrl?: string;
   impersonation?: ImpersonationInfo | null;
   enabledModules?: string[];
+  mustChangePassword?: boolean;
 }
 
 interface AuthContextType {
