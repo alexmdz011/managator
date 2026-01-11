@@ -2848,12 +2848,19 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       const property = await storage.getProperty(lease.propertyId);
       const propertyName = property?.name || "Your Property";
 
+      const signToken = crypto.randomBytes(32).toString('hex');
+
+      await storage.updateLeaseAgreement(agreementId, {
+        signToken: signToken
+      });
+
       const { sendLeaseAgreementEmail } = await import("./email");
       await sendLeaseAgreementEmail(
         lease.tenantEmail,
         lease.tenantName,
         propertyName,
-        agreementId
+        agreementId,
+        signToken
       );
 
       const updatedAgreement = await storage.updateLeaseAgreement(agreementId, {
@@ -2940,6 +2947,103 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       res.json(agreements);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch pending agreements" });
+    }
+  });
+
+  // ============ PUBLIC LEASE SIGNING (token-based) ============
+  app.get("/api/public/sign/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+      
+      const agreement = await storage.getLeaseAgreementByToken(token);
+      if (!agreement) {
+        return res.status(404).json({ error: "Agreement not found or link has expired" });
+      }
+
+      if (agreement.status === "Signed") {
+        return res.status(400).json({ error: "This agreement has already been signed" });
+      }
+
+      const lease = await storage.getLease(agreement.leaseId);
+      if (!lease) {
+        return res.status(404).json({ error: "Lease not found" });
+      }
+
+      const property = await storage.getProperty(lease.propertyId);
+      const unit = lease.unitId ? await storage.getUnit(lease.unitId) : null;
+
+      if (agreement.status === "Sent") {
+        await storage.updateLeaseAgreement(agreement.id, {
+          status: "Viewed",
+          viewedAt: new Date()
+        });
+      }
+
+      res.json({
+        agreement: {
+          id: agreement.id,
+          htmlContent: agreement.htmlContent,
+          status: agreement.status,
+          createdAt: agreement.createdAt
+        },
+        lease: {
+          tenantName: lease.tenantName,
+          tenantEmail: lease.tenantEmail,
+          startDate: lease.startDate,
+          endDate: lease.endDate,
+          monthlyRent: lease.monthlyRent
+        },
+        property: property ? {
+          name: property.name,
+          address: property.address
+        } : null,
+        unit: unit ? {
+          number: unit.number
+        } : null
+      });
+    } catch (error) {
+      console.error("Error fetching agreement by token:", error);
+      res.status(500).json({ error: "Failed to fetch agreement" });
+    }
+  });
+
+  app.post("/api/public/sign/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const { signedByName } = req.body;
+
+      if (!signedByName) {
+        return res.status(400).json({ error: "Name is required for signing" });
+      }
+
+      const agreement = await storage.getLeaseAgreementByToken(token);
+      if (!agreement) {
+        return res.status(404).json({ error: "Agreement not found or link has expired" });
+      }
+
+      if (agreement.status === "Signed") {
+        return res.status(400).json({ error: "This agreement has already been signed" });
+      }
+
+      const clientIp = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown";
+
+      const updatedAgreement = await storage.updateLeaseAgreement(agreement.id, {
+        status: "Signed",
+        signedAt: new Date(),
+        signedByName: signedByName,
+        signedByIp: String(Array.isArray(clientIp) ? clientIp[0] : clientIp),
+        signToken: null
+      });
+
+      await storage.updateLease(agreement.leaseId, {
+        leaseAgreementStatus: "Signed",
+        signedDate: new Date().toISOString()
+      });
+
+      res.json({ success: true, message: "Agreement signed successfully" });
+    } catch (error) {
+      console.error("Error signing agreement:", error);
+      res.status(500).json({ error: "Failed to sign agreement" });
     }
   });
 
