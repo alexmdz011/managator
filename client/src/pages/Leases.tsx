@@ -575,6 +575,7 @@ export default function Leases() {
             </div>
           </div>
 
+          {agreementWorkspaceMode === 'hidden' ? (
           <Card>
             <CardContent className="pt-6">
               <div className="space-y-6">
@@ -1013,10 +1014,8 @@ export default function Leases() {
               </div>
             </CardContent>
           </Card>
-        </div>
-
-        {agreementWorkspaceMode !== 'hidden' && (
-          <Card className="mt-6">
+        ) : (
+          <Card>
             {agreementWorkspaceMode === 'generating' && (
               <CardContent className="py-16">
                 <div className="flex flex-col items-center justify-center">
@@ -1179,6 +1178,7 @@ export default function Leases() {
             )}
           </Card>
         )}
+        </div>
       </Layout>
     );
   }
