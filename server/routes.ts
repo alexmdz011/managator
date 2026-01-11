@@ -317,10 +317,33 @@ export async function registerRoutes(
       if (query.length < 2) {
         return res.json({ results: [] });
       }
+      
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+
+      // Get user's system properties for scoping
+      let systemPropertyIds: number[] = [];
+      let userSystemId: number | null = null;
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          userSystemId = systemUsers[0].systemId;
+          const allProperties = await storage.getProperties();
+          systemPropertyIds = allProperties
+            .filter(p => p.systemId === userSystemId)
+            .map(p => p.id);
+        }
+      }
 
       const results: any[] = [];
 
-      const tenants = await storage.getTenants();
+      // Tenants - filter by systemId for non-superadmins
+      let tenants = await storage.getTenants();
+      if (role !== "superadmin" && userSystemId) {
+        tenants = tenants.filter(t => t.systemId === userSystemId);
+      } else if (role !== "superadmin" && !userSystemId) {
+        tenants = [];
+      }
       tenants.filter(t => 
         t.name?.toLowerCase().includes(query) ||
         t.email?.toLowerCase().includes(query)
@@ -334,7 +357,13 @@ export async function registerRoutes(
         });
       });
 
-      const properties = await storage.getProperties();
+      // Properties - filter by systemId for non-superadmins
+      let properties = await storage.getProperties();
+      if (role !== "superadmin" && userSystemId) {
+        properties = properties.filter(p => p.systemId === userSystemId);
+      } else if (role !== "superadmin" && !userSystemId) {
+        properties = [];
+      }
       properties.filter(p => 
         p.name?.toLowerCase().includes(query) ||
         p.address?.toLowerCase().includes(query)
@@ -348,7 +377,13 @@ export async function registerRoutes(
         });
       });
 
-      const units = await storage.getUnits();
+      // Units - filter by property in user's system
+      let units = await storage.getUnits();
+      if (role !== "superadmin" && systemPropertyIds.length > 0) {
+        units = units.filter(u => systemPropertyIds.includes(u.propertyId));
+      } else if (role !== "superadmin" && systemPropertyIds.length === 0) {
+        units = [];
+      }
       units.filter(u => 
         u.number?.toLowerCase().includes(query) ||
         u.tenant?.toLowerCase().includes(query)
@@ -362,7 +397,13 @@ export async function registerRoutes(
         });
       });
 
-      const leases = await storage.getLeases();
+      // Leases - filter by property in user's system
+      let leases = await storage.getLeases();
+      if (role !== "superadmin" && systemPropertyIds.length > 0) {
+        leases = leases.filter(l => systemPropertyIds.includes(l.propertyId));
+      } else if (role !== "superadmin" && systemPropertyIds.length === 0) {
+        leases = [];
+      }
       leases.filter(l => 
         l.tenantName?.toLowerCase().includes(query) ||
         l.tenantEmail?.toLowerCase().includes(query)
@@ -376,7 +417,13 @@ export async function registerRoutes(
         });
       });
 
-      const maintenanceRequests = await storage.getMaintenanceRequests();
+      // Maintenance - filter by property in user's system
+      let maintenanceRequests = await storage.getMaintenanceRequests();
+      if (role !== "superadmin" && systemPropertyIds.length > 0) {
+        maintenanceRequests = maintenanceRequests.filter(m => m.propertyId && systemPropertyIds.includes(m.propertyId));
+      } else if (role !== "superadmin" && systemPropertyIds.length === 0) {
+        maintenanceRequests = [];
+      }
       maintenanceRequests.filter(m => 
         m.title?.toLowerCase().includes(query) ||
         m.description?.toLowerCase().includes(query)
@@ -688,7 +735,7 @@ export async function registerRoutes(
         const userName = user ? `${user.firstName} ${user.lastName}` : "User";
         
         if (userRole === "manager" || userRole === "superadmin") {
-          const [properties, units, tenants, leases, maintenanceRequests, vendors, amenities, parkingSpaces, assets, documents, announcements, complaints, violations, inspections, tasks, payments, expenses] = await Promise.all([
+          let [properties, units, tenants, leases, maintenanceRequests, vendors, amenities, parkingSpaces, assets, documents, announcements, complaints, violations, inspections, tasks, payments, expenses] = await Promise.all([
             storage.getProperties(),
             storage.getUnits(),
             storage.getTenants(),
@@ -707,6 +754,55 @@ export async function registerRoutes(
             storage.getPayments(),
             storage.getExpenses(),
           ]);
+          
+          // Apply system filtering for managers (non-superadmins)
+          if (userRole !== "superadmin") {
+            const systemUsers = await storage.getSystemUsersByUser(userId);
+            if (systemUsers.length > 0) {
+              const userSystemId = systemUsers[0].systemId;
+              properties = properties.filter((p: any) => p.systemId === userSystemId);
+              const systemPropertyIds = properties.map((p: any) => p.id);
+              
+              units = units.filter((u: any) => systemPropertyIds.includes(u.propertyId));
+              tenants = tenants.filter((t: any) => t.systemId === userSystemId);
+              leases = leases.filter((l: any) => systemPropertyIds.includes(l.propertyId));
+              maintenanceRequests = maintenanceRequests.filter((m: any) => m.propertyId && systemPropertyIds.includes(m.propertyId));
+              vendors = vendors.filter((v: any) => v.systemId === userSystemId);
+              amenities = amenities.filter((a: any) => systemPropertyIds.includes(a.propertyId));
+              parkingSpaces = parkingSpaces.filter((p: any) => systemPropertyIds.includes(p.propertyId));
+              assets = assets.filter((a: any) => systemPropertyIds.includes(a.propertyId));
+              documents = documents.filter((d: any) => d.propertyId && systemPropertyIds.includes(d.propertyId));
+              announcements = announcements.filter((a: any) => 
+                (a.targetType === 'all' && (a as any).systemId === userSystemId) || 
+                (a.targetType === 'property' && a.targetId && systemPropertyIds.includes(a.targetId))
+              );
+              complaints = complaints.filter((c: any) => systemPropertyIds.includes(c.propertyId));
+              violations = violations.filter((v: any) => systemPropertyIds.includes(v.propertyId));
+              inspections = inspections.filter((i: any) => systemPropertyIds.includes(i.propertyId));
+              tasks = tasks.filter((t: any) => t.propertyId && systemPropertyIds.includes(t.propertyId));
+              payments = payments.filter((p: any) => p.propertyId && systemPropertyIds.includes(p.propertyId));
+              expenses = expenses.filter((e: any) => e.propertyId && systemPropertyIds.includes(e.propertyId));
+            } else {
+              // User has no system assigned - empty all data
+              properties = [];
+              units = [];
+              tenants = [];
+              leases = [];
+              maintenanceRequests = [];
+              vendors = [];
+              amenities = [];
+              parkingSpaces = [];
+              assets = [];
+              documents = [];
+              announcements = [];
+              complaints = [];
+              violations = [];
+              inspections = [];
+              tasks = [];
+              payments = [];
+              expenses = [];
+            }
+          }
           
           const activeLeases = leases.filter((l: any) => l.status === "Active").length;
           const pendingMaintenance = maintenanceRequests.filter((m: any) => m.status === "New" || m.status === "Assigned").length;
@@ -786,14 +882,31 @@ ${tasks.filter((t: any) => t.status !== "Completed").slice(0, 10).map((t: any) =
 - Total Expenses Recorded: ${expenses.length} expenses`;
 
         } else if (userRole === "tenant") {
-          const allTenants = await storage.getTenants();
-          const tenant = allTenants.find((t: any) => t.userId === userId);
-          const allMaintenance = await storage.getMaintenanceRequests();
-          const myMaintenance = tenant ? allMaintenance.filter((m: any) => m.tenantId === tenant.id || (m.unitId && tenant.unit)) : [];
-          const myAnnouncements = await storage.getAnnouncements();
-          const activeAnnouncements = myAnnouncements.filter((a: any) => a.status === "Active");
+          // Get user's system for scoping - fail closed if no system assigned
+          const systemUsers = await storage.getSystemUsersByUser(userId);
+          if (systemUsers.length === 0) {
+            dataContext = `CURRENT USER: ${userName} (Tenant)\nNo system access configured. Please contact your administrator.`;
+          } else {
+            const userSystemId = systemUsers[0].systemId;
+            const allProperties = await storage.getProperties();
+            const systemPropertyIds = allProperties.filter((p: any) => p.systemId === userSystemId).map((p: any) => p.id);
+            
+            let allTenants = await storage.getTenants();
+            allTenants = allTenants.filter((t: any) => t.systemId === userSystemId);
+            const tenant = allTenants.find((t: any) => t.userId === userId);
+            
+            let allMaintenance = await storage.getMaintenanceRequests();
+            allMaintenance = allMaintenance.filter((m: any) => m.propertyId && systemPropertyIds.includes(m.propertyId));
+            const myMaintenance = tenant ? allMaintenance.filter((m: any) => m.tenantId === tenant.id || (m.unitId && tenant.unit)) : [];
+            
+            let myAnnouncements = await storage.getAnnouncements();
+            myAnnouncements = myAnnouncements.filter((a: any) => 
+              (a.targetType === 'all' && (a as any).systemId === userSystemId) || 
+              (a.targetType === 'property' && a.targetId && systemPropertyIds.includes(a.targetId))
+            );
+            const activeAnnouncements = myAnnouncements.filter((a: any) => a.status === "Active");
           
-          dataContext = `
+            dataContext = `
 CURRENT USER: ${userName} (Tenant)
 Note: You can only see your own information. Other users' data is not accessible.
 
@@ -810,14 +923,27 @@ ${myMaintenance.slice(0, 5).map((m: any) => `- ${m.title}: ${m.status}, ${m.prio
 
 ANNOUNCEMENTS FOR YOU:
 ${activeAnnouncements.slice(0, 5).map((a: any) => `- ${a.title}`).join("\n") || "No announcements"}`;
+          }
 
         } else if (userRole === "vendor") {
-          const allVendors = await storage.getVendors();
-          const vendor = allVendors.find((v: any) => v.userId === userId);
-          const allMaintenance = await storage.getMaintenanceRequests();
-          const assignedToMe = vendor ? allMaintenance.filter((m: any) => m.vendorId === vendor.id) : [];
+          // Get user's system for scoping - fail closed if no system assigned
+          const systemUsers = await storage.getSystemUsersByUser(userId);
+          if (systemUsers.length === 0) {
+            dataContext = `CURRENT USER: ${userName} (Vendor)\nNo system access configured. Please contact your administrator.`;
+          } else {
+            const userSystemId = systemUsers[0].systemId;
+            const allProperties = await storage.getProperties();
+            const systemPropertyIds = allProperties.filter((p: any) => p.systemId === userSystemId).map((p: any) => p.id);
           
-          dataContext = `
+            let allVendors = await storage.getVendors();
+            allVendors = allVendors.filter((v: any) => v.systemId === userSystemId);
+            const vendor = allVendors.find((v: any) => v.userId === userId);
+            
+            let allMaintenance = await storage.getMaintenanceRequests();
+            allMaintenance = allMaintenance.filter((m: any) => m.propertyId && systemPropertyIds.includes(m.propertyId));
+            const assignedToMe = vendor ? allMaintenance.filter((m: any) => m.vendorId === vendor.id) : [];
+            
+            dataContext = `
 CURRENT USER: ${userName} (Vendor)
 Note: You can only see work orders assigned to you. Other data is not accessible.
 
@@ -830,21 +956,38 @@ ${vendor ? `- Company: ${vendor.companyName}
 
 YOUR ASSIGNED WORK ORDERS (${assignedToMe.length} total):
 ${assignedToMe.map((m: any) => `- ${m.title} (ID:${m.id}): ${m.status}, ${m.priority} priority`).join("\n") || "No work orders assigned"}`;
+          }
 
         } else if (userRole === "owner") {
-          const allProperties = await storage.getProperties();
-          const myProperties = allProperties.filter((p: any) => p.ownerId === userId);
-          const propertyIds = myProperties.map((p: any) => p.id);
-          const allUnits = await storage.getUnits();
-          const myUnits = allUnits.filter((u: any) => propertyIds.includes(u.propertyId));
-          const allMaintenance = await storage.getMaintenanceRequests();
-          const myMaintenance = allMaintenance.filter((m: any) => propertyIds.includes(m.propertyId));
-          const allPayments = await storage.getPayments();
-          const myPayments = allPayments.filter((p: any) => propertyIds.includes(p.propertyId));
-          const allExpenses = await storage.getExpenses();
-          const myExpenses = allExpenses.filter((e: any) => propertyIds.includes(e.propertyId));
-          
-          dataContext = `
+          // Get user's system for scoping - fail closed if no system assigned
+          const systemUsers = await storage.getSystemUsersByUser(userId);
+          if (systemUsers.length === 0) {
+            dataContext = `CURRENT USER: ${userName} (Property Owner)\nNo system access configured. Please contact your administrator.`;
+          } else {
+            const userSystemId = systemUsers[0].systemId;
+            
+            let allProperties = await storage.getProperties();
+            allProperties = allProperties.filter((p: any) => p.systemId === userSystemId);
+            const myProperties = allProperties.filter((p: any) => p.ownerId === userId);
+            const propertyIds = myProperties.map((p: any) => p.id);
+            
+            let allUnits = await storage.getUnits();
+            allUnits = allUnits.filter((u: any) => propertyIds.includes(u.propertyId));
+            const myUnits = allUnits;
+            
+            let allMaintenance = await storage.getMaintenanceRequests();
+            allMaintenance = allMaintenance.filter((m: any) => m.propertyId && propertyIds.includes(m.propertyId));
+            const myMaintenance = allMaintenance;
+            
+            let allPayments = await storage.getPayments();
+            allPayments = allPayments.filter((p: any) => p.propertyId && propertyIds.includes(p.propertyId));
+            const myPayments = allPayments;
+            
+            let allExpenses = await storage.getExpenses();
+            allExpenses = allExpenses.filter((e: any) => e.propertyId && propertyIds.includes(e.propertyId));
+            const myExpenses = allExpenses;
+            
+            dataContext = `
 CURRENT USER: ${userName} (Property Owner)
 Note: You can only see data for properties you own. Other properties are not accessible.
 
@@ -862,6 +1005,7 @@ ${myMaintenance.slice(0, 10).map((m: any) => `- ${m.title}: ${m.status}, ${m.pri
 FINANCIAL SUMMARY:
 - Payments received: ${myPayments.length}
 - Expenses recorded: ${myExpenses.length}`;
+          }
         }
       } catch (err) {
         console.error("Error fetching data context:", err);
