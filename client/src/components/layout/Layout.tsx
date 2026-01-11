@@ -192,6 +192,23 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (sidebarMinimized) return;
+    
+    const activeGroup = navItems.find(group => 
+      group.items.some(item => location === item.href)
+    );
+    
+    if (activeGroup) {
+      const newCollapsedState: Record<string, boolean> = {};
+      navItems.forEach(group => {
+        newCollapsedState[group.title] = group.title !== activeGroup.title;
+      });
+      setCollapsedGroups(newCollapsedState);
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(newCollapsedState));
+    }
+  }, [location, sidebarMinimized]);
+
+  useEffect(() => {
     const viewport = scrollRef.current?.querySelector('[data-radix-scroll-area-viewport]') as HTMLElement | null;
     if (!viewport) return;
 
@@ -226,7 +243,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <img 
                   src={logoIcon} 
                   alt="Managator" 
-                  className="h-8 w-8 hover:opacity-80 transition-opacity" 
+                  className="h-[27px] w-[27px] hover:opacity-80 transition-opacity" 
                 />
               ) : (
                 <img 
