@@ -1044,6 +1044,32 @@ Be concise, professional, and helpful. Reference the actual data above when answ
     }
   });
 
+  app.get("/api/tenants/:id/profile", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const tenant = await storage.getTenant(id);
+      if (!tenant) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+
+      const maintenanceRequests = await db.select().from(maintenanceRequestsTable).where(eq(maintenanceRequestsTable.requestedById, tenant.userId || 0));
+      const complaints = await storage.getComplaintsByTenant(id);
+      const violations = await storage.getViolations();
+      const tenantViolations = violations.filter(v => v.tenantId === id);
+
+      res.json({
+        ...tenant,
+        maintenanceCount: maintenanceRequests.length,
+        complaintCount: complaints.length,
+        violationCount: tenantViolations.length,
+        paymentCount: 0
+      });
+    } catch (error) {
+      console.error("Failed to fetch tenant profile:", error);
+      res.status(500).json({ error: "Failed to fetch tenant profile" });
+    }
+  });
+
   app.post("/api/tenants", requireRole("manager", "superadmin"), async (req, res) => {
     try {
       const validatedData = insertTenantSchema.parse(req.body);
