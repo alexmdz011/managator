@@ -10,7 +10,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useParams } from "wouter";
 import { Search, Building2, DoorOpen, MapPin, DollarSign, Maximize2, ArrowRight, Home } from "lucide-react";
 
 interface AvailableUnit {
@@ -43,16 +43,19 @@ export default function PublicTenantApplications() {
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   
-  const systemId = new URLSearchParams(window.location.search).get('system') || '1';
+  const { slug } = useParams<{ slug: string }>();
 
   useEffect(() => {
     const fetchUnits = async () => {
+      if (!slug) return;
+      
       try {
-        const params = new URLSearchParams({ systemId });
+        const params = new URLSearchParams();
         if (typeFilter !== 'all') params.append('type', typeFilter);
         if (searchQuery) params.append('search', searchQuery);
         
-        const res = await fetch(`/api/public/available-units?${params}`);
+        const queryString = params.toString();
+        const res = await fetch(`/api/public/available-units/${slug}${queryString ? `?${queryString}` : ''}`);
         if (!res.ok) {
           throw new Error('Failed to load available units');
         }
@@ -68,7 +71,7 @@ export default function PublicTenantApplications() {
     };
 
     fetchUnits();
-  }, [systemId, typeFilter, searchQuery]);
+  }, [slug, typeFilter, searchQuery]);
 
   const getFormForUnit = (unit: AvailableUnit): ApplicationForm | undefined => {
     const specificForm = forms.find(f => f.propertyId === unit.propertyId);

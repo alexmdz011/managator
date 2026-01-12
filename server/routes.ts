@@ -2836,23 +2836,21 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
   });
 
   // Public Available Units Portal (No auth required)
-  app.get("/api/public/available-units", async (req, res) => {
+  app.get("/api/public/available-units/:slug", async (req, res) => {
     try {
-      const { systemId, type, search } = req.query;
+      const { slug } = req.params;
+      const { type, search } = req.query;
       
-      if (!systemId) {
-        return res.status(400).json({ error: "System ID is required" });
+      if (!slug) {
+        return res.status(400).json({ error: "Organization slug is required" });
       }
       
-      const parsedSystemId = parseInt(systemId as string);
-      if (isNaN(parsedSystemId)) {
-        return res.status(400).json({ error: "Invalid system ID" });
-      }
-      
-      const system = await storage.getSystem(parsedSystemId);
+      const system = await storage.getSystemBySlug(slug);
       if (!system) {
-        return res.status(404).json({ error: "System not found" });
+        return res.status(404).json({ error: "Organization not found" });
       }
+      
+      const parsedSystemId = system.id;
       
       const allProperties = await storage.getProperties();
       const systemProperties = allProperties.filter(p => p.systemId === parsedSystemId);

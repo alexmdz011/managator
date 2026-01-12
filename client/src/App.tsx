@@ -139,7 +139,7 @@ function Router() {
       <Route path="/waitlist" component={Waitlist} />
       <Route path="/api-docs" component={ApiDocs} />
       <Route path="/apply/:shareToken" component={PublicApplicationForm} />
-      <Route path="/browse-units" component={PublicTenantApplications} />
+      <Route path="/browse-units/:slug" component={PublicTenantApplications} />
       <Route path="/book" component={PublicBooking} />
       <Route path="/sign/:token" component={PublicSignAgreement} />
       <Route path="/invite/:token" component={AcceptInvite} />
