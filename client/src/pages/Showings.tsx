@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { 
   Select,
   SelectContent,
@@ -12,9 +13,9 @@ import {
   SelectValue, 
 } from "@/components/ui/select";
 import { 
-  Search, ArrowLeft, MoreHorizontal, Trash2, Eye, Calendar, Clock, User, Phone, Mail, Video, MapPin, Edit2, Copy, Link
+  Search, ArrowLeft, MoreHorizontal, Trash2, Eye, Calendar, Clock, User, Phone, Mail, Video, MapPin, Edit2, Copy, Link, Plus, Save, Settings
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -42,14 +43,32 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import type { Showing, Property, Unit, User as UserType } from "@shared/schema";
+import type { Showing, Property, Unit, User as UserType, ManagerAvailability, ManagerBlackoutDate } from "@shared/schema";
 
 type ViewMode = 'list' | 'detail';
 
 const STATUS_OPTIONS = ['New', 'Scheduled', 'Completed', 'No-Show', 'Cancelled'];
 const SHOWING_TYPES = ['in-person', 'virtual'];
 
+const DAYS_OF_WEEK = [
+  { value: 0, label: 'Sunday' },
+  { value: 1, label: 'Monday' },
+  { value: 2, label: 'Tuesday' },
+  { value: 3, label: 'Wednesday' },
+  { value: 4, label: 'Thursday' },
+  { value: 5, label: 'Friday' },
+  { value: 6, label: 'Saturday' },
+];
+
+interface ScheduleItem {
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  isActive: boolean;
+}
+
 export default function Showings() {
+  const [mainTab, setMainTab] = useState<'showings' | 'availability'>('showings');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [selectedShowing, setSelectedShowing] = useState<Showing | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -65,6 +84,20 @@ export default function Showings() {
     scheduledTime: "",
     internalNotes: ""
   });
+
+  const [schedules, setSchedules] = useState<ScheduleItem[]>(() => 
+    DAYS_OF_WEEK.map(day => ({
+      dayOfWeek: day.value,
+      startTime: '09:00',
+      endTime: '17:00',
+      isActive: day.value >= 1 && day.value <= 5
+    }))
+  );
+  const [hasAvailabilityChanges, setHasAvailabilityChanges] = useState(false);
+  const [blackoutDialogOpen, setBlackoutDialogOpen] = useState(false);
+  const [newBlackoutDate, setNewBlackoutDate] = useState("");
+  const [newBlackoutReason, setNewBlackoutReason] = useState("");
+  const [availabilityInitialized, setAvailabilityInitialized] = useState(false);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -105,6 +138,114 @@ export default function Showings() {
       return users.filter((u: UserType) => u.role === 'manager' || u.role === 'superadmin');
     }
   });
+
+  const { data: availability = [], isLoading: availabilityLoading } = useQuery<ManagerAvailability[]>({
+    queryKey: ['/api/availability'],
+    queryFn: async () => {
+      const res = await fetch('/api/availability', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch availability');
+      return res.json();
+    }
+  });
+
+  const { data: blackoutDates = [], isLoading: blackoutLoading } = useQuery<ManagerBlackoutDate[]>({
+    queryKey: ['/api/blackout-dates'],
+    queryFn: async () => {
+      const res = await fetch('/api/blackout-dates', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch blackout dates');
+      return res.json();
+    }
+  });
+
+  useEffect(() => {
+    if (!availabilityLoading && !availabilityInitialized) {
+      if (availability.length > 0) {
+        setSchedules(availability.map(a => ({
+          dayOfWeek: a.dayOfWeek,
+          startTime: a.startTime,
+          endTime: a.endTime,
+          isActive: a.isActive
+        })));
+      }
+      setAvailabilityInitialized(true);
+    }
+  }, [availability, availabilityLoading, availabilityInitialized]);
+
+  const saveAvailabilityMutation = useMutation({
+    mutationFn: async (scheduleData: ScheduleItem[]) => {
+      const res = await fetch('/api/availability', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ schedules: scheduleData }),
+      });
+      if (!res.ok) throw new Error('Failed to save availability');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/availability'] });
+      toast({ title: "Availability saved" });
+      setHasAvailabilityChanges(false);
+    },
+    onError: () => toast({ title: "Failed to save availability", variant: "destructive" })
+  });
+
+  const addBlackoutMutation = useMutation({
+    mutationFn: async (data: { date: string; reason: string }) => {
+      const res = await fetch('/api/blackout-dates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to add blackout date');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/blackout-dates'] });
+      toast({ title: "Blackout date added" });
+      setBlackoutDialogOpen(false);
+      setNewBlackoutDate("");
+      setNewBlackoutReason("");
+    },
+    onError: () => toast({ title: "Failed to add blackout date", variant: "destructive" })
+  });
+
+  const deleteBlackoutMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/blackout-dates/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to delete blackout date');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/blackout-dates'] });
+      toast({ title: "Blackout date removed" });
+    },
+    onError: () => toast({ title: "Failed to remove blackout date", variant: "destructive" })
+  });
+
+  const updateSchedule = (index: number, updates: Partial<ScheduleItem>) => {
+    setSchedules(prev => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], ...updates };
+      return updated;
+    });
+    setHasAvailabilityChanges(true);
+  };
+
+  const handleSaveAvailability = () => {
+    saveAvailabilityMutation.mutate(schedules);
+  };
+
+  const handleAddBlackout = () => {
+    if (!newBlackoutDate) {
+      toast({ title: "Please select a date", variant: "destructive" });
+      return;
+    }
+    addBlackoutMutation.mutate({ date: newBlackoutDate, reason: newBlackoutReason });
+  };
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: Partial<Showing> }) => {
@@ -492,168 +633,353 @@ export default function Showings() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-semibold">Showings</h1>
-            <p className="text-sm text-muted-foreground">Manage property showings and tours</p>
+            <p className="text-sm text-muted-foreground">Manage property showings, tours, and availability</p>
           </div>
-          <Button onClick={copyBookingLink} variant="outline" data-testid="button-copy-link">
-            <Link className="h-4 w-4 mr-2" />
-            Copy Booking Link
-          </Button>
+          <div className="flex gap-2">
+            <Button onClick={copyBookingLink} variant="outline" data-testid="button-copy-link">
+              <Link className="h-4 w-4 mr-2" />
+              Copy Booking Link
+            </Button>
+            {mainTab === 'availability' && hasAvailabilityChanges && (
+              <Button onClick={handleSaveAvailability} data-testid="button-save-availability">
+                <Save className="h-4 w-4 mr-2" />
+                Save Changes
+              </Button>
+            )}
+          </div>
         </div>
 
-        <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+        <Tabs value={mainTab} onValueChange={(v) => setMainTab(v as 'showings' | 'availability')}>
           <TabsList>
-            <TabsTrigger value="all" data-testid="tab-all">
-              All ({statusCounts.all})
+            <TabsTrigger value="showings" data-testid="main-tab-showings">
+              <Calendar className="h-4 w-4 mr-2" />
+              Showings
             </TabsTrigger>
-            <TabsTrigger value="New" data-testid="tab-new">
-              New ({statusCounts.New})
-            </TabsTrigger>
-            <TabsTrigger value="Scheduled" data-testid="tab-scheduled">
-              Scheduled ({statusCounts.Scheduled})
-            </TabsTrigger>
-            <TabsTrigger value="Completed" data-testid="tab-completed">
-              Completed ({statusCounts.Completed})
-            </TabsTrigger>
-            <TabsTrigger value="No-Show" data-testid="tab-noshow">
-              No-Show ({statusCounts['No-Show']})
-            </TabsTrigger>
-            <TabsTrigger value="Cancelled" data-testid="tab-cancelled">
-              Cancelled ({statusCounts.Cancelled})
+            <TabsTrigger value="availability" data-testid="main-tab-availability">
+              <Settings className="h-4 w-4 mr-2" />
+              Availability
             </TabsTrigger>
           </TabsList>
-        </Tabs>
+          
+          <TabsContent value="showings" className="mt-6 space-y-6">
+            <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+              <TabsList>
+                <TabsTrigger value="all" data-testid="tab-all">
+                  All ({statusCounts.all})
+                </TabsTrigger>
+                <TabsTrigger value="New" data-testid="tab-new">
+                  New ({statusCounts.New})
+                </TabsTrigger>
+                <TabsTrigger value="Scheduled" data-testid="tab-scheduled">
+                  Scheduled ({statusCounts.Scheduled})
+                </TabsTrigger>
+                <TabsTrigger value="Completed" data-testid="tab-completed">
+                  Completed ({statusCounts.Completed})
+                </TabsTrigger>
+                <TabsTrigger value="No-Show" data-testid="tab-noshow">
+                  No-Show ({statusCounts['No-Show']})
+                </TabsTrigger>
+                <TabsTrigger value="Cancelled" data-testid="tab-cancelled">
+                  Cancelled ({statusCounts.Cancelled})
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
 
-        <Card className="glass-card">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4 mb-6">
-              <div className="relative flex-1 max-w-sm">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search by name or email..."
-                  className="pl-9"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  data-testid="input-search"
-                />
-              </div>
-              <Select value={propertyFilter} onValueChange={setPropertyFilter}>
-                <SelectTrigger className="w-[180px]" data-testid="filter-property">
-                  <SelectValue placeholder="All Properties" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Properties</SelectItem>
-                  {properties.map(property => (
-                    <SelectItem key={property.id} value={property.id.toString()}>
-                      {property.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger className="w-[140px]" data-testid="filter-type">
-                  <SelectValue placeholder="All Types" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
-                  <SelectItem value="in-person">In-Person</SelectItem>
-                  <SelectItem value="virtual">Virtual</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <Card className="glass-card">
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="relative flex-1 max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by name or email..."
+                      className="pl-9"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      data-testid="input-search"
+                    />
+                  </div>
+                  <Select value={propertyFilter} onValueChange={setPropertyFilter}>
+                    <SelectTrigger className="w-[180px]" data-testid="filter-property">
+                      <SelectValue placeholder="All Properties" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Properties</SelectItem>
+                      {properties.map(property => (
+                        <SelectItem key={property.id} value={property.id.toString()}>
+                          {property.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={typeFilter} onValueChange={setTypeFilter}>
+                    <SelectTrigger className="w-[140px]" data-testid="filter-type">
+                      <SelectValue placeholder="All Types" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Types</SelectItem>
+                      <SelectItem value="in-person">In-Person</SelectItem>
+                      <SelectItem value="virtual">Virtual</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
 
-            {isLoading ? (
+                {isLoading ? (
+                  <div className="text-center py-8 text-muted-foreground">Loading...</div>
+                ) : filteredShowings.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Calendar className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                    <p className="text-muted-foreground">No showings found</p>
+                    <Button onClick={copyBookingLink} variant="outline" className="mt-4">
+                      Share Booking Link
+                    </Button>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Prospect</TableHead>
+                        <TableHead>Property</TableHead>
+                        <TableHead>Unit</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Date & Time</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="w-[100px]">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredShowings.map((showing) => (
+                        <TableRow key={showing.id} data-testid={`showing-row-${showing.id}`}>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium">{showing.prospectName}</p>
+                              <p className="text-sm text-muted-foreground">{showing.prospectEmail}</p>
+                            </div>
+                          </TableCell>
+                          <TableCell>{getPropertyName(showing.propertyId)}</TableCell>
+                          <TableCell>{getUnitName(showing.unitId)}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1">
+                              {showing.showingType === 'virtual' ? (
+                                <Video className="h-4 w-4" />
+                              ) : (
+                                <User className="h-4 w-4" />
+                              )}
+                              <span className="capitalize">{showing.showingType}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {showing.scheduledDate ? (
+                              <div>
+                                <p>{showing.scheduledDate}</p>
+                                <p className="text-sm text-muted-foreground">{showing.scheduledTime}</p>
+                              </div>
+                            ) : (
+                              '-'
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={getStatusBadgeVariant(showing.status)}>
+                              {showing.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" data-testid={`button-actions-${showing.id}`}>
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => handleViewDetail(showing.id)}>
+                                  <Eye className="h-4 w-4 mr-2" />
+                                  View Details
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  className="text-destructive"
+                                  onClick={() => {
+                                    setShowingToDelete(showing.id);
+                                    setDeleteDialogOpen(true);
+                                  }}
+                                >
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="availability" className="mt-6">
+            {availabilityLoading || blackoutLoading ? (
               <div className="text-center py-8 text-muted-foreground">Loading...</div>
-            ) : filteredShowings.length === 0 ? (
-              <div className="text-center py-8">
-                <Calendar className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">No showings found</p>
-                <Button onClick={copyBookingLink} variant="outline" className="mt-4">
-                  Share Booking Link
-                </Button>
-              </div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Prospect</TableHead>
-                    <TableHead>Property</TableHead>
-                    <TableHead>Unit</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Date & Time</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="w-[100px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredShowings.map((showing) => (
-                    <TableRow key={showing.id} data-testid={`showing-row-${showing.id}`}>
-                      <TableCell>
-                        <div>
-                          <p className="font-medium">{showing.prospectName}</p>
-                          <p className="text-sm text-muted-foreground">{showing.prospectEmail}</p>
+              <div className="grid gap-6 lg:grid-cols-[1fr,400px]">
+                <Card className="glass-card">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Clock className="h-5 w-5" />
+                      Weekly Schedule
+                    </CardTitle>
+                    <CardDescription>Set your available hours for each day of the week</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {schedules.map((schedule, index) => (
+                      <div 
+                        key={schedule.dayOfWeek} 
+                        className={`flex items-center gap-4 p-4 rounded-lg border ${schedule.isActive ? 'bg-card' : 'bg-muted/30'}`}
+                        data-testid={`schedule-${schedule.dayOfWeek}`}
+                      >
+                        <div className="w-28">
+                          <p className="font-medium">{DAYS_OF_WEEK[schedule.dayOfWeek].label}</p>
                         </div>
-                      </TableCell>
-                      <TableCell>{getPropertyName(showing.propertyId)}</TableCell>
-                      <TableCell>{getUnitName(showing.unitId)}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          {showing.showingType === 'virtual' ? (
-                            <Video className="h-4 w-4" />
-                          ) : (
-                            <User className="h-4 w-4" />
-                          )}
-                          <span className="capitalize">{showing.showingType}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {showing.scheduledDate ? (
-                          <div>
-                            <p>{showing.scheduledDate}</p>
-                            <p className="text-sm text-muted-foreground">{showing.scheduledTime}</p>
+                        <Switch
+                          checked={schedule.isActive}
+                          onCheckedChange={(checked) => updateSchedule(index, { isActive: checked })}
+                          data-testid={`switch-${schedule.dayOfWeek}`}
+                        />
+                        {schedule.isActive && (
+                          <div className="flex items-center gap-2 flex-1">
+                            <Input
+                              type="time"
+                              value={schedule.startTime}
+                              onChange={(e) => updateSchedule(index, { startTime: e.target.value })}
+                              className="w-32"
+                              data-testid={`start-${schedule.dayOfWeek}`}
+                            />
+                            <span className="text-muted-foreground">to</span>
+                            <Input
+                              type="time"
+                              value={schedule.endTime}
+                              onChange={(e) => updateSchedule(index, { endTime: e.target.value })}
+                              className="w-32"
+                              data-testid={`end-${schedule.dayOfWeek}`}
+                            />
                           </div>
-                        ) : (
-                          '-'
                         )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={getStatusBadgeVariant(showing.status)}>
-                          {showing.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" data-testid={`button-actions-${showing.id}`}>
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => handleViewDetail(showing.id)}>
-                              <Eye className="h-4 w-4 mr-2" />
-                              View Details
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-destructive"
-                              onClick={() => {
-                                setShowingToDelete(showing.id);
-                                setDeleteDialogOpen(true);
-                              }}
+                        {!schedule.isActive && (
+                          <p className="text-muted-foreground text-sm">Unavailable</p>
+                        )}
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+
+                <Card className="glass-card">
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="flex items-center gap-2">
+                          <Calendar className="h-5 w-5" />
+                          Blackout Dates
+                        </CardTitle>
+                        <CardDescription>Dates you're unavailable for showings</CardDescription>
+                      </div>
+                      <Button size="sm" onClick={() => setBlackoutDialogOpen(true)} data-testid="button-add-blackout">
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {blackoutDates.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Calendar className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                        <p className="text-sm text-muted-foreground">No blackout dates set</p>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="mt-2"
+                          onClick={() => setBlackoutDialogOpen(true)}
+                        >
+                          Add Blackout Date
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {blackoutDates
+                          .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+                          .map((blackout) => (
+                            <div 
+                              key={blackout.id} 
+                              className="flex items-center justify-between p-3 rounded-lg border"
+                              data-testid={`blackout-${blackout.id}`}
                             >
-                              <Trash2 className="h-4 w-4 mr-2" />
-                              Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                              <div>
+                                <p className="font-medium">
+                                  {new Date(blackout.date + 'T12:00:00').toLocaleDateString('en-US', { 
+                                    weekday: 'short', 
+                                    month: 'short', 
+                                    day: 'numeric',
+                                    year: 'numeric'
+                                  })}
+                                </p>
+                                {blackout.reason && (
+                                  <p className="text-sm text-muted-foreground">{blackout.reason}</p>
+                                )}
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-destructive hover:text-destructive"
+                                onClick={() => deleteBlackoutMutation.mutate(blackout.id)}
+                                data-testid={`button-delete-${blackout.id}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
             )}
-          </CardContent>
-        </Card>
+          </TabsContent>
+        </Tabs>
       </div>
+
+      <Dialog open={blackoutDialogOpen} onOpenChange={setBlackoutDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Blackout Date</DialogTitle>
+            <DialogDescription>
+              Add a date when you're unavailable for showings.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Date</Label>
+              <Input
+                type="date"
+                value={newBlackoutDate}
+                onChange={(e) => setNewBlackoutDate(e.target.value)}
+                min={new Date().toISOString().split('T')[0]}
+                data-testid="input-blackout-date"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Reason (optional)</Label>
+              <Input
+                value={newBlackoutReason}
+                onChange={(e) => setNewBlackoutReason(e.target.value)}
+                placeholder="e.g. Vacation, Personal day"
+                data-testid="input-blackout-reason"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBlackoutDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleAddBlackout} data-testid="button-confirm-blackout">Add Date</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>

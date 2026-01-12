@@ -95,7 +95,6 @@ const navItems = [
     items: [
       { title: "Applications", href: "/manager/applications", icon: FileText, module: "applications" },
       { title: "Showings", href: "/manager/showings", icon: Calendar, module: "showings" },
-      { title: "Availability", href: "/manager/availability", icon: Settings, module: "showings" },
       { title: "Leases", href: "/manager/leases", icon: Key, module: "leases" },
       { title: "Terminations", href: "/manager/terminations", icon: FileX, module: "terminations" },
       { title: "Rent Roll", href: "/manager/rent-roll", icon: ScrollText, module: "leases" },

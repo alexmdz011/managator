@@ -33,9 +33,9 @@ import Complaints from "@/pages/Complaints";
 import ApplicationForms from "@/pages/ApplicationForms";
 import Applications from "@/pages/Applications";
 import PublicApplicationForm from "@/pages/PublicApplicationForm";
+import PublicTenantApplications from "@/pages/PublicTenantApplications";
 import Notifications from "@/pages/Notifications";
 import Showings from "@/pages/Showings";
-import AvailabilitySettings from "@/pages/AvailabilitySettings";
 import PublicBooking from "@/pages/PublicBooking";
 import AcceptInvite from "@/pages/AcceptInvite";
 import PublicSignAgreement from "@/pages/PublicSignAgreement";
@@ -139,6 +139,7 @@ function Router() {
       <Route path="/waitlist" component={Waitlist} />
       <Route path="/api-docs" component={ApiDocs} />
       <Route path="/apply/:shareToken" component={PublicApplicationForm} />
+      <Route path="/browse-units" component={PublicTenantApplications} />
       <Route path="/book" component={PublicBooking} />
       <Route path="/sign/:token" component={PublicSignAgreement} />
       <Route path="/invite/:token" component={AcceptInvite} />
@@ -257,11 +258,6 @@ function Router() {
       <Route path="/manager/showings">
         <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
           <Showings />
-        </ProtectedRoute>
-      </Route>
-      <Route path="/manager/availability">
-        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
-          <AvailabilitySettings />
         </ProtectedRoute>
       </Route>
       <Route path="/manager/leases">
