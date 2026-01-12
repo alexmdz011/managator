@@ -2710,6 +2710,61 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
     }
   });
 
+  // Portal Settings
+  app.get("/api/portal-settings", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const userId = req.session.userId;
+      const systemUsers = await storage.getSystemUsersByUser(userId!);
+      
+      if (systemUsers.length === 0) {
+        return res.status(404).json({ error: "No system found for user" });
+      }
+      
+      const system = await storage.getSystem(systemUsers[0].systemId);
+      if (!system) {
+        return res.status(404).json({ error: "System not found" });
+      }
+      
+      res.json({
+        slug: system.slug,
+        portalTitle: system.portalTitle,
+        portalTagline: system.portalTagline,
+        portalPrimaryColor: system.portalPrimaryColor,
+        portalAccentColor: system.portalAccentColor,
+        portalLogoUrl: system.portalLogoUrl,
+      });
+    } catch (error) {
+      console.error("Error fetching portal settings:", error);
+      res.status(500).json({ error: "Failed to fetch portal settings" });
+    }
+  });
+
+  app.patch("/api/portal-settings", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const userId = req.session.userId;
+      const systemUsers = await storage.getSystemUsersByUser(userId!);
+      
+      if (systemUsers.length === 0) {
+        return res.status(404).json({ error: "No system found for user" });
+      }
+      
+      const { portalTitle, portalTagline, portalPrimaryColor, portalAccentColor, portalLogoUrl } = req.body;
+      
+      const updated = await storage.updateSystem(systemUsers[0].systemId, {
+        portalTitle,
+        portalTagline,
+        portalPrimaryColor,
+        portalAccentColor,
+        portalLogoUrl,
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating portal settings:", error);
+      res.status(500).json({ error: "Failed to update portal settings" });
+    }
+  });
+
   // Applications
   app.get("/api/applications", requireRole("manager", "superadmin"), async (req, res) => {
     try {
@@ -2836,7 +2891,7 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
   });
 
   // Public Available Units Portal (No auth required)
-  app.get("/api/public/available-units/:slug", async (req, res) => {
+  app.get("/api/public/:slug/units", async (req, res) => {
     try {
       const { slug } = req.params;
       const { type, search } = req.query;
@@ -2906,7 +2961,14 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
       res.json({ 
         units: unitsWithDetails,
         forms: formsWithTokens,
-        unitTypes: [...new Set(systemUnits.filter(u => u.type).map(u => u.type))]
+        unitTypes: [...new Set(systemUnits.filter(u => u.type).map(u => u.type))],
+        branding: {
+          title: system.portalTitle || system.organizationName || system.name,
+          tagline: system.portalTagline || 'Find your perfect home',
+          primaryColor: system.portalPrimaryColor || null,
+          accentColor: system.portalAccentColor || null,
+          logoUrl: system.portalLogoUrl || null,
+        }
       });
     } catch (error) {
       console.error("Error fetching available units:", error);

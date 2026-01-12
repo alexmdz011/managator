@@ -14,9 +14,9 @@ import {
 } from "@/components/ui/select";
 import { 
   Search, ArrowLeft, MoreHorizontal, Trash2, Eye, CheckCircle2, XCircle, Archive, UserPlus, Clock, 
-  Plus, Save, Edit2, FileText, Copy, ChevronUp, ChevronDown, X, Sparkles, Loader2
+  Plus, Save, Edit2, FileText, Copy, ChevronUp, ChevronDown, X, Sparkles, Loader2, ExternalLink, Settings, Palette
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -92,7 +92,7 @@ const defaultFields: FormField[] = [
 ];
 
 export default function Applications() {
-  const [mainTab, setMainTab] = useState<'submissions' | 'forms'>('submissions');
+  const [mainTab, setMainTab] = useState<'submissions' | 'forms' | 'portal-settings'>('submissions');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [selectedApplication, setSelectedApplication] = useState<ApplicationWithLog | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -114,6 +114,15 @@ export default function Applications() {
   const [editingFieldIndex, setEditingFieldIndex] = useState<number | null>(null);
   const [fieldForm, setFieldForm] = useState<FormField>({ label: "", fieldType: "text", isRequired: false, options: [], sortOrder: 0 });
   const [optionInput, setOptionInput] = useState("");
+
+  const [portalSettings, setPortalSettings] = useState({
+    portalTitle: "",
+    portalTagline: "",
+    portalPrimaryColor: "#3B82F6",
+    portalAccentColor: "#10B981",
+    portalLogoUrl: "",
+    slug: "",
+  });
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -152,6 +161,53 @@ export default function Applications() {
       if (!res.ok) throw new Error('Failed to fetch forms');
       return res.json();
     }
+  });
+
+  const { data: portalSettingsData, isLoading: portalSettingsLoading, refetch: refetchPortalSettings } = useQuery({
+    queryKey: ['/api/portal-settings'],
+    queryFn: async () => {
+      const res = await fetch('/api/portal-settings', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch portal settings');
+      return res.json();
+    },
+    enabled: mainTab === 'portal-settings',
+  });
+
+  useEffect(() => {
+    if (portalSettingsData) {
+      setPortalSettings({
+        portalTitle: portalSettingsData.portalTitle || "",
+        portalTagline: portalSettingsData.portalTagline || "",
+        portalPrimaryColor: portalSettingsData.portalPrimaryColor || "#3B82F6",
+        portalAccentColor: portalSettingsData.portalAccentColor || "#10B981",
+        portalLogoUrl: portalSettingsData.portalLogoUrl || "",
+        slug: portalSettingsData.slug || "",
+      });
+    }
+  }, [portalSettingsData]);
+
+  const savePortalSettingsMutation = useMutation({
+    mutationFn: async (settings: typeof portalSettings) => {
+      const res = await fetch('/api/portal-settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          portalTitle: settings.portalTitle,
+          portalTagline: settings.portalTagline,
+          portalPrimaryColor: settings.portalPrimaryColor,
+          portalAccentColor: settings.portalAccentColor,
+          portalLogoUrl: settings.portalLogoUrl,
+        }),
+      });
+      if (!res.ok) throw new Error('Failed to save portal settings');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/portal-settings'] });
+      toast({ title: "Portal settings saved" });
+    },
+    onError: () => toast({ title: "Failed to save portal settings", variant: "destructive" })
   });
 
   const updateStatusMutation = useMutation({
@@ -1041,13 +1097,17 @@ export default function Applications() {
           </div>
         </div>
 
-        <Tabs value={mainTab} onValueChange={(v) => setMainTab(v as 'submissions' | 'forms')}>
+        <Tabs value={mainTab} onValueChange={(v) => setMainTab(v as 'submissions' | 'forms' | 'portal-settings')}>
           <TabsList>
             <TabsTrigger value="submissions" data-testid="tab-submissions">
               Submissions
             </TabsTrigger>
             <TabsTrigger value="forms" data-testid="tab-forms">
               Forms
+            </TabsTrigger>
+            <TabsTrigger value="portal-settings" data-testid="tab-portal-settings">
+              <Palette className="h-4 w-4 mr-2" />
+              Portal Settings
             </TabsTrigger>
           </TabsList>
 
@@ -1278,6 +1338,152 @@ export default function Applications() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="portal-settings" className="space-y-6 mt-6">
+            {portalSettingsLoading ? (
+              <div className="text-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                <p className="text-muted-foreground mt-2">Loading portal settings...</p>
+              </div>
+            ) : (
+              <div className="grid gap-6 lg:grid-cols-[1fr,300px]">
+                <Card className="glass-card">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Palette className="h-5 w-5" />
+                      Portal Customization
+                    </CardTitle>
+                    <CardDescription>Customize how your public application portal looks</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="space-y-2">
+                      <Label htmlFor="portal-title">Portal Title</Label>
+                      <Input
+                        id="portal-title"
+                        placeholder="e.g. Apply for Housing"
+                        value={portalSettings.portalTitle}
+                        onChange={(e) => setPortalSettings({ ...portalSettings, portalTitle: e.target.value })}
+                        data-testid="input-portal-title"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="portal-tagline">Portal Tagline</Label>
+                      <Input
+                        id="portal-tagline"
+                        placeholder="e.g. Find your perfect home today"
+                        value={portalSettings.portalTagline}
+                        onChange={(e) => setPortalSettings({ ...portalSettings, portalTagline: e.target.value })}
+                        data-testid="input-portal-tagline"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="portal-primary-color">Primary Color</Label>
+                        <div className="flex gap-2">
+                          <input
+                            type="color"
+                            value={portalSettings.portalPrimaryColor}
+                            onChange={(e) => setPortalSettings({ ...portalSettings, portalPrimaryColor: e.target.value })}
+                            className="h-10 w-10 rounded border cursor-pointer"
+                            data-testid="input-primary-color-picker"
+                          />
+                          <Input
+                            id="portal-primary-color"
+                            value={portalSettings.portalPrimaryColor}
+                            onChange={(e) => setPortalSettings({ ...portalSettings, portalPrimaryColor: e.target.value })}
+                            placeholder="#3B82F6"
+                            data-testid="input-primary-color"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="portal-accent-color">Accent Color</Label>
+                        <div className="flex gap-2">
+                          <input
+                            type="color"
+                            value={portalSettings.portalAccentColor}
+                            onChange={(e) => setPortalSettings({ ...portalSettings, portalAccentColor: e.target.value })}
+                            className="h-10 w-10 rounded border cursor-pointer"
+                            data-testid="input-accent-color-picker"
+                          />
+                          <Input
+                            id="portal-accent-color"
+                            value={portalSettings.portalAccentColor}
+                            onChange={(e) => setPortalSettings({ ...portalSettings, portalAccentColor: e.target.value })}
+                            placeholder="#10B981"
+                            data-testid="input-accent-color"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="portal-logo-url">Portal Logo URL</Label>
+                      <Input
+                        id="portal-logo-url"
+                        placeholder="https://example.com/logo.png"
+                        value={portalSettings.portalLogoUrl}
+                        onChange={(e) => setPortalSettings({ ...portalSettings, portalLogoUrl: e.target.value })}
+                        data-testid="input-portal-logo-url"
+                      />
+                    </div>
+                    <div className="flex gap-3 pt-4">
+                      <Button
+                        onClick={() => savePortalSettingsMutation.mutate(portalSettings)}
+                        disabled={savePortalSettingsMutation.isPending}
+                        data-testid="button-save-portal-settings"
+                      >
+                        {savePortalSettingsMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                          <Save className="h-4 w-4 mr-2" />
+                        )}
+                        Save Settings
+                      </Button>
+                      {portalSettings.slug && (
+                        <Button
+                          variant="outline"
+                          onClick={() => window.open(`/${portalSettings.slug}/apply`, '_blank')}
+                          data-testid="button-preview-portal"
+                        >
+                          <ExternalLink className="h-4 w-4 mr-2" />
+                          Preview Public Portal
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card className="glass-card">
+                  <CardHeader>
+                    <CardTitle>Preview</CardTitle>
+                    <CardDescription>How your portal header will look</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div 
+                      className="rounded-lg p-4 text-white"
+                      style={{ backgroundColor: portalSettings.portalPrimaryColor || '#3B82F6' }}
+                    >
+                      {portalSettings.portalLogoUrl && (
+                        <img 
+                          src={portalSettings.portalLogoUrl} 
+                          alt="Logo" 
+                          className="h-10 w-auto mb-3"
+                          onError={(e) => (e.currentTarget.style.display = 'none')}
+                        />
+                      )}
+                      <h3 className="font-semibold text-lg">{portalSettings.portalTitle || "Portal Title"}</h3>
+                      <p className="text-sm opacity-80">{portalSettings.portalTagline || "Portal Tagline"}</p>
+                      <div 
+                        className="mt-3 inline-block px-3 py-1 rounded text-sm font-medium"
+                        style={{ backgroundColor: portalSettings.portalAccentColor || '#10B981' }}
+                      >
+                        Apply Now
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
           </TabsContent>
         </Tabs>
       </div>

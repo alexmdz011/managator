@@ -33,11 +33,20 @@ interface ApplicationForm {
   shareToken: string;
 }
 
+interface PortalBranding {
+  title: string;
+  tagline: string;
+  primaryColor: string | null;
+  accentColor: string | null;
+  logoUrl: string | null;
+}
+
 export default function PublicTenantApplications() {
   const [, setLocation] = useLocation();
   const [units, setUnits] = useState<AvailableUnit[]>([]);
   const [forms, setForms] = useState<ApplicationForm[]>([]);
   const [unitTypes, setUnitTypes] = useState<string[]>([]);
+  const [branding, setBranding] = useState<PortalBranding | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -55,7 +64,7 @@ export default function PublicTenantApplications() {
         if (searchQuery) params.append('search', searchQuery);
         
         const queryString = params.toString();
-        const res = await fetch(`/api/public/available-units/${slug}${queryString ? `?${queryString}` : ''}`);
+        const res = await fetch(`/api/public/${slug}/units${queryString ? `?${queryString}` : ''}`);
         if (!res.ok) {
           throw new Error('Failed to load available units');
         }
@@ -63,6 +72,9 @@ export default function PublicTenantApplications() {
         setUnits(data.units || []);
         setForms(data.forms || []);
         setUnitTypes(data.unitTypes || []);
+        if (data.branding) {
+          setBranding(data.branding);
+        }
       } catch (err) {
         setError("Unable to load available units. Please try again later.");
       } finally {
@@ -72,6 +84,11 @@ export default function PublicTenantApplications() {
 
     fetchUnits();
   }, [slug, typeFilter, searchQuery]);
+
+  const customStyles = branding?.primaryColor ? {
+    '--portal-primary': branding.primaryColor,
+    '--portal-accent': branding.accentColor || branding.primaryColor,
+  } as React.CSSProperties : {};
 
   const getFormForUnit = (unit: AvailableUnit): ApplicationForm | undefined => {
     const specificForm = forms.find(f => f.propertyId === unit.propertyId);
@@ -115,15 +132,19 @@ export default function PublicTenantApplications() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/20" style={customStyles}>
       <div className="max-w-6xl mx-auto px-4 py-12">
         <div className="text-center mb-12">
           <div className="flex items-center justify-center gap-3 mb-4">
-            <Home className="h-10 w-10 text-primary" />
-            <h1 className="text-4xl font-bold">Find Your New Home</h1>
+            {branding?.logoUrl ? (
+              <img src={branding.logoUrl} alt="Logo" className="h-12 w-auto object-contain" />
+            ) : (
+              <Home className="h-10 w-10" style={branding?.primaryColor ? { color: branding.primaryColor } : undefined} />
+            )}
+            <h1 className="text-4xl font-bold">{branding?.title || 'Find Your New Home'}</h1>
           </div>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Browse our available units and submit your rental application online.
+            {branding?.tagline || 'Browse our available units and submit your rental application online.'}
           </p>
         </div>
 
@@ -219,6 +240,7 @@ export default function PublicTenantApplications() {
                     className="w-full" 
                     onClick={() => handleApply(unit)}
                     disabled={!getFormForUnit(unit)}
+                    style={branding?.primaryColor ? { backgroundColor: branding.primaryColor, borderColor: branding.primaryColor } : undefined}
                     data-testid={`button-apply-${unit.id}`}
                   >
                     Apply Now
