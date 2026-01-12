@@ -61,7 +61,8 @@ export const properties = pgTable("properties", {
   lateFeeRule: text("late_fee_rule"),
   allowOnlinePayments: boolean("allow_online_payments").default(false),
   allowMaintenanceRequests: boolean("allow_maintenance_requests").default(false),
-  image: text("image"),
+  featuredImage: text("featured_image"),
+  images: text("images").array(),
   occupancy: integer("occupancy").default(0),
 });
 
