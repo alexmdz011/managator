@@ -16,9 +16,11 @@ import {
   Plus, Archive, Edit2, Search, Filter, FolderOpen, 
   DoorOpen, Key, Users, ClipboardCheck, AlertTriangle, 
   FileText, ChevronRight, ArrowLeft, CheckCircle2, Save,
-  Box, Wrench, Upload, Image as ImageIcon, Star, X
+  Box, Wrench, Upload, Image as ImageIcon, Star, X, Loader2, Package
 } from "lucide-react";
 import { useState } from "react";
+import { useUnits, useProperties, useCreateUnit, useUpdateUnit } from "@/lib/api";
+import type { Unit, Property } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -36,16 +38,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-// --- Mock Data ---
-
-const MOCK_PROPERTIES = [
-  { id: 1, name: "Sunset Apartments" },
-  { id: 2, name: "Highland Towers" },
-  { id: 3, name: "Downtown Lofts" },
-  { id: 4, name: "The Garden Complex" },
-  { id: 5, name: "Riverside Condos" },
-];
-
 const UNIT_TYPES = [
   "Studio",
   "1 Bedroom",
@@ -55,128 +47,25 @@ const UNIT_TYPES = [
   "Other"
 ];
 
-const initialUnits = [
-  { 
-    id: 101, 
-    propertyId: 1, 
-    propertyName: "Sunset Apartments",
-    number: "101", 
-    type: "1 Bedroom", 
-    sqft: 750, 
-    rent: 2200, 
-    status: "Occupied", 
-    tenant: "Alice Cooper",
-    floor: "1",
-    notes: "Corner unit with garden view",
-    rentDueDay: "1st",
-    featuredImage: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
-    images: [
-      "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
-      "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3"
-    ]
-  },
-  { 
-    id: 102, 
-    propertyId: 1, 
-    propertyName: "Sunset Apartments",
-    number: "102", 
-    type: "2 Bedroom", 
-    sqft: 1100, 
-    rent: 3100, 
-    status: "Occupied", 
-    tenant: "Bob Smith",
-    floor: "1",
-    notes: "",
-    rentDueDay: "1st",
-    featuredImage: null,
-    images: []
-  },
-  { 
-    id: 103, 
-    propertyId: 1, 
-    propertyName: "Sunset Apartments",
-    number: "103", 
-    type: "1 Bedroom", 
-    sqft: 750, 
-    rent: 2250, 
-    status: "Vacant", 
-    tenant: "-",
-    floor: "1",
-    notes: "Needs painting",
-    rentDueDay: "1st",
-    featuredImage: null,
-    images: []
-  },
-  { 
-    id: 201, 
-    propertyId: 2, 
-    propertyName: "Highland Towers",
-    number: "201", 
-    type: "Other", 
-    sqft: 2000, 
-    rent: 5000, 
-    status: "Occupied", 
-    tenant: "TechCorp Inc.",
-    floor: "2",
-    notes: "Commercial lease",
-    rentDueDay: "5th",
-    featuredImage: null,
-    images: []
-  },
-  {
-    id: 301,
-    propertyId: 3,
-    propertyName: "Downtown Lofts",
-    number: "3A",
-    type: "Other",
-    sqft: 1500,
-    rent: 4200,
-    status: "Maintenance",
-    tenant: "-",
-    floor: "3",
-    notes: "Under renovation",
-    rentDueDay: "1st",
-    featuredImage: null,
-    images: []
-  }
-];
-
-const mockLinkedData = {
-  lease: { id: 1, term: "12 Months", start: "2023-01-01", end: "2023-12-31", amount: "$2,200" },
-  assets: [
-    { id: 1, name: "Refrigerator", brand: "LG", serial: "LG-12345", condition: "Good" },
-    { id: 2, name: "Dishwasher", brand: "Bosch", serial: "B-98765", condition: "Excellent" },
-  ],
-  inspections: [
-    { id: 1, type: "Move-in", date: "2023-01-01", status: "Passed" }
-  ],
-  violations: [],
-  maintenance: [
-    { id: 1, issue: "Leaky Faucet", date: "2023-03-15", status: "Resolved", priority: "Low" }
-  ],
-  documents: [
-    { id: 1, name: "Lease Agreement.pdf", date: "2023-01-01", type: "Contract" }
-  ]
-};
-
 type ViewMode = 'list' | 'details' | 'create' | 'edit';
 
 export default function Units() {
-  const [units, setUnits] = useState(initialUnits);
+  const { data: units = [], isLoading: unitsLoading } = useUnits();
+  const { data: propertiesList = [], isLoading: propertiesLoading } = useProperties();
+  const createUnit = useCreateUnit();
+  const updateUnit = useUpdateUnit();
+  
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [selectedUnitId, setSelectedUnitId] = useState<number | null>(null);
   const [editingUnitId, setEditingUnitId] = useState<number | null>(null);
   
-  // Filters
   const [propertyFilter, setPropertyFilter] = useState<string>("All");
   const [statusFilter, setStatusFilter] = useState<string>("All");
 
-  // Form State
   const [formData, setFormData] = useState({
     propertyId: "",
     number: "",
     status: "Vacant",
-    // Optional
     type: "",
     sqft: "",
     floor: "",
@@ -188,13 +77,21 @@ export default function Units() {
     featuredImage: null as string | null
   });
 
-  const filteredUnits = units.filter(u => {
-    const matchesProperty = propertyFilter === "All" || u.propertyName === propertyFilter;
+  const isLoading = unitsLoading || propertiesLoading;
+
+  const getPropertyName = (propertyId: number) => {
+    const property = propertiesList.find(p => p.id === propertyId);
+    return property?.name || "Unknown";
+  };
+
+  const filteredUnits = units.filter((u: Unit) => {
+    const propertyName = getPropertyName(u.propertyId);
+    const matchesProperty = propertyFilter === "All" || propertyName === propertyFilter;
     const matchesStatus = statusFilter === "All" || u.status === statusFilter;
     return matchesProperty && matchesStatus;
   });
 
-  const selectedUnit = units.find(u => u.id === selectedUnitId);
+  const selectedUnit = units.find((u: Unit) => u.id === selectedUnitId);
 
   const handleCreateNew = () => {
     setFormData({
@@ -234,46 +131,27 @@ export default function Units() {
     setViewMode('edit');
   };
 
-  const handleSave = () => {
-    const propertyName = MOCK_PROPERTIES.find(p => p.id.toString() === formData.propertyId)?.name || "Unknown";
+  const handleSave = async () => {
+    const unitData = {
+      propertyId: parseInt(formData.propertyId),
+      number: formData.number,
+      status: formData.status,
+      type: formData.type || null,
+      sqft: parseInt(formData.sqft) || null,
+      rent: parseInt(formData.rent) || null,
+      floor: formData.floor || null,
+      notes: formData.notes || null,
+    };
 
     if (viewMode === 'edit' && editingUnitId) {
-      setUnits(units.map(u => 
-        u.id === editingUnitId 
-          ? { 
-              ...u, 
-              ...formData,
-              propertyId: parseInt(formData.propertyId),
-              propertyName,
-              sqft: parseInt(formData.sqft) || 0,
-              rent: parseInt(formData.rent) || 0,
-              tenant: formData.tenant || "-"
-            } 
-          : u
-      ));
+      await updateUnit.mutateAsync({ id: editingUnitId, ...unitData });
       if (selectedUnitId === editingUnitId) {
         setViewMode('details');
       } else {
         setViewMode('list');
       }
     } else {
-      const newId = Math.max(...units.map(u => u.id)) + 1;
-      setUnits([...units, {
-        id: newId,
-        propertyId: parseInt(formData.propertyId),
-        propertyName,
-        number: formData.number,
-        status: formData.status,
-        type: formData.type,
-        sqft: parseInt(formData.sqft) || 0,
-        rent: parseInt(formData.rent) || 0,
-        tenant: formData.tenant || "-",
-        floor: formData.floor,
-        notes: formData.notes,
-        rentDueDay: formData.rentDueDay,
-        images: formData.images,
-        featuredImage: formData.featuredImage
-      }]);
+      await createUnit.mutateAsync(unitData);
       setViewMode('list');
     }
   };
@@ -315,6 +193,16 @@ export default function Units() {
     });
   };
 
+  if (isLoading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      </Layout>
+    );
+  }
+
   if (viewMode === 'create' || viewMode === 'edit') {
     return (
       <Layout>
@@ -352,7 +240,7 @@ export default function Units() {
                         <SelectValue placeholder="Select property" />
                       </SelectTrigger>
                       <SelectContent>
-                        {MOCK_PROPERTIES.map(p => (
+                        {propertiesList.map((p: Property) => (
                           <SelectItem key={p.id} value={p.id.toString()}>{p.name}</SelectItem>
                         ))}
                       </SelectContent>
@@ -580,7 +468,7 @@ export default function Units() {
             </Button>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">Unit {selectedUnit.number}</h1>
-              <p className="text-muted-foreground text-sm">{selectedUnit.propertyName}</p>
+              <p className="text-muted-foreground text-sm">{getPropertyName(selectedUnit.propertyId)}</p>
             </div>
             <div className="ml-auto flex gap-2">
                <Button onClick={() => handleEdit(selectedUnit)}>
@@ -617,26 +505,26 @@ export default function Units() {
                <CardContent className="p-6 space-y-4">
                  <div>
                    <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Tenant</span>
-                   <p className="font-medium mt-1">{selectedUnit.tenant}</p>
+                   <p className="font-medium mt-1">-</p>
                  </div>
                  <div className="grid grid-cols-2 gap-4">
                     <div>
                       <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Type</span>
-                      <p className="font-medium mt-1">{selectedUnit.type}</p>
+                      <p className="font-medium mt-1">{selectedUnit.type || "-"}</p>
                     </div>
                     <div>
                       <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Floor</span>
-                      <p className="font-medium mt-1">{selectedUnit.floor}</p>
+                      <p className="font-medium mt-1">{selectedUnit.floor || "-"}</p>
                     </div>
                  </div>
                  <div className="grid grid-cols-2 gap-4">
                     <div>
                       <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Sqft</span>
-                      <p className="font-medium mt-1">{selectedUnit.sqft}</p>
+                      <p className="font-medium mt-1">{selectedUnit.sqft || "-"}</p>
                     </div>
                     <div>
                       <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Rent</span>
-                      <p className="font-medium mt-1 text-emerald-600">${selectedUnit.rent.toLocaleString()}</p>
+                      <p className="font-medium mt-1 text-emerald-600">{selectedUnit.rent ? `$${selectedUnit.rent.toLocaleString()}` : "-"}</p>
                     </div>
                  </div>
                </CardContent>
@@ -662,32 +550,11 @@ export default function Units() {
                         <Button size="sm" variant="outline"><FileText className="mr-2 h-4 w-4" /> View Details</Button>
                       </CardHeader>
                       <CardContent>
-                        {selectedUnit.status === "Occupied" ? (
-                           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                              <div className="p-4 bg-muted/30 rounded-lg border border-sidebar-border">
-                                <span className="text-xs text-muted-foreground uppercase tracking-wider">Term</span>
-                                <p className="font-medium mt-1">{mockLinkedData.lease.term}</p>
-                              </div>
-                              <div className="p-4 bg-muted/30 rounded-lg border border-sidebar-border">
-                                <span className="text-xs text-muted-foreground uppercase tracking-wider">Start</span>
-                                <p className="font-medium mt-1">{mockLinkedData.lease.start}</p>
-                              </div>
-                              <div className="p-4 bg-muted/30 rounded-lg border border-sidebar-border">
-                                <span className="text-xs text-muted-foreground uppercase tracking-wider">End</span>
-                                <p className="font-medium mt-1">{mockLinkedData.lease.end}</p>
-                              </div>
-                              <div className="p-4 bg-muted/30 rounded-lg border border-sidebar-border">
-                                <span className="text-xs text-muted-foreground uppercase tracking-wider">Amount</span>
-                                <p className="font-medium mt-1">{mockLinkedData.lease.amount}</p>
-                              </div>
-                           </div>
-                        ) : (
-                          <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                            <Key className="h-10 w-10 mb-3 opacity-20" />
-                            <p>No active lease for this unit.</p>
-                            <Button variant="link" className="mt-2">Create New Lease</Button>
-                          </div>
-                        )}
+                        <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+                          <Key className="h-10 w-10 mb-3 opacity-20" />
+                          <p>No active lease for this unit.</p>
+                          <Button variant="link" className="mt-2">Create New Lease</Button>
+                        </div>
                       </CardContent>
                     </Card>
                   </TabsContent>
@@ -698,27 +565,9 @@ export default function Units() {
                          <CardTitle>Assets</CardTitle>
                          <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Asset</Button>
                        </CardHeader>
-                       <CardContent>
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead>Name</TableHead>
-                                <TableHead>Brand</TableHead>
-                                <TableHead>Serial</TableHead>
-                                <TableHead>Condition</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {mockLinkedData.assets.map((a) => (
-                                <TableRow key={a.id}>
-                                  <TableCell className="font-medium">{a.name}</TableCell>
-                                  <TableCell>{a.brand}</TableCell>
-                                  <TableCell className="font-mono text-xs">{a.serial}</TableCell>
-                                  <TableCell>{a.condition}</TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
+                       <CardContent className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+                          <Package className="h-10 w-10 mb-3 opacity-20" />
+                          <p>No assets recorded.</p>
                        </CardContent>
                     </Card>
                   </TabsContent>
@@ -729,29 +578,9 @@ export default function Units() {
                          <CardTitle>Maintenance Requests</CardTitle>
                          <Button size="sm"><Plus className="mr-2 h-4 w-4" /> New Request</Button>
                        </CardHeader>
-                       <CardContent>
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead>Issue</TableHead>
-                                <TableHead>Date</TableHead>
-                                <TableHead>Priority</TableHead>
-                                <TableHead>Status</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {mockLinkedData.maintenance.map((m) => (
-                                <TableRow key={m.id}>
-                                  <TableCell className="font-medium">{m.issue}</TableCell>
-                                  <TableCell>{m.date}</TableCell>
-                                  <TableCell>{m.priority}</TableCell>
-                                  <TableCell>
-                                    <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20">{m.status}</Badge>
-                                  </TableCell>
-                                </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
+                       <CardContent className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
+                          <Wrench className="h-10 w-10 mb-3 opacity-20" />
+                          <p>No maintenance requests.</p>
                        </CardContent>
                     </Card>
                   </TabsContent>
@@ -819,7 +648,7 @@ export default function Units() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="All">All Properties</SelectItem>
-                {MOCK_PROPERTIES.map(p => (
+                {propertiesList.map((p: Property) => (
                   <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>
                 ))}
               </SelectContent>
@@ -886,10 +715,10 @@ export default function Units() {
                         {unit.number}
                       </div>
                     </TableCell>
-                    <TableCell>{unit.propertyName}</TableCell>
-                    <TableCell>{unit.type}</TableCell>
-                    <TableCell>{unit.tenant}</TableCell>
-                    <TableCell className="text-right">${unit.rent.toLocaleString()}</TableCell>
+                    <TableCell>{getPropertyName(unit.propertyId)}</TableCell>
+                    <TableCell>{unit.type || "-"}</TableCell>
+                    <TableCell>-</TableCell>
+                    <TableCell className="text-right">{unit.rent ? `$${unit.rent.toLocaleString()}` : "-"}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={
                         unit.status === "Occupied" 

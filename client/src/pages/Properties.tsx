@@ -18,9 +18,11 @@ import {
   Plus, Archive, Edit2, Search, Filter, FolderOpen, 
   Building2, Car, Box, ClipboardCheck, AlertTriangle, 
   FileText, ChevronRight, ArrowLeft, CheckCircle2, Save,
-  MoreHorizontal, Upload, X
+  MoreHorizontal, Upload, X, Loader2
 } from "lucide-react";
 import { useState } from "react";
+import { useProperties, useCreateProperty, useUpdateProperty } from "@/lib/api";
+import type { Property } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -38,8 +40,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-// --- Mock Data ---
-
 const PROPERTY_TYPES = [
   "Apartment Building",
   "Multi-Family",
@@ -53,158 +53,19 @@ const PROPERTY_TYPES = [
   "Commercial"
 ];
 
-const initialProperties = [
-  {
-    id: 1,
-    name: "Sunset Apartments",
-    address: "123 Sunset Blvd",
-    city: "Los Angeles",
-    state: "CA",
-    zip: "90001",
-    country: "USA",
-    units: 24,
-    occupancy: 96,
-    status: "Active",
-    type: "Apartment Building",
-    image: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
-    yearBuilt: "2010",
-    manager: "John Doe",
-    internalCode: "SA-001",
-    rentDueDay: "1st",
-    allowOnlinePayments: true,
-    allowMaintenanceRequests: true
-  },
-  {
-    id: 2,
-    name: "Highland Towers",
-    address: "456 Highland Ave",
-    city: "Seattle",
-    state: "WA",
-    zip: "98101",
-    country: "USA",
-    units: 48,
-    occupancy: 92,
-    status: "Active",
-    type: "Commercial",
-    image: "https://images.unsplash.com/photo-1493809842364-78817add7ffb?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
-    yearBuilt: "2015",
-    manager: "Jane Smith",
-    internalCode: "HT-002",
-    rentDueDay: "5th",
-    allowOnlinePayments: true,
-    allowMaintenanceRequests: true
-  },
-  {
-    id: 3,
-    name: "Downtown Lofts",
-    address: "789 Main St",
-    city: "New York",
-    state: "NY",
-    zip: "10001",
-    country: "USA",
-    units: 12,
-    occupancy: 100,
-    status: "Active",
-    type: "Multi-Family",
-    image: "https://images.unsplash.com/photo-1460317442991-0ec209397118?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
-    yearBuilt: "1998",
-    manager: "Mike Johnson",
-    internalCode: "DL-003",
-    rentDueDay: "1st",
-    allowOnlinePayments: true,
-    allowMaintenanceRequests: false
-  },
-  {
-    id: 4,
-    name: "The Garden Complex",
-    address: "321 Garden Ln",
-    city: "Austin",
-    state: "TX",
-    zip: "73301",
-    country: "USA",
-    units: 36,
-    occupancy: 88,
-    status: "Archived",
-    type: "Townhouse",
-    image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
-    yearBuilt: "2005",
-    manager: "Sarah Williams",
-    internalCode: "GC-004",
-    rentDueDay: "1st",
-    allowOnlinePayments: false,
-    allowMaintenanceRequests: true
-  },
-  {
-    id: 5,
-    name: "Riverside Condos",
-    address: "555 River Rd",
-    city: "Chicago",
-    state: "IL",
-    zip: "60601",
-    country: "USA",
-    units: 60,
-    occupancy: 95,
-    status: "Active",
-    type: "Condominium",
-    image: "https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
-    yearBuilt: "2018",
-    manager: "David Brown",
-    internalCode: "RC-005",
-    rentDueDay: "1st",
-    allowOnlinePayments: true,
-    allowMaintenanceRequests: true
-  }
-];
-
-const mockUnits = [
-  { id: 101, propertyId: 1, number: "101", type: "1B/1B", sqft: 750, rent: 2200, status: "Occupied", tenant: "Alice Cooper" },
-  { id: 102, propertyId: 1, number: "102", type: "2B/2B", sqft: 1100, rent: 3100, status: "Occupied", tenant: "Bob Smith" },
-  { id: 103, propertyId: 1, number: "103", type: "1B/1B", sqft: 750, rent: 2250, status: "Vacant", tenant: "-" },
-  { id: 201, propertyId: 2, number: "201", type: "Office", sqft: 2000, rent: 5000, status: "Occupied", tenant: "TechCorp Inc." },
-];
-
-const mockAmenities = [
-  { id: 1, propertyId: 1, name: "Swimming Pool", type: "Recreation", status: "Open" },
-  { id: 2, propertyId: 1, name: "Gym", type: "Fitness", status: "Open" },
-  { id: 3, propertyId: 2, name: "Conference Room", type: "Business", status: "Booked" },
-];
-
-const mockParking = [
-  { id: 1, propertyId: 1, spot: "P-101", type: "Covered", assignedTo: "Unit 101" },
-  { id: 2, propertyId: 1, spot: "P-102", type: "Uncovered", assignedTo: "Unit 102" },
-  { id: 3, propertyId: 2, spot: "G-01", type: "Garage", assignedTo: "TechCorp Inc." },
-];
-
-const mockAssets = [
-  { id: 1, propertyId: 1, name: "HVAC Unit A", serial: "SN-998877", type: "Mechanical", condition: "Good" },
-  { id: 2, propertyId: 1, name: "Pool Pump", serial: "SN-112233", type: "Mechanical", condition: "Needs Service" },
-];
-
-const mockInspections = [
-  { id: 1, propertyId: 1, type: "Annual Safety", date: "2023-11-15", inspector: "SafeCheck LLC", status: "Passed" },
-  { id: 2, propertyId: 1, type: "Fire Alarm", date: "2023-10-01", inspector: "City Fire Dept", status: "Passed" },
-];
-
-const mockViolations = [
-  { id: 1, propertyId: 1, type: "Noise Complaint", date: "2023-12-05", unit: "102", status: "Resolved" },
-];
-
-const mockDocuments = [
-  { id: 1, propertyId: 1, name: "Property Deed.pdf", type: "Legal", date: "2020-01-15", size: "2.4 MB" },
-  { id: 2, propertyId: 1, name: "Insurance Policy 2024.pdf", type: "Insurance", date: "2024-01-01", size: "1.1 MB" },
-];
-
 type ViewMode = 'list' | 'details' | 'create' | 'edit';
 
 export default function Properties() {
-  const [properties, setProperties] = useState(initialProperties);
+  const { data: properties = [], isLoading, error } = useProperties();
+  const createProperty = useCreateProperty();
+  const updateProperty = useUpdateProperty();
+  
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [selectedPropertyId, setSelectedPropertyId] = useState<number | null>(null);
   const [editingPropertyId, setEditingPropertyId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | "Active" | "Archived">("All");
 
-  // Form State
   const [formData, setFormData] = useState({
     name: "",
     type: "",
@@ -214,7 +75,6 @@ export default function Properties() {
     zip: "",
     country: "",
     status: "Active",
-    // Optional
     internalCode: "",
     manager: "",
     yearBuilt: "",
@@ -226,7 +86,7 @@ export default function Properties() {
     allowMaintenanceRequests: false
   });
 
-  const filteredProperties = properties.filter(p => {
+  const filteredProperties = properties.filter((p: Property) => {
     const fullAddress = `${p.address} ${p.city} ${p.state}`.toLowerCase();
     const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           fullAddress.includes(searchQuery.toLowerCase());
@@ -237,12 +97,13 @@ export default function Properties() {
   const selectedProperty = properties.find(p => p.id === selectedPropertyId);
 
   const toggleArchive = (id: number) => {
-    setProperties(properties.map(p => {
-      if (p.id === id) {
-        return { ...p, status: p.status === "Active" ? "Archived" : "Active" };
-      }
-      return p;
-    }));
+    const property = properties.find(p => p.id === id);
+    if (property) {
+      updateProperty.mutate({
+        id,
+        status: property.status === "Active" ? "Archived" : "Active"
+      });
+    }
   };
 
   const handleCreateNew = () => {
@@ -293,31 +154,21 @@ export default function Properties() {
     setViewMode('edit');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    const propertyData = {
+      ...formData,
+      units: parseInt(formData.units) || 0
+    };
+    
     if (viewMode === 'edit' && editingPropertyId) {
-      setProperties(properties.map(p => 
-        p.id === editingPropertyId 
-          ? { 
-              ...p, 
-              ...formData,
-              units: parseInt(formData.units) || 0 // Ensure units is a number
-            } 
-          : p
-      ));
+      await updateProperty.mutateAsync({ id: editingPropertyId, ...propertyData });
       if (selectedPropertyId === editingPropertyId) {
         setViewMode('details');
       } else {
         setViewMode('list');
       }
     } else {
-      const newId = Math.max(...properties.map(p => p.id)) + 1;
-      setProperties([...properties, {
-        id: newId,
-        ...formData,
-        units: parseInt(formData.units) || 0,
-        occupancy: 0,
-        image: "https://images.unsplash.com/photo-1460317442991-0ec209397118?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3" // Placeholder
-      }]);
+      await createProperty.mutateAsync(propertyData);
       setViewMode('list');
     }
   };
@@ -329,6 +180,17 @@ export default function Properties() {
       setViewMode('list');
     }
   };
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      </Layout>
+    );
+  }
 
   // Render Content based on View Mode
   if (viewMode === 'create' || viewMode === 'edit') {
@@ -607,14 +469,14 @@ export default function Properties() {
     );
   }
 
-  // Filter linked data
-  const propertyUnits = mockUnits.filter(u => u.propertyId === selectedPropertyId);
-  const propertyAmenities = mockAmenities.filter(a => a.propertyId === selectedPropertyId);
-  const propertyParking = mockParking.filter(p => p.propertyId === selectedPropertyId);
-  const propertyAssets = mockAssets.filter(a => a.propertyId === selectedPropertyId);
-  const propertyInspections = mockInspections.filter(i => i.propertyId === selectedPropertyId);
-  const propertyViolations = mockViolations.filter(v => v.propertyId === selectedPropertyId);
-  const propertyDocuments = mockDocuments.filter(d => d.propertyId === selectedPropertyId);
+  // Linked data - these would be fetched via separate API calls if needed
+  const propertyUnits: any[] = [];
+  const propertyAmenities: any[] = [];
+  const propertyParking: any[] = [];
+  const propertyAssets: any[] = [];
+  const propertyInspections: any[] = [];
+  const propertyViolations: any[] = [];
+  const propertyDocuments: any[] = [];
 
   if (viewMode === 'details' && selectedProperty) {
     return (
