@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useUnits, useProperties, useCreateUnit, useUpdateUnit } from "@/lib/api";
+import { useUpload } from "@/hooks/use-upload";
 import type { Unit, Property } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -141,6 +142,8 @@ export default function Units() {
       rent: parseInt(formData.rent) || null,
       floor: formData.floor || null,
       notes: formData.notes || null,
+      images: formData.images,
+      featuredImage: formData.featuredImage,
     };
 
     if (viewMode === 'edit' && editingUnitId) {
@@ -164,14 +167,23 @@ export default function Units() {
     }
   };
 
-  const handleAddImage = () => {
-    // Mock image upload by adding a placeholder
-    const newImage = "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&auto=format&fit=crop&q=60&ixlib=rb-4.0.3";
-    setFormData(prev => ({
-      ...prev,
-      images: [...prev.images, newImage],
-      featuredImage: prev.featuredImage || newImage // Set as featured if first image
-    }));
+  const { uploadFile, isUploading } = useUpload({
+    onSuccess: (response) => {
+      const imageUrl = response.objectPath;
+      setFormData(prev => ({
+        ...prev,
+        images: [...prev.images, imageUrl],
+        featuredImage: prev.featuredImage || imageUrl
+      }));
+    }
+  });
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      await uploadFile(file);
+    }
+    e.target.value = '';
   };
 
   const handleSetFeatured = (img: string) => {
@@ -390,9 +402,25 @@ export default function Units() {
                <Card>
                  <CardHeader className="flex flex-row items-center justify-between">
                    <CardTitle className="text-base">Photos</CardTitle>
-                   <Button size="sm" variant="outline" onClick={handleAddImage}>
-                     <Upload className="mr-2 h-4 w-4" /> Upload Photo
-                   </Button>
+                   <label className="cursor-pointer">
+                     <input
+                       type="file"
+                       accept="image/*"
+                       onChange={handleImageUpload}
+                       className="hidden"
+                       disabled={isUploading}
+                     />
+                     <Button size="sm" variant="outline" asChild disabled={isUploading}>
+                       <span>
+                         {isUploading ? (
+                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                         ) : (
+                           <Upload className="mr-2 h-4 w-4" />
+                         )}
+                         {isUploading ? "Uploading..." : "Upload Photo"}
+                       </span>
+                     </Button>
+                   </label>
                  </CardHeader>
                  <CardContent>
                     {formData.images.length > 0 ? (

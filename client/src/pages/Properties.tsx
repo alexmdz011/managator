@@ -18,10 +18,11 @@ import {
   Plus, Archive, Edit2, Search, Filter, FolderOpen, 
   Building2, Car, Box, ClipboardCheck, AlertTriangle, 
   FileText, ChevronRight, ArrowLeft, CheckCircle2, Save,
-  MoreHorizontal, Upload, X, Loader2
+  MoreHorizontal, Upload, X, Loader2, Star, Image as ImageIcon
 } from "lucide-react";
 import { useState } from "react";
 import { useProperties, useCreateProperty, useUpdateProperty } from "@/lib/api";
+import { useUpload } from "@/hooks/use-upload";
 import type { Property } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -83,8 +84,45 @@ export default function Properties() {
     rentDueDay: "1st",
     lateFeeRule: "",
     allowOnlinePayments: false,
-    allowMaintenanceRequests: false
+    allowMaintenanceRequests: false,
+    images: [] as string[],
+    featuredImage: null as string | null
   });
+  
+  const { uploadFile, isUploading } = useUpload({
+    onSuccess: (response) => {
+      const imageUrl = response.objectPath;
+      setFormData(prev => ({
+        ...prev,
+        images: [...prev.images, imageUrl],
+        featuredImage: prev.featuredImage || imageUrl
+      }));
+    }
+  });
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      await uploadFile(file);
+    }
+    e.target.value = '';
+  };
+
+  const handleSetFeatured = (img: string) => {
+    setFormData(prev => ({ ...prev, featuredImage: img }));
+  };
+
+  const handleRemoveImage = (indexToRemove: number) => {
+    setFormData(prev => {
+      const newImages = prev.images.filter((_, idx) => idx !== indexToRemove);
+      const wasFeatured = prev.images[indexToRemove] === prev.featuredImage;
+      return {
+        ...prev,
+        images: newImages,
+        featuredImage: wasFeatured ? (newImages[0] || null) : prev.featuredImage
+      };
+    });
+  };
 
   const filteredProperties = properties.filter((p: Property) => {
     const fullAddress = `${p.address} ${p.city} ${p.state}`.toLowerCase();
@@ -124,7 +162,9 @@ export default function Properties() {
       rentDueDay: "1st",
       lateFeeRule: "",
       allowOnlinePayments: false,
-      allowMaintenanceRequests: false
+      allowMaintenanceRequests: false,
+      images: [],
+      featuredImage: null
     });
     setEditingPropertyId(null);
     setViewMode('create');
@@ -148,7 +188,9 @@ export default function Properties() {
       rentDueDay: property.rentDueDay || "1st",
       lateFeeRule: property.lateFeeRule || "",
       allowOnlinePayments: property.allowOnlinePayments || false,
-      allowMaintenanceRequests: property.allowMaintenanceRequests || false
+      allowMaintenanceRequests: property.allowMaintenanceRequests || false,
+      images: property.images || [],
+      featuredImage: property.featuredImage || null
     });
     setEditingPropertyId(property.id);
     setViewMode('edit');
@@ -454,6 +496,75 @@ export default function Properties() {
                    />
                  </CardContent>
                </Card>
+
+               <Card>
+                 <CardHeader>
+                   <CardTitle className="text-base">Property Photos</CardTitle>
+                   <CardDescription>Upload photos of the property. Click the star to set a featured image.</CardDescription>
+                 </CardHeader>
+                 <CardContent>
+                   <div className="space-y-4">
+                     {formData.images.length > 0 && (
+                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                         {formData.images.map((img, idx) => (
+                           <div key={idx} className="relative group aspect-video rounded-lg overflow-hidden border bg-muted">
+                             <img src={img} alt={`Property ${idx + 1}`} className="h-full w-full object-cover" />
+                             <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                               <Button
+                                 size="icon"
+                                 variant="ghost"
+                                 className={`h-8 w-8 text-white hover:bg-white/20 ${formData.featuredImage === img ? 'text-yellow-400' : ''}`}
+                                 onClick={() => handleSetFeatured(img)}
+                                 title="Set as featured"
+                               >
+                                 <Star className={`h-4 w-4 ${formData.featuredImage === img ? 'fill-yellow-400' : ''}`} />
+                               </Button>
+                               <Button
+                                 size="icon"
+                                 variant="ghost"
+                                 className="h-8 w-8 text-white hover:bg-white/20"
+                                 onClick={() => handleRemoveImage(idx)}
+                                 title="Remove image"
+                               >
+                                 <X className="h-4 w-4" />
+                               </Button>
+                             </div>
+                             {formData.featuredImage === img && (
+                               <div className="absolute top-2 left-2 bg-yellow-500 text-white text-xs px-2 py-0.5 rounded">
+                                 Featured
+                               </div>
+                             )}
+                           </div>
+                         ))}
+                       </div>
+                     )}
+                     <div className="flex items-center gap-4">
+                       <label className="cursor-pointer">
+                         <input
+                           type="file"
+                           accept="image/*"
+                           onChange={handleImageUpload}
+                           className="hidden"
+                           disabled={isUploading}
+                         />
+                         <Button variant="outline" asChild disabled={isUploading}>
+                           <span>
+                             {isUploading ? (
+                               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                             ) : (
+                               <Upload className="mr-2 h-4 w-4" />
+                             )}
+                             {isUploading ? "Uploading..." : "Upload Photo"}
+                           </span>
+                         </Button>
+                       </label>
+                       {formData.images.length === 0 && (
+                         <p className="text-sm text-muted-foreground">No photos uploaded yet.</p>
+                       )}
+                     </div>
+                   </div>
+                 </CardContent>
+               </Card>
             </div>
             
             <div className="flex items-center justify-end gap-4 pt-4">
@@ -508,9 +619,15 @@ export default function Properties() {
           <div className="grid gap-6 md:grid-cols-12">
             {/* Property Info Sidebar */}
             <Card className="md:col-span-4 lg:col-span-3 h-fit border-sidebar-border/50">
-               <div className="aspect-video w-full overflow-hidden rounded-t-lg bg-muted">
-                 <img src={selectedProperty.image} alt={selectedProperty.name} className="h-full w-full object-cover" />
-               </div>
+               {selectedProperty.featuredImage ? (
+                 <div className="aspect-video w-full overflow-hidden rounded-t-lg bg-muted">
+                   <img src={selectedProperty.featuredImage} alt={selectedProperty.name} className="h-full w-full object-cover" />
+                 </div>
+               ) : (
+                 <div className="aspect-video w-full rounded-t-lg bg-muted flex items-center justify-center">
+                   <Building2 className="h-12 w-12 text-muted-foreground/50" />
+                 </div>
+               )}
                <CardContent className="p-6 space-y-4">
                  <div>
                    <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Status</span>
@@ -930,12 +1047,16 @@ export default function Properties() {
                   >
                     <TableCell>
                       <div className="flex items-center gap-4">
-                        <div className="h-12 w-16 overflow-hidden rounded-md bg-muted">
-                          <img 
-                            src={property.image} 
-                            alt={property.name} 
-                            className="h-full w-full object-cover"
-                          />
+                        <div className="h-12 w-16 overflow-hidden rounded-md bg-muted flex items-center justify-center">
+                          {property.featuredImage ? (
+                            <img 
+                              src={property.featuredImage} 
+                              alt={property.name} 
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Building2 className="h-6 w-6 text-muted-foreground/50" />
+                          )}
                         </div>
                         <div>
                           <div className="font-medium text-foreground">{property.name}</div>
@@ -952,13 +1073,13 @@ export default function Properties() {
                     <TableCell className="text-right">{property.units}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <span className={property.occupancy >= 95 ? "text-emerald-500" : property.occupancy >= 90 ? "text-blue-500" : "text-yellow-500"}>
-                          {property.occupancy}%
+                        <span className={(property.occupancy ?? 0) >= 95 ? "text-emerald-500" : (property.occupancy ?? 0) >= 90 ? "text-blue-500" : "text-yellow-500"}>
+                          {property.occupancy ?? 0}%
                         </span>
                         <div className="h-2 w-16 rounded-full bg-secondary overflow-hidden">
                           <div 
-                            className={property.occupancy >= 95 ? "bg-emerald-500 h-full" : property.occupancy >= 90 ? "bg-blue-500 h-full" : "bg-yellow-500 h-full"} 
-                            style={{ width: `${property.occupancy}%` }}
+                            className={(property.occupancy ?? 0) >= 95 ? "bg-emerald-500 h-full" : (property.occupancy ?? 0) >= 90 ? "bg-blue-500 h-full" : "bg-yellow-500 h-full"} 
+                            style={{ width: `${property.occupancy ?? 0}%` }}
                           />
                         </div>
                       </div>
