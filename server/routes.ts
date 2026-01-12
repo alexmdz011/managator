@@ -1067,6 +1067,73 @@ Be concise, professional, and helpful. Reference the actual data above when answ
     }
   });
 
+  // AI-assisted Application Form Field Generation
+  app.post("/api/application-forms/ai-suggest", requireAuth, async (req, res) => {
+    try {
+      const { propertyType, formPurpose, existingFields } = req.body;
+
+      const openai = new OpenAI({
+        apiKey: process.env.OPENAI_API_KEY,
+      });
+
+      if (!process.env.OPENAI_API_KEY) {
+        return res.status(500).json({ error: "OpenAI API key not configured" });
+      }
+
+      const systemPrompt = `You are an expert property manager helping create rental application forms. Generate a list of form fields that would be appropriate for a rental application.
+
+Based on the context provided, suggest relevant form fields for collecting applicant information.
+
+IMPORTANT: Respond ONLY with a valid JSON array of field objects. Each field object must have these exact properties:
+- label: string (the field label)
+- fieldType: string (one of: text, email, phone, number, date, dropdown, checkbox, file)
+- isRequired: boolean
+- options: string[] (only for dropdown type, empty array for others)
+
+Example response format:
+[
+  {"label": "Full Name", "fieldType": "text", "isRequired": true, "options": []},
+  {"label": "Email Address", "fieldType": "email", "isRequired": true, "options": []},
+  {"label": "Employment Status", "fieldType": "dropdown", "isRequired": true, "options": ["Employed", "Self-Employed", "Unemployed", "Student", "Retired"]}
+]
+
+Generate 6-10 relevant fields. Do NOT include any text before or after the JSON array.`;
+
+      const userPrompt = `Generate application form fields for:
+Property Type: ${propertyType || 'Rental Property'}
+Form Purpose: ${formPurpose || 'General Rental Application'}
+${existingFields?.length ? `Existing fields to avoid duplicating: ${existingFields.join(', ')}` : ''}
+
+Create a comprehensive set of fields suitable for screening rental applicants.`;
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        max_tokens: 1000,
+        temperature: 0.7,
+      });
+
+      const responseText = completion.choices[0]?.message?.content || "[]";
+      
+      try {
+        const fields = JSON.parse(responseText);
+        res.json({ fields });
+      } catch (parseError) {
+        console.error("Failed to parse AI response:", responseText);
+        res.status(500).json({ error: "Failed to parse AI response" });
+      }
+    } catch (error: any) {
+      console.error("AI form generation error:", error);
+      if (error?.status === 401) {
+        return res.status(500).json({ error: "Invalid OpenAI API key" });
+      }
+      res.status(500).json({ error: "Failed to generate form fields" });
+    }
+  });
+
   // AI Chat Sessions CRUD
   app.get("/api/ai/sessions", requireAuth, async (req, res) => {
     try {
@@ -2765,6 +2832,87 @@ Be concise, professional, and helpful. Reference the actual data above when answ
       res.json({ application, tenant });
     } catch (error) {
       res.status(500).json({ error: "Failed to convert application" });
+    }
+  });
+
+  // Public Available Units Portal (No auth required)
+  app.get("/api/public/available-units", async (req, res) => {
+    try {
+      const { systemId, type, search } = req.query;
+      
+      if (!systemId) {
+        return res.status(400).json({ error: "System ID is required" });
+      }
+      
+      const parsedSystemId = parseInt(systemId as string);
+      if (isNaN(parsedSystemId)) {
+        return res.status(400).json({ error: "Invalid system ID" });
+      }
+      
+      const system = await storage.getSystem(parsedSystemId);
+      if (!system) {
+        return res.status(404).json({ error: "System not found" });
+      }
+      
+      const allProperties = await storage.getProperties();
+      const systemProperties = allProperties.filter(p => p.systemId === parsedSystemId);
+      const propertyIds = new Set(systemProperties.map(p => p.id));
+      
+      const allForms = await storage.getApplicationForms();
+      const publishedForms = allForms.filter(f => 
+        f.isPublished && 
+        f.propertyId !== null && 
+        propertyIds.has(f.propertyId)
+      );
+      
+      if (publishedForms.length === 0) {
+        return res.json({ units: [], forms: [] });
+      }
+      
+      const allUnits = await storage.getUnits();
+      const propertyIdsWithForms = new Set(publishedForms.map(f => f.propertyId));
+      let availableUnits = allUnits.filter(u => 
+        u.status === 'Vacant' && 
+        propertyIds.has(u.propertyId) &&
+        propertyIdsWithForms.has(u.propertyId)
+      );
+      
+      if (type && type !== 'all') {
+        availableUnits = availableUnits.filter(u => u.type === type);
+      }
+      
+      if (search) {
+        const searchLower = (search as string).toLowerCase();
+        availableUnits = availableUnits.filter(u => 
+          u.number.toLowerCase().includes(searchLower)
+        );
+      }
+      
+      const propertyMap = new Map(systemProperties.map(p => [p.id, p]));
+      
+      const unitsWithDetails = availableUnits.map(unit => ({
+        ...unit,
+        propertyName: propertyMap.get(unit.propertyId)?.name || 'Unknown Property',
+        propertyAddress: propertyMap.get(unit.propertyId)?.address || '',
+      }));
+      
+      const formsWithTokens = publishedForms.map(f => ({
+        id: f.id,
+        name: f.name,
+        propertyId: f.propertyId,
+        shareToken: f.shareToken,
+      }));
+      
+      const systemUnits = allUnits.filter(u => propertyIds.has(u.propertyId));
+      
+      res.json({ 
+        units: unitsWithDetails,
+        forms: formsWithTokens,
+        unitTypes: [...new Set(systemUnits.filter(u => u.type).map(u => u.type))]
+      });
+    } catch (error) {
+      console.error("Error fetching available units:", error);
+      res.status(500).json({ error: "Failed to fetch available units" });
     }
   });
 

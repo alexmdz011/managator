@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { 
   Search, ArrowLeft, MoreHorizontal, Trash2, Eye, CheckCircle2, XCircle, Archive, UserPlus, Clock, 
-  Plus, Save, Edit2, FileText, Copy, ChevronUp, ChevronDown, X
+  Plus, Save, Edit2, FileText, Copy, ChevronUp, ChevronDown, X, Sparkles, Loader2
 } from "lucide-react";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -286,6 +286,38 @@ export default function Applications() {
       setFormDeleteDialogOpen(false);
     },
     onError: () => toast({ title: "Failed to delete form", variant: "destructive" })
+  });
+
+  const aiGenerateMutation = useMutation({
+    mutationFn: async () => {
+      const selectedProperty = properties.find(p => p.id === formData.propertyId);
+      const res = await fetch('/api/application-forms/ai-suggest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          propertyType: selectedProperty?.type || 'Rental Property',
+          formPurpose: formData.name || 'General Rental Application',
+          existingFields: fields.map(f => f.label),
+        }),
+      });
+      if (!res.ok) throw new Error('Failed to generate fields');
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.fields && Array.isArray(data.fields)) {
+        const newFields = data.fields.map((f: any, i: number) => ({
+          label: f.label,
+          fieldType: f.fieldType,
+          isRequired: f.isRequired,
+          options: f.options || [],
+          sortOrder: fields.length + i,
+        }));
+        setFields(prev => [...prev, ...newFields]);
+        toast({ title: `Added ${newFields.length} fields with AI` });
+      }
+    },
+    onError: () => toast({ title: "Failed to generate fields", variant: "destructive" })
   });
 
   const fetchApplicationDetail = async (id: number) => {
@@ -800,10 +832,26 @@ export default function Applications() {
                     <CardTitle>Form Fields</CardTitle>
                     <CardDescription>Add and arrange form fields</CardDescription>
                   </div>
-                  <Button size="sm" onClick={handleAddField} data-testid="button-add-field">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Field
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => aiGenerateMutation.mutate()}
+                      disabled={aiGenerateMutation.isPending}
+                      data-testid="button-ai-generate"
+                    >
+                      {aiGenerateMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-4 w-4 mr-2" />
+                      )}
+                      AI Assist
+                    </Button>
+                    <Button size="sm" onClick={handleAddField} data-testid="button-add-field">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Field
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   {fields.length === 0 ? (
