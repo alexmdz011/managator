@@ -929,6 +929,7 @@ export const leaseAgreements = pgTable("lease_agreements", {
   signedAt: timestamp("signed_at"),
   signedByName: text("signed_by_name"),
   signedByIp: text("signed_by_ip"),
+  signatureData: text("signature_data"),
   expiresAt: timestamp("expires_at"),
   aiModel: text("ai_model"), // AI model used for generation
   createdById: integer("created_by_id").references(() => users.id),
