@@ -1,20 +1,60 @@
-// SendGrid email service integration
+// SendGrid email service integration using Replit connector with fallback
 import sgMail from '@sendgrid/mail';
 
-const FROM_EMAIL = 'no-reply@managator.com';
 const LOGO_URL = 'http://cdn.mcauto-images-production.sendgrid.net/7c71728e837d7d84/74b03521-793b-4442-9f69-53bb426fc461/1796x239.png';
+const FALLBACK_FROM_EMAIL = 'no-reply@managator.com';
 
-function getSendGridClient() {
+// Try Replit SendGrid connector first, then fall back to environment variable
+async function getCredentials(): Promise<{ apiKey: string; email: string }> {
+  // First, try the Replit connector
+  try {
+    const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
+    const xReplitToken = process.env.REPL_IDENTITY 
+      ? 'repl ' + process.env.REPL_IDENTITY 
+      : process.env.WEB_REPL_RENEWAL 
+      ? 'depl ' + process.env.WEB_REPL_RENEWAL 
+      : null;
+
+    if (xReplitToken && hostname) {
+      const connectionSettings = await fetch(
+        'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=sendgrid',
+        {
+          headers: {
+            'Accept': 'application/json',
+            'X_REPLIT_TOKEN': xReplitToken
+          }
+        }
+      ).then(res => res.json()).then(data => data.items?.[0]);
+
+      if (connectionSettings?.settings?.api_key && connectionSettings.settings.api_key.startsWith('SG.')) {
+        console.log('[EMAIL] Using Replit SendGrid connector');
+        return { 
+          apiKey: connectionSettings.settings.api_key, 
+          email: connectionSettings.settings.from_email || FALLBACK_FROM_EMAIL 
+        };
+      }
+    }
+  } catch (error) {
+    console.log('[EMAIL] Replit connector not available, trying fallback');
+  }
+
+  // Fallback to SENDGRID_API_KEY environment variable
   const apiKey = process.env.SENDGRID_API_KEY;
-  
   if (!apiKey) {
-    throw new Error('SENDGRID_API_KEY environment variable not set');
+    throw new Error('No SendGrid API key available');
   }
   
+  console.log('[EMAIL] Using SENDGRID_API_KEY environment variable');
+  return { apiKey, email: FALLBACK_FROM_EMAIL };
+}
+
+// Get fresh SendGrid client each time
+async function getSendGridClient() {
+  const { apiKey, email } = await getCredentials();
   sgMail.setApiKey(apiKey);
   return {
     client: sgMail,
-    fromEmail: FROM_EMAIL
+    fromEmail: email
   };
 }
 
@@ -30,7 +70,7 @@ export async function sendInviteEmail(options: InviteEmailOptions): Promise<bool
   const { toEmail, inviteUrl, organizationName, inviterName, role } = options;
   
   try {
-    const { client, fromEmail } = getSendGridClient();
+    const { client, fromEmail } = await getSendGridClient();
     
     const inviterText = inviterName ? ` by ${inviterName}` : '';
     const roleDisplay = role.charAt(0).toUpperCase() + role.slice(1);
@@ -129,7 +169,7 @@ export async function sendInviteEmail(options: InviteEmailOptions): Promise<bool
 
 export async function sendPasswordResetEmail(toEmail: string, resetCode: string): Promise<boolean> {
   try {
-    const { client, fromEmail } = getSendGridClient();
+    const { client, fromEmail } = await getSendGridClient();
     
     const msg = {
       to: toEmail,
@@ -218,7 +258,7 @@ export async function sendWaitlistConfirmationEmail(options: WaitlistEmailOption
   const { fullName, email } = options;
   
   try {
-    const { client, fromEmail } = getSendGridClient();
+    const { client, fromEmail } = await getSendGridClient();
     
     const msg = {
       to: email,
@@ -299,7 +339,7 @@ export async function sendWaitlistNotificationToAdmin(options: WaitlistEmailOpti
   const { fullName, email, companyOrWebsite, phone, numberOfUnits } = options;
   
   try {
-    const { client, fromEmail } = getSendGridClient();
+    const { client, fromEmail } = await getSendGridClient();
     
     const adminEmails = ['alekmadzarac@gmail.com', 'alex@managator.com'];
     
@@ -410,7 +450,7 @@ export async function sendMessageDigestEmail(options: MessageDigestEmailOptions)
   const { toEmail, recipientName, messages } = options;
   
   try {
-    const { client, fromEmail } = getSendGridClient();
+    const { client, fromEmail } = await getSendGridClient();
     
     const messageCount = messages.length;
     const messageText = messageCount === 1 ? '1 new message' : `${messageCount} new messages`;
@@ -516,7 +556,7 @@ export async function sendLeaseAgreementEmail(
   signToken: string
 ): Promise<boolean> {
   try {
-    const { client, fromEmail } = getSendGridClient();
+    const { client, fromEmail } = await getSendGridClient();
     if (!client) {
       console.log(`[EMAIL] SendGrid not configured. Lease agreement notification for ${toEmail}`);
       console.log(`[EMAIL] Agreement ID: ${agreementId}, Property: ${propertyName}`);
@@ -631,7 +671,7 @@ export async function sendWelcomeEmail(options: WelcomeEmailOptions): Promise<bo
   const { toEmail, firstName, organizationName, temporaryPassword, loginUrl } = options;
   
   try {
-    const { client, fromEmail } = getSendGridClient();
+    const { client, fromEmail } = await getSendGridClient();
     
     const msg = {
       to: toEmail,
