@@ -144,7 +144,7 @@ export default function Leases() {
   });
 
   const { data: properties = [] } = useQuery<Property[]>({
-    queryKey: ['/api/properties'],
+    queryKey: ['properties'],
     queryFn: async () => {
       const res = await fetch('/api/properties', { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch properties');
@@ -153,7 +153,7 @@ export default function Leases() {
   });
 
   const { data: units = [] } = useQuery<Unit[]>({
-    queryKey: ['/api/units'],
+    queryKey: ['units'],
     queryFn: async () => {
       const res = await fetch('/api/units', { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch units');
@@ -162,7 +162,7 @@ export default function Leases() {
   });
 
   const { data: tenants = [] } = useQuery<Tenant[]>({
-    queryKey: ['/api/tenants'],
+    queryKey: ['tenants'],
     queryFn: async () => {
       const res = await fetch('/api/tenants', { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch tenants');
