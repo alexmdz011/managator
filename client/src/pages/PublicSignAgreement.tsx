@@ -5,7 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Loader2, FileText, CheckCircle, AlertCircle, Building, Calendar, DollarSign } from "lucide-react";
+import { SignatureCanvas } from "@/components/ui/signature-canvas";
+import { Loader2, FileText, CheckCircle, AlertCircle, Building, Calendar, DollarSign, PenTool } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface AgreementData {
@@ -42,6 +43,7 @@ export default function PublicSignAgreement() {
   const [data, setData] = useState<AgreementData | null>(null);
   const [signed, setSigned] = useState(false);
   const [signedByName, setSignedByName] = useState("");
+  const [signatureData, setSignatureData] = useState<string | null>(null);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   useEffect(() => {
@@ -87,12 +89,24 @@ export default function PublicSignAgreement() {
       return;
     }
 
+    if (!signatureData) {
+      toast({
+        title: "Signature Required",
+        description: "Please draw your signature in the signature box.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setSigning(true);
     try {
       const response = await fetch(`/api/public/sign/${token}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ signedByName: signedByName.trim() }),
+        body: JSON.stringify({ 
+          signedByName: signedByName.trim(),
+          signatureData: signatureData
+        }),
       });
 
       if (!response.ok) {
@@ -232,7 +246,10 @@ export default function PublicSignAgreement() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Digital Signature</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <PenTool className="h-5 w-5" />
+              Digital Signature
+            </CardTitle>
             <CardDescription>
               By signing below, you agree to the terms and conditions outlined in this lease agreement
             </CardDescription>
@@ -247,6 +264,17 @@ export default function PublicSignAgreement() {
                 placeholder="Enter your full legal name"
                 data-testid="input-signed-name"
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Your Signature</Label>
+              <SignatureCanvas
+                onSignatureChange={setSignatureData}
+                disabled={signing}
+              />
+              <p className="text-xs text-muted-foreground">
+                Use your mouse or finger to draw your signature in the box above
+              </p>
             </div>
 
             <div className="flex items-start space-x-3">
@@ -264,7 +292,7 @@ export default function PublicSignAgreement() {
 
             <Button
               onClick={handleSign}
-              disabled={signing || !agreedToTerms || !signedByName.trim()}
+              disabled={signing || !agreedToTerms || !signedByName.trim() || !signatureData}
               className="w-full"
               size="lg"
               data-testid="button-sign-agreement"
