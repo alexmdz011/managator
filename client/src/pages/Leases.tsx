@@ -27,7 +27,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { 
-  Search, Plus, MoreHorizontal, Trash2, Eye, Calendar, Key, User, DollarSign, Building2, FileText, Edit2, ArrowLeft, Check, ChevronsUpDown, UserPlus, Mail, Phone, Send, Save, Upload, Download, Printer, Loader2, Sparkles, Bold, Italic, Underline, List, ListOrdered, X, CheckCircle2
+  Search, Plus, MoreHorizontal, Trash2, Eye, Calendar, Key, User, DollarSign, Building2, FileText, Edit2, ArrowLeft, Check, ChevronsUpDown, UserPlus, Mail, Phone, Send, Save, Upload, Download, Printer, Loader2, Sparkles, Bold, Italic, Underline, List, ListOrdered, X, CheckCircle2, PenTool, Clock
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { cn } from "@/lib/utils";
@@ -77,6 +77,139 @@ const getStatusColor = (status: string) => {
     default: return 'bg-gray-500/10 text-gray-500 border-gray-500/20';
   }
 };
+
+interface LeaseAgreement {
+  id: number;
+  status: string;
+  signedAt: string | null;
+  signedByName: string | null;
+  signatureData: string | null;
+  createdAt: string;
+}
+
+function LeaseAgreementCard({ leaseId }: { leaseId: number }) {
+  const { data: agreements = [] } = useQuery<LeaseAgreement[]>({
+    queryKey: ['lease-agreements', leaseId],
+    queryFn: async () => {
+      const res = await fetch(`/api/leases/${leaseId}/agreements`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
+  const latestAgreement = agreements[0];
+
+  if (!latestAgreement) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Lease Agreement
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-muted-foreground text-sm">No agreement generated yet</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const getAgreementStatusBadge = (status: string) => {
+    switch (status) {
+      case 'Signed':
+        return <Badge className="bg-green-500/10 text-green-500 border-green-500/20">Signed</Badge>;
+      case 'Sent':
+        return <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20">Awaiting Signature</Badge>;
+      case 'Viewed':
+        return <Badge className="bg-purple-500/10 text-purple-500 border-purple-500/20">Viewed by Tenant</Badge>;
+      case 'Draft':
+        return <Badge className="bg-gray-500/10 text-gray-500 border-gray-500/20">Draft</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Lease Agreement
+          </CardTitle>
+          {getAgreementStatusBadge(latestAgreement.status)}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {latestAgreement.status === 'Signed' && latestAgreement.signatureData && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
+              <CheckCircle2 className="h-4 w-4" />
+              <span className="text-sm font-medium">Agreement Signed</span>
+            </div>
+            
+            <div className="p-4 bg-muted/50 rounded-lg space-y-3">
+              <div className="flex items-center gap-2 text-sm">
+                <PenTool className="h-4 w-4 text-muted-foreground" />
+                <span className="text-muted-foreground">Signed by:</span>
+                <span className="font-medium">{latestAgreement.signedByName}</span>
+              </div>
+              
+              {latestAgreement.signedAt && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Clock className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">Signed on:</span>
+                  <span className="font-medium">
+                    {new Date(latestAgreement.signedAt).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </span>
+                </div>
+              )}
+
+              <div className="pt-2">
+                <p className="text-xs text-muted-foreground mb-2">Tenant's Signature:</p>
+                <div className="bg-white dark:bg-zinc-900 border rounded-lg p-2">
+                  <img 
+                    src={latestAgreement.signatureData} 
+                    alt="Tenant signature"
+                    className="max-h-24 mx-auto"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {latestAgreement.status === 'Sent' && (
+          <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+            <Mail className="h-4 w-4" />
+            <span className="text-sm">Agreement sent to tenant for signature</span>
+          </div>
+        )}
+
+        {latestAgreement.status === 'Viewed' && (
+          <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400">
+            <Eye className="h-4 w-4" />
+            <span className="text-sm">Tenant has viewed the agreement</span>
+          </div>
+        )}
+
+        {latestAgreement.status === 'Draft' && (
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <FileText className="h-4 w-4" />
+            <span className="text-sm">Agreement is in draft status</span>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function Leases() {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
@@ -1272,27 +1405,31 @@ export default function Leases() {
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Tenant Information</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <User className="h-4 w-4 text-muted-foreground" />
-                  <span>{selectedLease.tenantName}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  <span>{selectedLease.tenantEmail}</span>
-                </div>
-                {selectedLease.tenantPhone && (
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Tenant Information</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
                   <div className="flex items-center gap-3">
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                    <span>{selectedLease.tenantPhone}</span>
+                    <User className="h-4 w-4 text-muted-foreground" />
+                    <span>{selectedLease.tenantName}</span>
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                  <div className="flex items-center gap-3">
+                    <FileText className="h-4 w-4 text-muted-foreground" />
+                    <span>{selectedLease.tenantEmail}</span>
+                  </div>
+                  {selectedLease.tenantPhone && (
+                    <div className="flex items-center gap-3">
+                      <Calendar className="h-4 w-4 text-muted-foreground" />
+                      <span>{selectedLease.tenantPhone}</span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <LeaseAgreementCard leaseId={selectedLease.id} />
+            </div>
           </div>
         </div>
       </Layout>
