@@ -3780,10 +3780,14 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
   app.post("/api/public/sign/:token", async (req, res) => {
     try {
       const { token } = req.params;
-      const { signedByName } = req.body;
+      const { signedByName, signatureData } = req.body;
 
       if (!signedByName) {
         return res.status(400).json({ error: "Name is required for signing" });
+      }
+
+      if (!signatureData) {
+        return res.status(400).json({ error: "Signature is required for signing" });
       }
 
       const agreement = await storage.getLeaseAgreementByToken(token);
@@ -3802,6 +3806,7 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
         signedAt: new Date(),
         signedByName: signedByName,
         signedByIp: String(Array.isArray(clientIp) ? clientIp[0] : clientIp),
+        signatureData: signatureData,
         signToken: null
       });
 
