@@ -2,7 +2,7 @@
 import sgMail from '@sendgrid/mail';
 
 const LOGO_URL = 'http://cdn.mcauto-images-production.sendgrid.net/7c71728e837d7d84/74b03521-793b-4442-9f69-53bb426fc461/1796x239.png';
-const FALLBACK_FROM_EMAIL = 'no-reply@managator.com';
+const FALLBACK_FROM_EMAIL = process.env.SENDGRID_FROM_EMAIL || 'no-reply@managator.com';
 
 // Try Replit SendGrid connector first, then fall back to environment variable
 async function getCredentials(): Promise<{ apiKey: string; email: string }> {
