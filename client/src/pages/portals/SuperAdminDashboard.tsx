@@ -77,6 +77,12 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 
 import logo_website from "@/assets/logo-website.png";
 
+type UserOrganization = {
+  id: number;
+  name: string;
+  organizationName: string | null;
+};
+
 type UserWithoutPassword = {
   id: number;
   email: string;
@@ -87,6 +93,7 @@ type UserWithoutPassword = {
   status: string;
   avatarUrl: string | null;
   createdAt: Date | null;
+  organizations?: UserOrganization[];
 };
 
 export default function SuperAdminDashboard() {
@@ -1303,6 +1310,7 @@ export default function SuperAdminDashboard() {
                         <TableRow>
                           <TableHead>User</TableHead>
                           <TableHead>Email</TableHead>
+                          <TableHead>Organization</TableHead>
                           <TableHead>Role</TableHead>
                           <TableHead>Status</TableHead>
                           <TableHead className="text-right">Actions</TableHead>
@@ -1311,13 +1319,13 @@ export default function SuperAdminDashboard() {
                       <TableBody>
                         {loadingUsers ? (
                           <TableRow>
-                            <TableCell colSpan={5} className="text-center py-8">
+                            <TableCell colSpan={6} className="text-center py-8">
                               Loading users...
                             </TableCell>
                           </TableRow>
                         ) : allUsers.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                            <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                               No users found
                             </TableCell>
                           </TableRow>
@@ -1334,6 +1342,19 @@ export default function SuperAdminDashboard() {
                                 </div>
                               </TableCell>
                               <TableCell className="text-muted-foreground">{u.email}</TableCell>
+                              <TableCell>
+                                {u.organizations && u.organizations.length > 0 ? (
+                                  <div className="flex flex-col gap-1">
+                                    {u.organizations.map((org) => (
+                                      <Badge key={org.id} variant="outline" className="w-fit">
+                                        {org.organizationName || org.name}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-muted-foreground text-sm">—</span>
+                                )}
+                              </TableCell>
                               <TableCell>
                                 <Badge variant={u.role === 'superadmin' ? 'default' : 'secondary'}>
                                   {u.role}

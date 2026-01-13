@@ -4630,9 +4630,26 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
       } else {
         usersList = await storage.getAllUsers();
       }
-      // Filter out password from response
-      const sanitizedUsers = usersList.map(({ password, ...user }) => user);
-      res.json(sanitizedUsers);
+      
+      // Get all systems and system_users for organization mapping
+      const allSystems = await storage.getSystems();
+      const systemsMap = new Map(allSystems.map(s => [s.id, s]));
+      
+      // Build user with organization info
+      const usersWithOrg = await Promise.all(usersList.map(async ({ password, ...user }) => {
+        const systemUsers = await storage.getSystemUsersByUser(user.id);
+        const organizations = systemUsers
+          .map(su => systemsMap.get(su.systemId))
+          .filter(Boolean)
+          .map(s => ({ id: s!.id, name: s!.name, organizationName: s!.organizationName }));
+        
+        return {
+          ...user,
+          organizations
+        };
+      }));
+      
+      res.json(usersWithOrg);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch users" });
     }
