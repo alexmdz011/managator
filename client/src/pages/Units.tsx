@@ -12,12 +12,13 @@ import {
   SelectTrigger,
   SelectValue, 
 } from "@/components/ui/select";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { 
-  Plus, Archive, Edit2, Search, Filter, FolderOpen, 
-  DoorOpen, Key, Users, ClipboardCheck, AlertTriangle, 
-  FileText, ChevronRight, ArrowLeft, CheckCircle2, Save,
-  Box, Wrench, Upload, Image as ImageIcon, Star, X, Loader2, Package
-} from "lucide-react";
+  faPlus, faBoxArchive, faPen, faMagnifyingGlass, faFilter, faFolderOpen, 
+  faDoorOpen, faKey, faUsers, faClipboardCheck, faTriangleExclamation, 
+  faFileLines, faChevronRight, faArrowLeft, faCircleCheck, faFloppyDisk,
+  faBox, faWrench, faUpload, faImage, faStar, faXmark, faSpinner
+} from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 import { useUnits, useProperties, useCreateUnit, useUpdateUnit } from "@/lib/api";
 import { useUpload } from "@/hooks/use-upload";
@@ -209,7 +210,7 @@ export default function Units() {
     return (
       <Layout>
         <div className="flex items-center justify-center min-h-[400px]">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <FontAwesomeIcon icon={faSpinner} className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
       </Layout>
     );
@@ -221,7 +222,7 @@ export default function Units() {
         <div className="max-w-4xl mx-auto space-y-6 pb-10">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={handleCancel}>
-              <ArrowLeft className="h-4 w-4" />
+              <FontAwesomeIcon icon={faArrowLeft} className="h-4 w-4" />
             </Button>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">
@@ -413,9 +414,9 @@ export default function Units() {
                      <Button size="sm" variant="outline" asChild disabled={isUploading}>
                        <span>
                          {isUploading ? (
-                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                           <FontAwesomeIcon icon={faSpinner} className="mr-2 h-4 w-4 animate-spin" />
                          ) : (
-                           <Upload className="mr-2 h-4 w-4" />
+                           <FontAwesomeIcon icon={faUpload} className="mr-2 h-4 w-4" />
                          )}
                          {isUploading ? "Uploading..." : "Upload Photo"}
                        </span>
@@ -435,12 +436,12 @@ export default function Units() {
                                 </Button>
                               )}
                               <Button size="sm" variant="destructive" className="h-7 w-7 p-0" onClick={() => handleRemoveImage(idx)}>
-                                <X className="h-4 w-4" />
+                                <FontAwesomeIcon icon={faXmark} className="h-4 w-4" />
                               </Button>
                             </div>
                             {formData.featuredImage === img && (
                               <div className="absolute top-2 left-2 bg-primary text-primary-foreground text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1">
-                                <Star className="h-3 w-3 fill-current" /> Featured
+                                <FontAwesomeIcon icon={faStar} className="h-3 w-3 fill-current" /> Featured
                               </div>
                             )}
                           </div>
@@ -448,7 +449,7 @@ export default function Units() {
                       </div>
                     ) : (
                       <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground border-2 border-dashed rounded-lg">
-                        <ImageIcon className="h-8 w-8 mb-2 opacity-20" />
+                        <FontAwesomeIcon icon={faImage} className="h-8 w-8 mb-2 opacity-20" />
                         <p className="text-sm">No photos added yet.</p>
                       </div>
                     )}
@@ -473,7 +474,7 @@ export default function Units() {
             <div className="flex items-center justify-end gap-4 pt-4">
               <Button variant="outline" onClick={handleCancel}>Cancel</Button>
               <Button onClick={handleSave} disabled={!formData.propertyId || !formData.number} className="min-w-[120px]">
-                <Save className="mr-2 h-4 w-4" /> 
+                <FontAwesomeIcon icon={faFloppyDisk} className="mr-2 h-4 w-4" /> 
                 {viewMode === 'create' ? "Create Unit" : "Save Changes"}
               </Button>
             </div>
@@ -492,7 +493,7 @@ export default function Units() {
               setSelectedUnitId(null);
               setViewMode('list');
             }}>
-              <ArrowLeft className="h-4 w-4" />
+              <FontAwesomeIcon icon={faArrowLeft} className="h-4 w-4" />
             </Button>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">Unit {selectedUnit.number}</h1>
@@ -500,7 +501,7 @@ export default function Units() {
             </div>
             <div className="ml-auto flex gap-2">
                <Button onClick={() => handleEdit(selectedUnit)}>
-                 <Edit2 className="mr-2 h-4 w-4" />
+                 <FontAwesomeIcon icon={faPen} className="mr-2 h-4 w-4" />
                  Edit Unit
                </Button>
             </div>
@@ -575,11 +576,11 @@ export default function Units() {
                     <Card className="border-sidebar-border/50">
                       <CardHeader className="flex flex-row items-center justify-between">
                         <CardTitle>Active Lease</CardTitle>
-                        <Button size="sm" variant="outline"><FileText className="mr-2 h-4 w-4" /> View Details</Button>
+                        <Button size="sm" variant="outline"><FontAwesomeIcon icon={faFileLines} className="mr-2 h-4 w-4" /> View Details</Button>
                       </CardHeader>
                       <CardContent>
                         <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                          <Key className="h-10 w-10 mb-3 opacity-20" />
+                          <FontAwesomeIcon icon={faKey} className="h-10 w-10 mb-3 opacity-20" />
                           <p>No active lease for this unit.</p>
                           <Button variant="link" className="mt-2">Create New Lease</Button>
                         </div>
@@ -591,10 +592,10 @@ export default function Units() {
                     <Card className="border-sidebar-border/50">
                        <CardHeader className="flex flex-row items-center justify-between">
                          <CardTitle>Assets</CardTitle>
-                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Asset</Button>
+                         <Button size="sm"><FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> Add Asset</Button>
                        </CardHeader>
                        <CardContent className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                          <Package className="h-10 w-10 mb-3 opacity-20" />
+                          <FontAwesomeIcon icon={faBox} className="h-10 w-10 mb-3 opacity-20" />
                           <p>No assets recorded.</p>
                        </CardContent>
                     </Card>
@@ -604,10 +605,10 @@ export default function Units() {
                     <Card className="border-sidebar-border/50">
                        <CardHeader className="flex flex-row items-center justify-between">
                          <CardTitle>Maintenance Requests</CardTitle>
-                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> New Request</Button>
+                         <Button size="sm"><FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> New Request</Button>
                        </CardHeader>
                        <CardContent className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                          <Wrench className="h-10 w-10 mb-3 opacity-20" />
+                          <FontAwesomeIcon icon={faWrench} className="h-10 w-10 mb-3 opacity-20" />
                           <p>No maintenance requests.</p>
                        </CardContent>
                     </Card>
@@ -618,7 +619,7 @@ export default function Units() {
                      <Card className="border-sidebar-border/50">
                        <CardHeader><CardTitle>Inspections</CardTitle></CardHeader>
                        <CardContent className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                          <ClipboardCheck className="h-10 w-10 mb-3 opacity-20" />
+                          <FontAwesomeIcon icon={faClipboardCheck} className="h-10 w-10 mb-3 opacity-20" />
                           <p>No inspections recorded.</p>
                        </CardContent>
                      </Card>
@@ -627,7 +628,7 @@ export default function Units() {
                      <Card className="border-sidebar-border/50">
                        <CardHeader><CardTitle>Violations</CardTitle></CardHeader>
                        <CardContent className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                          <AlertTriangle className="h-10 w-10 mb-3 opacity-20" />
+                          <FontAwesomeIcon icon={faTriangleExclamation} className="h-10 w-10 mb-3 opacity-20" />
                           <p>No violations recorded.</p>
                        </CardContent>
                      </Card>
@@ -636,7 +637,7 @@ export default function Units() {
                      <Card className="border-sidebar-border/50">
                        <CardHeader><CardTitle>Documents</CardTitle></CardHeader>
                        <CardContent className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                          <FileText className="h-10 w-10 mb-3 opacity-20" />
+                          <FontAwesomeIcon icon={faFileLines} className="h-10 w-10 mb-3 opacity-20" />
                           <p>No documents uploaded.</p>
                        </CardContent>
                      </Card>
@@ -663,7 +664,7 @@ export default function Units() {
         <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
           <div className="flex items-center gap-2 flex-1 w-full md:max-w-2xl">
             <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search by unit number or tenant..."
                 className="pl-9 bg-card border-sidebar-border"
@@ -695,7 +696,7 @@ export default function Units() {
             </Select>
           </div>
           <Button onClick={handleCreateNew} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-            <Plus className="mr-2 h-4 w-4" /> Add Unit
+            <FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> Add Unit
           </Button>
         </div>
 
@@ -737,7 +738,7 @@ export default function Units() {
                           </div>
                         ) : (
                           <div className="h-8 w-8 rounded bg-muted flex items-center justify-center flex-shrink-0">
-                             <Box className="h-4 w-4 text-muted-foreground opacity-50" />
+                             <FontAwesomeIcon icon={faBox} className="h-4 w-4 text-muted-foreground opacity-50" />
                           </div>
                         )}
                         {unit.number}
@@ -759,7 +760,7 @@ export default function Units() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                      <FontAwesomeIcon icon={faChevronRight} className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                     </TableCell>
                   </TableRow>
                 ))

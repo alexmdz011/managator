@@ -1,43 +1,44 @@
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  LayoutDashboard,
-  Sparkles,
-  Calendar,
-  Building2,
-  DoorOpen,
-  Waves,
-  Car,
-  Box,
-  Archive,
-  ClipboardCheck,
-  AlertTriangle,
-  FileText,
-  Users,
-  Key,
-  FileX,
-  ScrollText,
-  Wrench,
-  HardHat,
-  CheckSquare,
-  Inbox,
-  Megaphone,
-  CreditCard,
-  Receipt,
-  FolderOpen,
-  PieChart,
-  Settings,
-  ChevronDown,
-  ChevronRight,
-  ChevronLeft,
-  Bell,
-  User,
-  LogOut,
-  HelpCircle,
-  Video,
-  Moon,
-  Sun
-} from "lucide-react";
+  faGauge,
+  faWandMagicSparkles,
+  faCalendar,
+  faBuilding,
+  faDoorOpen,
+  faWater,
+  faCar,
+  faBox,
+  faBoxArchive,
+  faClipboardCheck,
+  faTriangleExclamation,
+  faFileLines,
+  faUsers,
+  faKey,
+  faFileCircleXmark,
+  faScroll,
+  faWrench,
+  faHardHat,
+  faSquareCheck,
+  faInbox,
+  faBullhorn,
+  faCreditCard,
+  faReceipt,
+  faFolderOpen,
+  faChartPie,
+  faGear,
+  faChevronDown,
+  faChevronRight,
+  faChevronLeft,
+  faBell,
+  faUser,
+  faRightFromBracket,
+  faCircleQuestion,
+  faVideo,
+  faMoon,
+  faSun
+} from "@fortawesome/free-solid-svg-icons";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   Collapsible,
@@ -74,63 +75,63 @@ const SIDEBAR_COLLAPSED_KEY = "sidebar-collapsed-groups";
 const SIDEBAR_MINIMIZED_KEY = "sidebar-minimized";
 
 const standaloneItems = [
-  { title: "Dashboard", href: "/manager", icon: LayoutDashboard, module: null },
-  { title: "AI Agent", href: "/manager/ai", icon: Sparkles, module: null },
+  { title: "Dashboard", href: "/manager", icon: faGauge, module: null },
+  { title: "AI Agent", href: "/manager/ai", icon: faWandMagicSparkles, module: null },
 ];
 
 const navItems = [
   {
     title: "Portfolio",
     items: [
-      { title: "Properties", href: "/manager/properties", icon: Building2, module: "properties" },
-      { title: "Units", href: "/manager/units", icon: DoorOpen, module: "units" },
-      { title: "Amenities", href: "/manager/amenities", icon: Waves, module: "amenities" },
-      { title: "Parking", href: "/manager/parking", icon: Car, module: "parking" },
-      { title: "Storage", href: "/manager/storage", icon: Archive, module: "parking" },
-      { title: "Assets", href: "/manager/assets", icon: Box, module: "assets" },
-      { title: "Inspections", href: "/manager/inspections", icon: ClipboardCheck, module: "inspections" },
-      { title: "Violations", href: "/manager/violations", icon: AlertTriangle, module: "violations" },
+      { title: "Properties", href: "/manager/properties", icon: faBuilding, module: "properties" },
+      { title: "Units", href: "/manager/units", icon: faDoorOpen, module: "units" },
+      { title: "Amenities", href: "/manager/amenities", icon: faWater, module: "amenities" },
+      { title: "Parking", href: "/manager/parking", icon: faCar, module: "parking" },
+      { title: "Storage", href: "/manager/storage", icon: faBoxArchive, module: "parking" },
+      { title: "Assets", href: "/manager/assets", icon: faBox, module: "assets" },
+      { title: "Inspections", href: "/manager/inspections", icon: faClipboardCheck, module: "inspections" },
+      { title: "Violations", href: "/manager/violations", icon: faTriangleExclamation, module: "violations" },
     ],
   },
   {
     title: "Leasing",
     items: [
-      { title: "Applications", href: "/manager/applications", icon: FileText, module: "applications" },
-      { title: "Showings", href: "/manager/showings", icon: Calendar, module: "showings" },
-      { title: "Leases", href: "/manager/leases", icon: Key, module: "leases" },
-      { title: "Terminations", href: "/manager/terminations", icon: FileX, module: "terminations" },
-      { title: "Rent Roll", href: "/manager/rent-roll", icon: ScrollText, module: "leases" },
+      { title: "Applications", href: "/manager/applications", icon: faFileLines, module: "applications" },
+      { title: "Showings", href: "/manager/showings", icon: faCalendar, module: "showings" },
+      { title: "Leases", href: "/manager/leases", icon: faKey, module: "leases" },
+      { title: "Terminations", href: "/manager/terminations", icon: faFileCircleXmark, module: "terminations" },
+      { title: "Rent Roll", href: "/manager/rent-roll", icon: faScroll, module: "leases" },
     ],
   },
   {
     title: "Maintenance",
     items: [
-      { title: "Requests", href: "/manager/maintenance", icon: Wrench, module: "maintenance" },
-      { title: "Vendors", href: "/manager/vendors", icon: HardHat, module: "vendors" },
+      { title: "Requests", href: "/manager/maintenance", icon: faWrench, module: "maintenance" },
+      { title: "Vendors", href: "/manager/vendors", icon: faHardHat, module: "vendors" },
     ],
   },
   {
     title: "Community",
     items: [
-      { title: "Tenants", href: "/manager/tenants", icon: Users, module: "tenants" },
-      { title: "Complaints", href: "/manager/complaints", icon: FileText, module: "complaints" },
-      { title: "Tasks", href: "/manager/tasks", icon: CheckSquare, module: "tasks" },
-      { title: "Inbox", href: "/manager/inbox", icon: Inbox, module: null },
-      { title: "Announcements", href: "/manager/announcements", icon: Megaphone, module: "announcements" },
+      { title: "Tenants", href: "/manager/tenants", icon: faUsers, module: "tenants" },
+      { title: "Complaints", href: "/manager/complaints", icon: faFileLines, module: "complaints" },
+      { title: "Tasks", href: "/manager/tasks", icon: faSquareCheck, module: "tasks" },
+      { title: "Inbox", href: "/manager/inbox", icon: faInbox, module: null },
+      { title: "Announcements", href: "/manager/announcements", icon: faBullhorn, module: "announcements" },
     ],
   },
   {
     title: "Financials",
     items: [
-      { title: "Payments", href: "/manager/payments", icon: CreditCard, module: "payments" },
-      { title: "Expenses", href: "/manager/expenses", icon: Receipt, module: "expenses" },
+      { title: "Payments", href: "/manager/payments", icon: faCreditCard, module: "payments" },
+      { title: "Expenses", href: "/manager/expenses", icon: faReceipt, module: "expenses" },
     ],
   },
   {
     title: "Data",
     items: [
-      { title: "Documents", href: "/manager/documents", icon: FolderOpen, module: null },
-      { title: "Reports", href: "/manager/reports", icon: PieChart, module: null },
+      { title: "Documents", href: "/manager/documents", icon: faFolderOpen, module: null },
+      { title: "Reports", href: "/manager/reports", icon: faChartPie, module: null },
     ],
   }
 ];
@@ -326,7 +327,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                                 : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             )}
                           >
-                            <item.icon className="h-5 w-5" />
+                            <FontAwesomeIcon icon={item.icon} className="h-5 w-5" />
                           </Link>
                         </TooltipTrigger>
                         <TooltipContent side="right" sideOffset={10}>
@@ -350,7 +351,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                                 : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             )}
                           >
-                            <item.icon className="h-5 w-5" />
+                            <FontAwesomeIcon icon={item.icon} className="h-5 w-5" />
                           </Link>
                         </TooltipTrigger>
                         <TooltipContent side="right" sideOffset={10}>
@@ -376,7 +377,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                               : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                           )}
                         >
-                          <item.icon className="h-4 w-4 shrink-0" />
+                          <FontAwesomeIcon icon={item.icon} className="h-4 w-4 shrink-0" />
                           <span className="truncate">{item.title}</span>
                         </Link>
                       );
@@ -408,7 +409,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                             }}
                           >
                             <span className={cn(hasActiveItem && !groupOpen && "text-primary")}>{group.title}</span>
-                            <ChevronDown className={cn(
+                            <FontAwesomeIcon icon={faChevronDown} className={cn(
                               "h-3 w-3 transition-transform duration-200",
                               !groupOpen && "-rotate-90"
                             )} />
@@ -427,7 +428,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                                       : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                                   )}
                                 >
-                                  <item.icon className="h-4 w-4 shrink-0" />
+                                  <FontAwesomeIcon icon={item.icon} className="h-4 w-4 shrink-0" />
                                   <span className="truncate">{item.title}</span>
                                 </Link>
                               );
@@ -451,9 +452,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               title={sidebarMinimized ? "Expand sidebar" : "Collapse sidebar"}
             >
               {sidebarMinimized ? (
-                <ChevronRight className="h-4 w-4" />
+                <FontAwesomeIcon icon={faChevronRight} className="h-4 w-4" />
               ) : (
-                <ChevronLeft className="h-4 w-4" />
+                <FontAwesomeIcon icon={faChevronLeft} className="h-4 w-4" />
               )}
             </Button>
           </div>
@@ -474,18 +475,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               )}
               <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
                 <Link href="/manager/inbox">
-                  <Inbox className="h-5 w-5" />
+                  <FontAwesomeIcon icon={faInbox} className="h-5 w-5" />
                 </Link>
               </Button>
               <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
                 <Link href="/manager/notifications">
-                  <Bell className="h-5 w-5" />
+                  <FontAwesomeIcon icon={faBell} className="h-5 w-5" />
                   <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />
                 </Link>
               </Button>
               <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-foreground" asChild>
                 <Link href="/manager/settings">
-                  <Settings className="h-5 w-5" />
+                  <FontAwesomeIcon icon={faGear} className="h-5 w-5" />
                 </Link>
               </Button>
               
@@ -509,25 +510,25 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem>
-                    <User className="mr-2 h-4 w-4" />
+                    <FontAwesomeIcon icon={faUser} className="mr-2 h-4 w-4" />
                     <span>Profile</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem>
-                    <Video className="mr-2 h-4 w-4" />
+                    <FontAwesomeIcon icon={faVideo} className="mr-2 h-4 w-4" />
                     <span>Book Online Tour</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem>
-                    <HelpCircle className="mr-2 h-4 w-4" />
+                    <FontAwesomeIcon icon={faCircleQuestion} className="mr-2 h-4 w-4" />
                     <span>Support Central</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
-                    {theme === "light" ? <Moon className="mr-2 h-4 w-4" /> : <Sun className="mr-2 h-4 w-4" />}
+                    {theme === "light" ? <FontAwesomeIcon icon={faMoon} className="mr-2 h-4 w-4" /> : <FontAwesomeIcon icon={faSun} className="mr-2 h-4 w-4" />}
                     <span>{theme === "light" ? "Dark Mode" : "Light Mode"}</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleLogout} className="text-red-500 focus:text-red-500">
-                    <LogOut className="mr-2 h-4 w-4" />
+                    <FontAwesomeIcon icon={faRightFromBracket} className="mr-2 h-4 w-4" />
                     <span>Log out</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>

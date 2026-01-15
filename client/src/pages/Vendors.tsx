@@ -12,9 +12,10 @@ import {
   SelectTrigger,
   SelectValue, 
 } from "@/components/ui/select";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { 
-  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, Building, User
-} from "lucide-react";
+  faPlus, faMagnifyingGlass, faArrowLeft, faFloppyDisk, faEllipsis, faTrash, faPen, faBuilding, faUser
+} from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -232,7 +233,7 @@ export default function Vendors() {
         <div className="max-w-2xl mx-auto space-y-6 pb-10">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={handleCancel} data-testid="button-back">
-              <ArrowLeft className="h-4 w-4" />
+              <FontAwesomeIcon icon={faArrowLeft} className="h-4 w-4" />
             </Button>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">
@@ -382,7 +383,7 @@ export default function Vendors() {
               disabled={createMutation.isPending || updateMutation.isPending}
               data-testid="button-save"
             >
-              <Save className="mr-2 h-4 w-4" /> 
+              <FontAwesomeIcon icon={faFloppyDisk} className="mr-2 h-4 w-4" /> 
               {viewMode === 'create' ? "Create Vendor" : "Save Changes"}
             </Button>
           </div>
@@ -400,13 +401,13 @@ export default function Vendors() {
             <p className="text-muted-foreground">Manage maintenance vendors and contractors</p>
           </div>
           <Button onClick={handleCreateNew} data-testid="button-add-vendor">
-            <Plus className="mr-2 h-4 w-4" /> Add Vendor
+            <FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> Add Vendor
           </Button>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input 
               placeholder="Search vendors..." 
               className="pl-10"
@@ -479,9 +480,9 @@ export default function Vendors() {
                       <TableCell>
                         <Badge variant={vendor.isInternal ? "default" : "outline"}>
                           {vendor.isInternal ? (
-                            <><User className="mr-1 h-3 w-3" /> Internal</>
+                            <><FontAwesomeIcon icon={faUser} className="mr-1 h-3 w-3" /> Internal</>
                           ) : (
-                            <><Building className="mr-1 h-3 w-3" /> External</>
+                            <><FontAwesomeIcon icon={faBuilding} className="mr-1 h-3 w-3" /> External</>
                           )}
                         </Badge>
                       </TableCell>
@@ -494,12 +495,12 @@ export default function Vendors() {
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon" data-testid={`button-actions-${vendor.id}`}>
-                              <MoreHorizontal className="h-4 w-4" />
+                              <FontAwesomeIcon icon={faEllipsis} className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => handleEdit(vendor)}>
-                              <Edit2 className="mr-2 h-4 w-4" /> Edit
+                              <FontAwesomeIcon icon={faPen} className="mr-2 h-4 w-4" /> Edit
                             </DropdownMenuItem>
                             <DropdownMenuItem 
                               className="text-destructive"
@@ -508,7 +509,7 @@ export default function Vendors() {
                                 setDeleteDialogOpen(true);
                               }}
                             >
-                              <Trash2 className="mr-2 h-4 w-4" /> Delete
+                              <FontAwesomeIcon icon={faTrash} className="mr-2 h-4 w-4" /> Delete
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
