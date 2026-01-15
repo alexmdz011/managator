@@ -9,7 +9,7 @@ import NotFound from "@/pages/not-found";
 
 // Auth Pages
 import Login from "@/pages/Login";
-import Waitlist from "@/pages/Waitlist";
+import FreeTrial from "@/pages/FreeTrial";
 
 // Manager Portal Pages
 import Dashboard from "@/pages/Dashboard";
@@ -137,7 +137,7 @@ function Router() {
     <Switch>
       {/* Public Routes */}
       <Route path="/login" component={Login} />
-      <Route path="/waitlist" component={Waitlist} />
+      <Route path="/trial" component={FreeTrial} />
       <Route path="/api-docs" component={ApiDocs} />
       <Route path="/apply/:shareToken" component={PublicApplicationForm} />
       <Route path="/:slug/apply" component={PublicTenantApplications} />

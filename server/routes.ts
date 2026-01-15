@@ -635,7 +635,56 @@ export async function registerRoutes(
     }
   });
 
-  // Public: Early Access Waitlist signup
+  // Public: Free Trial signup (alias for waitlist)
+  app.post("/api/trial", async (req, res) => {
+    try {
+      const { fullName, companyOrWebsite, email, phone, numberOfUnits } = req.body;
+      
+      if (!fullName || !companyOrWebsite || !email || !phone || !numberOfUnits) {
+        return res.status(400).json({ error: "All fields are required" });
+      }
+
+      // Check if email already exists
+      const existing = await storage.getWaitlistEntryByEmail(email);
+      if (existing) {
+        return res.status(400).json({ error: "This email is already registered for a trial" });
+      }
+
+      // Create trial entry (stored in waitlist table)
+      const entry = await storage.createWaitlistEntry({
+        fullName,
+        companyOrWebsite,
+        email,
+        phone,
+        numberOfUnits: parseInt(numberOfUnits, 10),
+      });
+
+      // Send confirmation email to user
+      await sendWaitlistConfirmationEmail({
+        fullName,
+        email,
+        companyOrWebsite,
+        phone,
+        numberOfUnits: parseInt(numberOfUnits, 10),
+      });
+
+      // Send notification to admins
+      await sendWaitlistNotificationToAdmin({
+        fullName,
+        email,
+        companyOrWebsite,
+        phone,
+        numberOfUnits: parseInt(numberOfUnits, 10),
+      });
+
+      res.status(201).json({ message: "Trial signup successful", id: entry.id });
+    } catch (error) {
+      console.error("Trial signup error:", error);
+      res.status(500).json({ error: "Failed to start trial" });
+    }
+  });
+
+  // Public: Early Access Waitlist signup (legacy)
   app.post("/api/waitlist", async (req, res) => {
     try {
       const { fullName, companyOrWebsite, email, phone, numberOfUnits } = req.body;

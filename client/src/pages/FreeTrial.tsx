@@ -8,7 +8,7 @@ import { CheckCircle2 } from "lucide-react";
 import logoDark from "@/assets/logo-website.png";
 import logoLight from "@/assets/logo-website-light.png";
 
-export default function Waitlist() {
+export default function FreeTrial() {
   const { theme } = useTheme();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export default function Waitlist() {
     setIsLoading(true);
 
     try {
-      const response = await fetch("/api/waitlist", {
+      const response = await fetch("/api/trial", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
@@ -35,7 +35,7 @@ export default function Waitlist() {
 
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || "Failed to join waitlist");
+        throw new Error(data.error || "Failed to start trial");
       }
 
       setIsSuccess(true);
@@ -50,23 +50,22 @@ export default function Waitlist() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-6">
         <div className="w-full max-w-md">
-          <div className="flex items-center justify-center mb-10">
-            <img 
-              src={theme === 'dark' ? logoDark : logoLight} 
-              alt="Managator" 
-              className="h-6 w-auto" 
-            />
-          </div>
-          
           <Card className="border shadow-sm">
             <CardContent className="p-10 text-center space-y-6">
+              <div className="flex justify-center mb-4">
+                <img 
+                  src={theme === 'dark' ? logoDark : logoLight} 
+                  alt="Managator" 
+                  className="h-6 w-auto" 
+                />
+              </div>
               <div className="mx-auto w-16 h-16 bg-emerald-500/10 flex items-center justify-center">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-2xl font-semibold tracking-tight">You're on the list!</h2>
+                <h2 className="text-2xl font-semibold tracking-tight">You're all set!</h2>
                 <p className="text-muted-foreground">
-                  Thank you for signing up for early access. We'll reach out soon with more information.
+                  Thank you for signing up. We'll send you an email with your login details shortly.
                 </p>
               </div>
               <Button 
@@ -87,19 +86,16 @@ export default function Waitlist() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-6">
       <div className="w-full max-w-md">
-        <div className="flex items-center justify-center mb-10">
-          <img 
-            src={theme === 'dark' ? logoDark : logoLight} 
-            alt="Managator" 
-            className="h-6 w-auto" 
-          />
-        </div>
-        
         <Card className="border shadow-sm">
           <CardContent className="p-8">
-            <div className="text-center mb-8">
-              <h1 className="text-2xl font-semibold tracking-tight mb-2">Join the Waitlist</h1>
-              <p className="text-muted-foreground">Get early access to Managator</p>
+            <div className="flex flex-col items-center mb-8">
+              <img 
+                src={theme === 'dark' ? logoDark : logoLight} 
+                alt="Managator" 
+                className="h-6 w-auto mb-4" 
+              />
+              <h1 className="text-2xl font-semibold tracking-tight mb-2">Start a Free Trial</h1>
+              <p className="text-muted-foreground text-sm">Try Managator free for 14 days</p>
             </div>
             
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -182,10 +178,10 @@ export default function Waitlist() {
                 disabled={isLoading}
                 data-testid="button-submit"
               >
-                {isLoading ? "Submitting..." : "Join Waitlist"}
+                {isLoading ? "Starting Trial..." : "Start Free Trial"}
               </Button>
 
-              <p className="text-sm text-center text-muted-foreground pt-4">
+              <p className="text-xs text-center text-muted-foreground pt-4">
                 Already have an account?{" "}
                 <a href="/login" className="text-primary hover:underline font-medium">
                   Sign in
