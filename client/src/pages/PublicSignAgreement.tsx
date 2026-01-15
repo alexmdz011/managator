@@ -5,7 +5,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { SignatureCanvas } from "@/components/ui/signature-canvas";
 import { Loader2, FileText, CheckCircle, AlertCircle, Building, Calendar, DollarSign, PenTool } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -43,8 +42,8 @@ export default function PublicSignAgreement() {
   const [data, setData] = useState<AgreementData | null>(null);
   const [signed, setSigned] = useState(false);
   const [signedByName, setSignedByName] = useState("");
-  const [signatureData, setSignatureData] = useState<string | null>(null);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [confirmDigitalSignature, setConfirmDigitalSignature] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -71,10 +70,10 @@ export default function PublicSignAgreement() {
   }, [token]);
 
   const handleSign = async () => {
-    if (!agreedToTerms) {
+    if (!confirmDigitalSignature) {
       toast({
-        title: "Agreement Required",
-        description: "Please check the box to confirm you agree to the terms.",
+        title: "Confirmation Required",
+        description: "Please confirm you agree to use a digital signature.",
         variant: "destructive",
       });
       return;
@@ -89,10 +88,10 @@ export default function PublicSignAgreement() {
       return;
     }
 
-    if (!signatureData) {
+    if (!agreedToTerms) {
       toast({
-        title: "Signature Required",
-        description: "Please draw your signature in the signature box.",
+        title: "Agreement Required",
+        description: "Please check the box to confirm you agree to the terms.",
         variant: "destructive",
       });
       return;
@@ -104,8 +103,7 @@ export default function PublicSignAgreement() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 
-          signedByName: signedByName.trim(),
-          signatureData: signatureData
+          signedByName: signedByName.trim()
         }),
       });
 
@@ -255,26 +253,34 @@ export default function PublicSignAgreement() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            <div className="flex items-start space-x-3">
+              <Checkbox
+                id="confirmDigitalSignature"
+                checked={confirmDigitalSignature}
+                onCheckedChange={(checked) => setConfirmDigitalSignature(checked === true)}
+                data-testid="checkbox-confirm-digital-signature"
+              />
+              <label htmlFor="confirmDigitalSignature" className="text-sm leading-relaxed cursor-pointer">
+                I agree to use an electronic signature to sign this lease agreement. I understand that my typed name below will serve as my legally binding signature.
+              </label>
+            </div>
+
             <div className="space-y-2">
-              <Label htmlFor="signedByName">Full Legal Name</Label>
+              <Label htmlFor="signedByName">Type Your Full Legal Name as Your Signature</Label>
               <Input
                 id="signedByName"
                 value={signedByName}
                 onChange={(e) => setSignedByName(e.target.value)}
                 placeholder="Enter your full legal name"
+                className="text-lg font-medium"
                 data-testid="input-signed-name"
               />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Your Signature</Label>
-              <SignatureCanvas
-                onSignatureChange={setSignatureData}
-                disabled={signing}
-              />
-              <p className="text-xs text-muted-foreground">
-                Use your mouse or finger to draw your signature in the box above
-              </p>
+              {signedByName.trim() && (
+                <div className="mt-2 p-4 bg-muted/50 rounded-lg">
+                  <p className="text-xs text-muted-foreground mb-1">Your signature will appear as:</p>
+                  <p className="text-xl italic font-serif">{signedByName}</p>
+                </div>
+              )}
             </div>
 
             <div className="flex items-start space-x-3">
@@ -292,7 +298,7 @@ export default function PublicSignAgreement() {
 
             <Button
               onClick={handleSign}
-              disabled={signing || !agreedToTerms || !signedByName.trim() || !signatureData}
+              disabled={signing || !agreedToTerms || !signedByName.trim() || !confirmDigitalSignature}
               className="w-full"
               size="lg"
               data-testid="button-sign-agreement"
