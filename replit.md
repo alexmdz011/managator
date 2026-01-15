@@ -119,6 +119,24 @@ Property-level parking spaces with assignment capability. Features:
 - API: `/api/parking` (CRUD operations)
 - Manager Portal: `/manager/parking`
 
+### Storage Module
+Property-level storage units that can be assigned to leases. Features:
+- Label (unique identifier within property)
+- Size: small, medium, large
+- Monthly rate (in cents)
+- Status: available, assigned, inactive
+- Tenant assignment (via lease_resources table)
+- Notes field for additional information
+- API: `/api/storage` (CRUD operations)
+- Manager Portal: `/manager/storage`
+
+### Lease Resources
+Link parking spaces and storage units to leases. Features:
+- Many-to-many relationship between leases and resources
+- Resource types: parking, storage
+- Monthly amount tracking for billing
+- Automatic status update when assigned to lease
+
 ### Assets Module
 Track property and unit-level assets with maintenance history. Features:
 - Name, category (Appliance, HVAC, Plumbing, Electrical, Fixture, Other)
