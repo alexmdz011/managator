@@ -26,10 +26,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { 
-  faMagnifyingGlass, faPlus, faEllipsis, faTrash, faEye, faCalendar, faKey, faUser, faDollarSign, faBuilding, faFileLines, faPen, faArrowLeft, faCheck, faSort, faUserPlus, faEnvelope, faPhone, faPaperPlane, faFloppyDisk, faUpload, faDownload, faPrint, faSpinner, faWandMagicSparkles, faBold, faItalic, faUnderline, faList, faListOl, faXmark, faCircleCheck, faClock
-} from "@fortawesome/free-solid-svg-icons";
+  Search, Plus, MoreHorizontal, Trash2, Eye, Calendar, Key, User, DollarSign, Building2, FileText, Edit2, ArrowLeft, Check, ChevronsUpDown, UserPlus, Mail, Phone, Send, Save, Upload, Download, Printer, Loader2, Sparkles, Bold, Italic, Underline, List, ListOrdered, X, CheckCircle2, PenTool, Clock
+} from "lucide-react";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -105,7 +104,7 @@ function LeaseAgreementCard({ leaseId }: { leaseId: number }) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <FontAwesomeIcon icon={faFileLines} className="h-5 w-5" />
+            <FileText className="h-5 w-5" />
             Lease Agreement
           </CardTitle>
         </CardHeader>
@@ -136,7 +135,7 @@ function LeaseAgreementCard({ leaseId }: { leaseId: number }) {
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2">
-            <FontAwesomeIcon icon={faFileLines} className="h-5 w-5" />
+            <FileText className="h-5 w-5" />
             Lease Agreement
           </CardTitle>
           {getAgreementStatusBadge(latestAgreement.status)}
@@ -146,20 +145,20 @@ function LeaseAgreementCard({ leaseId }: { leaseId: number }) {
         {latestAgreement.status === 'Signed' && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
-              <FontAwesomeIcon icon={faCircleCheck} className="h-4 w-4" />
+              <CheckCircle2 className="h-4 w-4" />
               <span className="text-sm font-medium">Agreement Signed</span>
             </div>
             
             <div className="p-4 bg-muted/50 rounded-lg space-y-3">
               <div className="flex items-center gap-2 text-sm">
-                <FontAwesomeIcon icon={faPen} className="h-4 w-4 text-muted-foreground" />
+                <PenTool className="h-4 w-4 text-muted-foreground" />
                 <span className="text-muted-foreground">Signed by:</span>
                 <span className="font-medium">{latestAgreement.signedByName}</span>
               </div>
               
               {latestAgreement.signedAt && (
                 <div className="flex items-center gap-2 text-sm">
-                  <FontAwesomeIcon icon={faClock} className="h-4 w-4 text-muted-foreground" />
+                  <Clock className="h-4 w-4 text-muted-foreground" />
                   <span className="text-muted-foreground">Signed on:</span>
                   <span className="font-medium">
                     {new Date(latestAgreement.signedAt).toLocaleDateString('en-US', {
@@ -187,21 +186,21 @@ function LeaseAgreementCard({ leaseId }: { leaseId: number }) {
 
         {latestAgreement.status === 'Sent' && (
           <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
-            <FontAwesomeIcon icon={faEnvelope} className="h-4 w-4" />
+            <Mail className="h-4 w-4" />
             <span className="text-sm">Agreement sent to tenant for signature</span>
           </div>
         )}
 
         {latestAgreement.status === 'Viewed' && (
           <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400">
-            <FontAwesomeIcon icon={faEye} className="h-4 w-4" />
+            <Eye className="h-4 w-4" />
             <span className="text-sm">Tenant has viewed the agreement</span>
           </div>
         )}
 
         {latestAgreement.status === 'Draft' && (
           <div className="flex items-center gap-2 text-muted-foreground">
-            <FontAwesomeIcon icon={faFileLines} className="h-4 w-4" />
+            <FileText className="h-4 w-4" />
             <span className="text-sm">Agreement is in draft status</span>
           </div>
         )}
@@ -759,7 +758,7 @@ export default function Leases() {
         <div className="space-y-6 p-6">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={() => setViewMode('list')} data-testid="button-back">
-              <FontAwesomeIcon icon={faArrowLeft} className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5" />
             </Button>
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">Create New Lease</h1>
@@ -786,7 +785,7 @@ export default function Leases() {
                           {createForm.propertyId
                             ? properties.find(p => p.id === parseInt(createForm.propertyId))?.name
                             : "Search and select property..."}
-                          <FontAwesomeIcon icon={faSort} className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-[400px] p-0">
@@ -804,7 +803,7 @@ export default function Leases() {
                                     setPropertyOpen(false);
                                   }}
                                 >
-                                  <FontAwesomeIcon icon={faCheck} className={cn("mr-2 h-4 w-4", createForm.propertyId === String(p.id) ? "opacity-100" : "opacity-0")} />
+                                  <Check className={cn("mr-2 h-4 w-4", createForm.propertyId === String(p.id) ? "opacity-100" : "opacity-0")} />
                                   <div>
                                     <p className="font-medium">{p.name}</p>
                                     <p className="text-xs text-muted-foreground">{p.address}, {p.city}</p>
@@ -832,7 +831,7 @@ export default function Leases() {
                           {createForm.unitId
                             ? `Unit ${units.find(u => u.id === parseInt(createForm.unitId))?.number}`
                             : "Search and select unit..."}
-                          <FontAwesomeIcon icon={faSort} className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-[400px] p-0">
@@ -852,7 +851,7 @@ export default function Leases() {
                                     setUnitOpen(false);
                                   }}
                                 >
-                                  <FontAwesomeIcon icon={faCheck} className={cn("mr-2 h-4 w-4", createForm.unitId === String(u.id) ? "opacity-100" : "opacity-0")} />
+                                  <Check className={cn("mr-2 h-4 w-4", createForm.unitId === String(u.id) ? "opacity-100" : "opacity-0")} />
                                   <div>
                                     <p className="font-medium">Unit {u.number}</p>
                                     <p className="text-xs text-muted-foreground">
@@ -879,7 +878,7 @@ export default function Leases() {
                         size="sm"
                         onClick={() => setTenantMode('select')}
                       >
-                        <FontAwesomeIcon icon={faUser} className="h-4 w-4 mr-1" /> Select Existing
+                        <User className="h-4 w-4 mr-1" /> Select Existing
                       </Button>
                       <Button
                         type="button"
@@ -890,7 +889,7 @@ export default function Leases() {
                           setCreateForm(f => ({ ...f, tenantId: "", tenantName: "", tenantEmail: "", tenantPhone: "" }));
                         }}
                       >
-                        <FontAwesomeIcon icon={faUserPlus} className="h-4 w-4 mr-1" /> Add New
+                        <UserPlus className="h-4 w-4 mr-1" /> Add New
                       </Button>
                     </div>
                   </div>
@@ -909,7 +908,7 @@ export default function Leases() {
                             {createForm.tenantId
                               ? createForm.tenantName
                               : "Search for existing tenant..."}
-                            <FontAwesomeIcon icon={faSort} className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-[500px] p-0">
@@ -924,16 +923,16 @@ export default function Leases() {
                                     value={`${t.name} ${t.email}`}
                                     onSelect={() => handleSelectTenant(t)}
                                   >
-                                    <FontAwesomeIcon icon={faCheck} className={cn("mr-2 h-4 w-4", createForm.tenantId === String(t.id) ? "opacity-100" : "opacity-0")} />
+                                    <Check className={cn("mr-2 h-4 w-4", createForm.tenantId === String(t.id) ? "opacity-100" : "opacity-0")} />
                                     <div className="flex-1">
                                       <p className="font-medium">{t.name}</p>
                                       <div className="flex gap-4 text-xs text-muted-foreground">
                                         <span className="flex items-center gap-1">
-                                          <FontAwesomeIcon icon={faEnvelope} className="h-3 w-3" /> {t.email}
+                                          <Mail className="h-3 w-3" /> {t.email}
                                         </span>
                                         {t.phone && (
                                           <span className="flex items-center gap-1">
-                                            <FontAwesomeIcon icon={faPhone} className="h-3 w-3" /> {t.phone}
+                                            <Phone className="h-3 w-3" /> {t.phone}
                                           </span>
                                         )}
                                       </div>
@@ -950,7 +949,7 @@ export default function Leases() {
                         <div className="p-4 bg-muted/50 rounded-lg">
                           <div className="flex items-center gap-3">
                             <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                              <FontAwesomeIcon icon={faUser} className="h-5 w-5 text-primary" />
+                              <User className="h-5 w-5 text-primary" />
                             </div>
                             <div>
                               <p className="font-medium">{createForm.tenantName}</p>
@@ -1268,7 +1267,7 @@ export default function Leases() {
                         disabled={createMutation.isPending || !createForm.propertyId || !createForm.unitId || !createForm.tenantName || !createForm.tenantEmail || !createForm.startDate || !createForm.endDate || !createForm.monthlyRent}
                         data-testid="button-save-close"
                       >
-                        <FontAwesomeIcon icon={faFloppyDisk} className="h-4 w-4 mr-2" />
+                        <Save className="h-4 w-4 mr-2" />
                         Save & Close
                       </Button>
                       <Button 
@@ -1277,7 +1276,7 @@ export default function Leases() {
                         disabled={isGenerating || createMutation.isPending || !createForm.propertyId || !createForm.unitId || !createForm.tenantName || !createForm.tenantEmail || !createForm.startDate || !createForm.endDate || !createForm.monthlyRent}
                         data-testid="button-generate-send"
                       >
-                        <FontAwesomeIcon icon={faFileLines} className="h-4 w-4 mr-2" />
+                        <FileText className="h-4 w-4 mr-2" />
                         {isGenerating ? 'Generating Agreement...' : 'Generate Agreement'}
                       </Button>
                     </div>
@@ -1328,22 +1327,22 @@ export default function Leases() {
                       </div>
                     </div>
                     <Button variant="ghost" size="icon" onClick={handleClosePreview} className="text-muted-foreground hover:text-foreground">
-                      <FontAwesomeIcon icon={faXmark} className="h-5 w-5" />
+                      <X className="h-5 w-5" />
                     </Button>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex flex-wrap gap-2 pb-4 border-b">
                     <Button variant="outline" size="sm" onClick={openEditMode}>
-                      <FontAwesomeIcon icon={faPen} className="h-4 w-4 mr-2" />
+                      <Edit2 className="h-4 w-4 mr-2" />
                       Edit
                     </Button>
                     <Button variant="outline" size="sm" onClick={handleDownloadPdf}>
-                      <FontAwesomeIcon icon={faDownload} className="h-4 w-4 mr-2" />
+                      <Download className="h-4 w-4 mr-2" />
                       Download
                     </Button>
                     <Button variant="outline" size="sm" onClick={handlePrintPdf}>
-                      <FontAwesomeIcon icon={faPrint} className="h-4 w-4 mr-2" />
+                      <Printer className="h-4 w-4 mr-2" />
                       Print
                     </Button>
                   </div>
@@ -1353,7 +1352,7 @@ export default function Leases() {
                       <div className="relative">
                         {isPdfLoading && (
                           <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
-                            <FontAwesomeIcon icon={faSpinner} className="h-6 w-6 animate-spin text-primary" />
+                            <Loader2 className="h-6 w-6 animate-spin text-primary" />
                             <span className="ml-2 text-sm">Loading preview...</span>
                           </div>
                         )}
@@ -1375,12 +1374,12 @@ export default function Leases() {
                     <Button onClick={handleSendAgreement} disabled={isSending}>
                       {isSending ? (
                         <>
-                          <FontAwesomeIcon icon={faSpinner} className="h-4 w-4 mr-2 animate-spin" />
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                           Sending...
                         </>
                       ) : (
                         <>
-                          <FontAwesomeIcon icon={faPaperPlane} className="h-4 w-4 mr-2" />
+                          <Send className="h-4 w-4 mr-2" />
                           Send for E-Sign
                         </>
                       )}
@@ -1399,27 +1398,27 @@ export default function Leases() {
                       <CardDescription>Make changes to the agreement content</CardDescription>
                     </div>
                     <Button variant="ghost" size="icon" onClick={() => setAgreementWorkspaceMode('preview')} className="text-muted-foreground hover:text-foreground">
-                      <FontAwesomeIcon icon={faXmark} className="h-5 w-5" />
+                      <X className="h-5 w-5" />
                     </Button>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit">
                     <Button variant="ghost" size="sm" onClick={() => applyFormatting('bold')} className="h-8 w-8 p-0">
-                      <FontAwesomeIcon icon={faBold} className="h-4 w-4" />
+                      <Bold className="h-4 w-4" />
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => applyFormatting('italic')} className="h-8 w-8 p-0">
-                      <FontAwesomeIcon icon={faItalic} className="h-4 w-4" />
+                      <Italic className="h-4 w-4" />
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => applyFormatting('underline')} className="h-8 w-8 p-0">
-                      <FontAwesomeIcon icon={faUnderline} className="h-4 w-4" />
+                      <Underline className="h-4 w-4" />
                     </Button>
                     <div className="w-px bg-border mx-1" />
                     <Button variant="ghost" size="sm" onClick={() => applyFormatting('insertUnorderedList')} className="h-8 w-8 p-0">
-                      <FontAwesomeIcon icon={faList} className="h-4 w-4" />
+                      <List className="h-4 w-4" />
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => applyFormatting('insertOrderedList')} className="h-8 w-8 p-0">
-                      <FontAwesomeIcon icon={faListOl} className="h-4 w-4" />
+                      <ListOrdered className="h-4 w-4" />
                     </Button>
                   </div>
 
@@ -1437,12 +1436,12 @@ export default function Leases() {
                     <Button onClick={handleEditorSave} disabled={isSavingEdit}>
                       {isSavingEdit ? (
                         <>
-                          <FontAwesomeIcon icon={faSpinner} className="h-4 w-4 mr-2 animate-spin" />
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                           Saving...
                         </>
                       ) : (
                         <>
-                          <FontAwesomeIcon icon={faFloppyDisk} className="h-4 w-4 mr-2" />
+                          <Save className="h-4 w-4 mr-2" />
                           Save Changes
                         </>
                       )}
@@ -1464,7 +1463,7 @@ export default function Leases() {
         <div className="space-y-6 p-6">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={() => { setViewMode('list'); setSelectedLease(null); }} data-testid="button-back">
-              <FontAwesomeIcon icon={faArrowLeft} className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5" />
             </Button>
             <div className="flex-1">
               <h1 className="text-2xl font-semibold tracking-tight">{selectedLease.tenantName}</h1>
@@ -1541,7 +1540,7 @@ export default function Leases() {
                     </SelectContent>
                   </Select>
                   <Button variant="destructive" size="sm" onClick={() => { setLeaseToDelete(selectedLease.id); setDeleteDialogOpen(true); }} data-testid="button-delete-lease">
-                    <FontAwesomeIcon icon={faTrash} className="h-4 w-4 mr-2" /> Delete Lease
+                    <Trash2 className="h-4 w-4 mr-2" /> Delete Lease
                   </Button>
                 </div>
               </CardContent>
@@ -1554,16 +1553,16 @@ export default function Leases() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center gap-3">
-                    <FontAwesomeIcon icon={faUser} className="h-4 w-4 text-muted-foreground" />
+                    <User className="h-4 w-4 text-muted-foreground" />
                     <span>{selectedLease.tenantName}</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <FontAwesomeIcon icon={faFileLines} className="h-4 w-4 text-muted-foreground" />
+                    <FileText className="h-4 w-4 text-muted-foreground" />
                     <span>{selectedLease.tenantEmail}</span>
                   </div>
                   {selectedLease.tenantPhone && (
                     <div className="flex items-center gap-3">
-                      <FontAwesomeIcon icon={faCalendar} className="h-4 w-4 text-muted-foreground" />
+                      <Calendar className="h-4 w-4 text-muted-foreground" />
                       <span>{selectedLease.tenantPhone}</span>
                     </div>
                   )}
@@ -1587,7 +1586,7 @@ export default function Leases() {
             <p className="text-sm text-muted-foreground">Manage property leases and tenant agreements</p>
           </div>
           <Button onClick={() => setViewMode('create')} data-testid="button-new-lease">
-            <FontAwesomeIcon icon={faPlus} className="h-4 w-4 mr-2" /> New Lease
+            <Plus className="h-4 w-4 mr-2" /> New Lease
           </Button>
         </div>
 
@@ -1616,7 +1615,7 @@ export default function Leases() {
 
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input placeholder="Search by tenant name or email..." className="pl-10" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} data-testid="input-search" />
           </div>
           <Select value={propertyFilter} onValueChange={setPropertyFilter}>
@@ -1684,16 +1683,16 @@ export default function Leases() {
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
                           <Button variant="ghost" size="icon" data-testid={`menu-lease-${lease.id}`}>
-                            <FontAwesomeIcon icon={faEllipsis} className="h-4 w-4" />
+                            <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setSelectedLease(lease); setViewMode('detail'); }}>
-                            <FontAwesomeIcon icon={faEye} className="h-4 w-4 mr-2" /> View Details
+                            <Eye className="h-4 w-4 mr-2" /> View Details
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem className="text-destructive" onClick={(e) => { e.stopPropagation(); setLeaseToDelete(lease.id); setDeleteDialogOpen(true); }}>
-                            <FontAwesomeIcon icon={faTrash} className="h-4 w-4 mr-2" /> Delete
+                            <Trash2 className="h-4 w-4 mr-2" /> Delete
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -1744,22 +1743,22 @@ export default function Leases() {
                       </div>
                     </div>
                     <Button variant="ghost" size="icon" onClick={handleClosePreview} className="text-muted-foreground hover:text-foreground">
-                      <FontAwesomeIcon icon={faXmark} className="h-5 w-5" />
+                      <X className="h-5 w-5" />
                     </Button>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex flex-wrap gap-2 pb-4 border-b">
                     <Button variant="outline" size="sm" onClick={openEditMode}>
-                      <FontAwesomeIcon icon={faPen} className="h-4 w-4 mr-2" />
+                      <Edit2 className="h-4 w-4 mr-2" />
                       Edit
                     </Button>
                     <Button variant="outline" size="sm" onClick={handleDownloadPdf}>
-                      <FontAwesomeIcon icon={faDownload} className="h-4 w-4 mr-2" />
+                      <Download className="h-4 w-4 mr-2" />
                       Download
                     </Button>
                     <Button variant="outline" size="sm" onClick={handlePrintPdf}>
-                      <FontAwesomeIcon icon={faPrint} className="h-4 w-4 mr-2" />
+                      <Printer className="h-4 w-4 mr-2" />
                       Print
                     </Button>
                   </div>
@@ -1769,7 +1768,7 @@ export default function Leases() {
                       <div className="relative">
                         {isPdfLoading && (
                           <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
-                            <FontAwesomeIcon icon={faSpinner} className="h-6 w-6 animate-spin text-primary" />
+                            <Loader2 className="h-6 w-6 animate-spin text-primary" />
                             <span className="ml-2 text-sm">Loading preview...</span>
                           </div>
                         )}
@@ -1791,12 +1790,12 @@ export default function Leases() {
                     <Button onClick={handleSendAgreement} disabled={isSending}>
                       {isSending ? (
                         <>
-                          <FontAwesomeIcon icon={faSpinner} className="h-4 w-4 mr-2 animate-spin" />
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                           Sending...
                         </>
                       ) : (
                         <>
-                          <FontAwesomeIcon icon={faPaperPlane} className="h-4 w-4 mr-2" />
+                          <Send className="h-4 w-4 mr-2" />
                           Send for E-Sign
                         </>
                       )}
@@ -1815,27 +1814,27 @@ export default function Leases() {
                       <CardDescription>Make changes to the agreement content</CardDescription>
                     </div>
                     <Button variant="ghost" size="icon" onClick={() => setAgreementWorkspaceMode('preview')} className="text-muted-foreground hover:text-foreground">
-                      <FontAwesomeIcon icon={faXmark} className="h-5 w-5" />
+                      <X className="h-5 w-5" />
                     </Button>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex gap-1 p-1 bg-muted rounded-lg w-fit">
                     <Button variant="ghost" size="sm" onClick={() => applyFormatting('bold')} className="h-8 w-8 p-0">
-                      <FontAwesomeIcon icon={faBold} className="h-4 w-4" />
+                      <Bold className="h-4 w-4" />
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => applyFormatting('italic')} className="h-8 w-8 p-0">
-                      <FontAwesomeIcon icon={faItalic} className="h-4 w-4" />
+                      <Italic className="h-4 w-4" />
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => applyFormatting('underline')} className="h-8 w-8 p-0">
-                      <FontAwesomeIcon icon={faUnderline} className="h-4 w-4" />
+                      <Underline className="h-4 w-4" />
                     </Button>
                     <div className="w-px bg-border mx-1" />
                     <Button variant="ghost" size="sm" onClick={() => applyFormatting('insertUnorderedList')} className="h-8 w-8 p-0">
-                      <FontAwesomeIcon icon={faList} className="h-4 w-4" />
+                      <List className="h-4 w-4" />
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => applyFormatting('insertOrderedList')} className="h-8 w-8 p-0">
-                      <FontAwesomeIcon icon={faListOl} className="h-4 w-4" />
+                      <ListOrdered className="h-4 w-4" />
                     </Button>
                   </div>
 
@@ -1853,12 +1852,12 @@ export default function Leases() {
                     <Button onClick={handleEditorSave} disabled={isSavingEdit}>
                       {isSavingEdit ? (
                         <>
-                          <FontAwesomeIcon icon={faSpinner} className="h-4 w-4 mr-2 animate-spin" />
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                           Saving...
                         </>
                       ) : (
                         <>
-                          <FontAwesomeIcon icon={faFloppyDisk} className="h-4 w-4 mr-2" />
+                          <Save className="h-4 w-4 mr-2" />
                           Save Changes
                         </>
                       )}

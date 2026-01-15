@@ -13,10 +13,9 @@ import {
   SelectTrigger,
   SelectValue, 
 } from "@/components/ui/select";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { 
-  faMagnifyingGlass, faPlus, faEllipsis, faTrash, faEye, faDollarSign, faCalendar, faCreditCard, faArrowLeft, faCircleCheck, faCircleExclamation, faClock, faArrowTrendUp, faDownload, faXmark
-} from "@fortawesome/free-solid-svg-icons";
+  Search, Plus, MoreHorizontal, Trash2, Eye, DollarSign, Calendar, CreditCard, ArrowLeft, CheckCircle, AlertCircle, Clock, TrendingUp, Download, X
+} from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -336,7 +335,7 @@ export default function Payments() {
         <div className="space-y-6 p-6">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={() => setViewMode('list')} data-testid="button-back">
-              <FontAwesomeIcon icon={faArrowLeft} className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5" />
             </Button>
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">Create Payment</h1>
@@ -465,7 +464,7 @@ export default function Payments() {
         <div className="space-y-6 p-6">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={() => { setViewMode('list'); setSelectedPayment(null); }} data-testid="button-back">
-              <FontAwesomeIcon icon={faArrowLeft} className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5" />
             </Button>
             <div className="flex-1">
               <h1 className="text-2xl font-semibold tracking-tight">Payment Details</h1>
@@ -560,11 +559,11 @@ export default function Payments() {
                       });
                       setRecordPaymentDialogOpen(true);
                     }} data-testid="button-record-payment">
-                      <FontAwesomeIcon icon={faDollarSign} className="h-4 w-4 mr-2" /> Record Payment
+                      <DollarSign className="h-4 w-4 mr-2" /> Record Payment
                     </Button>
                   )}
                   <Button variant="destructive" size="sm" onClick={() => { setPaymentToDelete(selectedPayment.id); setDeleteDialogOpen(true); }} data-testid="button-delete-payment">
-                    <FontAwesomeIcon icon={faTrash} className="h-4 w-4 mr-2" /> Delete
+                    <Trash2 className="h-4 w-4 mr-2" /> Delete
                   </Button>
                 </div>
               </CardContent>
@@ -577,11 +576,11 @@ export default function Payments() {
               <CardContent className="space-y-3">
                 {selectedPayment.status === 'Pending' && (
                   <Button variant="outline" className="w-full justify-start" onClick={() => updateMutation.mutate({ id: selectedPayment.id, data: { status: 'Late' } })}>
-                    <FontAwesomeIcon icon={faClock} className="h-4 w-4 mr-2" /> Mark as Late
+                    <Clock className="h-4 w-4 mr-2" /> Mark as Late
                   </Button>
                 )}
                 <Button variant="outline" className="w-full justify-start" onClick={() => updateMutation.mutate({ id: selectedPayment.id, data: { status: 'Cancelled' } })}>
-                  <FontAwesomeIcon icon={faCircleExclamation} className="h-4 w-4 mr-2" /> Cancel Payment
+                  <AlertCircle className="h-4 w-4 mr-2" /> Cancel Payment
                 </Button>
               </CardContent>
             </Card>
@@ -636,7 +635,7 @@ export default function Payments() {
             <p className="text-sm text-muted-foreground">Track and manage payment records</p>
           </div>
           <Button onClick={() => setViewMode('create')} data-testid="button-new-payment">
-            <FontAwesomeIcon icon={faPlus} className="h-4 w-4 mr-2" /> New Payment
+            <Plus className="h-4 w-4 mr-2" /> New Payment
           </Button>
         </div>
 
@@ -648,7 +647,7 @@ export default function Payments() {
                   <p className="text-sm text-muted-foreground">Total Collected</p>
                   <p className="text-2xl font-bold text-green-500">{formatCurrency(statistics.totalCollected)}</p>
                 </div>
-                <FontAwesomeIcon icon={faCircleCheck} className="h-8 w-8 text-green-500" />
+                <CheckCircle className="h-8 w-8 text-green-500" />
               </div>
             </CardContent>
           </Card>
@@ -659,7 +658,7 @@ export default function Payments() {
                   <p className="text-sm text-muted-foreground">Outstanding</p>
                   <p className="text-2xl font-bold text-orange-500">{formatCurrency(statistics.totalDue)}</p>
                 </div>
-                <FontAwesomeIcon icon={faClock} className="h-8 w-8 text-orange-500" />
+                <Clock className="h-8 w-8 text-orange-500" />
               </div>
             </CardContent>
           </Card>
@@ -670,7 +669,7 @@ export default function Payments() {
                   <p className="text-sm text-muted-foreground">Overdue</p>
                   <p className="text-2xl font-bold text-red-500">{statistics.overdueCount}</p>
                 </div>
-                <FontAwesomeIcon icon={faCircleExclamation} className="h-8 w-8 text-red-500" />
+                <AlertCircle className="h-8 w-8 text-red-500" />
               </div>
             </CardContent>
           </Card>
@@ -681,7 +680,7 @@ export default function Payments() {
                   <p className="text-sm text-muted-foreground">Collection Rate</p>
                   <p className="text-2xl font-bold">{statistics.collectionRate.toFixed(1)}%</p>
                 </div>
-                <FontAwesomeIcon icon={faArrowTrendUp} className="h-8 w-8 text-blue-500" />
+                <TrendingUp className="h-8 w-8 text-blue-500" />
               </div>
             </CardContent>
           </Card>
@@ -712,7 +711,7 @@ export default function Payments() {
 
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input placeholder="Search payments..." className="pl-10" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} data-testid="input-search" />
           </div>
           <Select value={typeFilter} onValueChange={setTypeFilter}>
@@ -735,7 +734,7 @@ export default function Payments() {
                 className="h-4 w-4 p-0 ml-1"
                 onClick={clearTenantFilter}
               >
-                <FontAwesomeIcon icon={faXmark} className="h-3 w-3" />
+                <X className="h-3 w-3" />
               </Button>
             </Badge>
           )}
@@ -789,16 +788,16 @@ export default function Payments() {
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
                           <Button variant="ghost" size="icon" data-testid={`menu-payment-${payment.id}`}>
-                            <FontAwesomeIcon icon={faEllipsis} className="h-4 w-4" />
+                            <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setSelectedPayment(payment); setViewMode('detail'); }}>
-                            <FontAwesomeIcon icon={faEye} className="h-4 w-4 mr-2" /> View Details
+                            <Eye className="h-4 w-4 mr-2" /> View Details
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem className="text-destructive" onClick={(e) => { e.stopPropagation(); setPaymentToDelete(payment.id); setDeleteDialogOpen(true); }}>
-                            <FontAwesomeIcon icon={faTrash} className="h-4 w-4 mr-2" /> Delete
+                            <Trash2 className="h-4 w-4 mr-2" /> Delete
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

@@ -1,19 +1,18 @@
 import Layout from "@/components/layout/Layout";
 import { Card, CardContent } from "@/components/ui/card";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { 
-  faWrench,
-  faFileLines,
-  faCommentDots,
-  faCalendar,
-  faDollarSign,
-  faArrowRight,
-  faBuilding,
-  faUsers,
-  faCircleExclamation,
-  faClock,
-  faArrowTrendUp
-} from "@fortawesome/free-solid-svg-icons";
+  Wrench,
+  FileText,
+  MessageSquare,
+  Calendar,
+  DollarSign,
+  ArrowRight,
+  Building2,
+  Users,
+  AlertCircle,
+  Clock,
+  TrendingUp
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMemo } from "react";
 import { Link } from "wouter";
@@ -224,7 +223,7 @@ export default function Dashboard() {
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-primary/10">
-                  <FontAwesomeIcon icon={faBuilding} className="h-5 w-5 text-primary" />
+                  <Building2 className="h-5 w-5 text-primary" />
                 </div>
                 <div>
                   <p className="text-2xl font-bold">{stats.properties}</p>
@@ -238,7 +237,7 @@ export default function Dashboard() {
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-blue-500/10">
-                  <FontAwesomeIcon icon={faUsers} className="h-5 w-5 text-blue-500" />
+                  <Users className="h-5 w-5 text-blue-500" />
                 </div>
                 <div>
                   <p className="text-2xl font-bold">{stats.activeLeases}</p>
@@ -252,7 +251,7 @@ export default function Dashboard() {
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-emerald-500/10">
-                  <FontAwesomeIcon icon={faArrowTrendUp} className="h-5 w-5 text-emerald-500" />
+                  <TrendingUp className="h-5 w-5 text-emerald-500" />
                 </div>
                 <div>
                   <p className="text-2xl font-bold">{stats.occupancyRate}%</p>
@@ -266,7 +265,7 @@ export default function Dashboard() {
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-amber-500/10">
-                  <FontAwesomeIcon icon={faDollarSign} className="h-5 w-5 text-amber-500" />
+                  <DollarSign className="h-5 w-5 text-amber-500" />
                 </div>
                 <div>
                   <p className="text-2xl font-bold">{formatCurrency(stats.totalRent)}</p>
@@ -291,7 +290,7 @@ export default function Dashboard() {
                 <Card className="border-0 shadow-sm">
                   <CardContent className="py-12 text-center">
                     <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-3">
-                      <FontAwesomeIcon icon={faCircleExclamation} className="h-6 w-6 text-muted-foreground" />
+                      <AlertCircle className="h-6 w-6 text-muted-foreground" />
                     </div>
                     <p className="text-muted-foreground">All caught up! No urgent items.</p>
                   </CardContent>
@@ -311,7 +310,7 @@ export default function Dashboard() {
                               <p className="font-medium truncate">{item.title}</p>
                               <p className="text-sm text-muted-foreground truncate">{item.subtitle}</p>
                             </div>
-                            <FontAwesomeIcon icon={faArrowRight} className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                            <ArrowRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                           </div>
                         </CardContent>
                       </Card>
@@ -323,7 +322,7 @@ export default function Dashboard() {
               <div className="grid grid-cols-4 gap-3 mt-4">
                 <Link href="/manager/maintenance">
                   <Button variant="outline" size="sm" className="w-full justify-start gap-2 h-auto py-3">
-                    <FontAwesomeIcon icon={faWrench} className="h-4 w-4 text-orange-500" />
+                    <Wrench className="h-4 w-4 text-orange-500" />
                     <span className="text-left">
                       <span className="block font-medium">{urgentMaintenance.length}</span>
                       <span className="text-xs text-muted-foreground">Maintenance</span>
@@ -332,7 +331,7 @@ export default function Dashboard() {
                 </Link>
                 <Link href="/manager/applications">
                   <Button variant="outline" size="sm" className="w-full justify-start gap-2 h-auto py-3">
-                    <FontAwesomeIcon icon={faFileLines} className="h-4 w-4 text-blue-500" />
+                    <FileText className="h-4 w-4 text-blue-500" />
                     <span className="text-left">
                       <span className="block font-medium">{pendingApplications.length}</span>
                       <span className="text-xs text-muted-foreground">Applications</span>
@@ -341,7 +340,7 @@ export default function Dashboard() {
                 </Link>
                 <Link href="/manager/complaints">
                   <Button variant="outline" size="sm" className="w-full justify-start gap-2 h-auto py-3">
-                    <FontAwesomeIcon icon={faCommentDots} className="h-4 w-4 text-purple-500" />
+                    <MessageSquare className="h-4 w-4 text-purple-500" />
                     <span className="text-left">
                       <span className="block font-medium">{openComplaints.length}</span>
                       <span className="text-xs text-muted-foreground">Complaints</span>
@@ -350,7 +349,7 @@ export default function Dashboard() {
                 </Link>
                 <Link href="/manager/terminations">
                   <Button variant="outline" size="sm" className="w-full justify-start gap-2 h-auto py-3">
-                    <FontAwesomeIcon icon={faCircleExclamation} className="h-4 w-4 text-red-500" />
+                    <AlertCircle className="h-4 w-4 text-red-500" />
                     <span className="text-left">
                       <span className="block font-medium">{pendingTerminations.length}</span>
                       <span className="text-xs text-muted-foreground">Terminations</span>
@@ -374,7 +373,7 @@ export default function Dashboard() {
                 <CardContent className="py-4">
                   {upcomingShowings.length === 0 && pendingTasks.length === 0 ? (
                     <div className="py-6 text-center">
-                      <FontAwesomeIcon icon={faCalendar} className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                      <Calendar className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                       <p className="text-sm text-muted-foreground">No upcoming events</p>
                     </div>
                   ) : (
@@ -383,7 +382,7 @@ export default function Dashboard() {
                         <Link key={showing.id} href="/manager/showings">
                           <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`showing-${showing.id}`}>
                             <div className="p-2 rounded-lg bg-green-500/10">
-                              <FontAwesomeIcon icon={faCalendar} className="h-4 w-4 text-green-500" />
+                              <Calendar className="h-4 w-4 text-green-500" />
                             </div>
                             <div className="flex-1 min-w-0">
                               <p className="font-medium text-sm truncate">{showing.prospectName}</p>
@@ -400,7 +399,7 @@ export default function Dashboard() {
                         <Link key={task.id} href="/manager/tasks">
                           <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`task-${task.id}`}>
                             <div className="p-2 rounded-lg bg-amber-500/10">
-                              <FontAwesomeIcon icon={faClock} className="h-4 w-4 text-amber-500" />
+                              <Clock className="h-4 w-4 text-amber-500" />
                             </div>
                             <div className="flex-1 min-w-0">
                               <p className="font-medium text-sm truncate">{task.title}</p>
@@ -422,25 +421,25 @@ export default function Dashboard() {
               <div className="grid grid-cols-2 gap-3">
                 <Link href="/manager/maintenance">
                   <Button variant="outline" className="w-full h-auto py-4 flex-col gap-1">
-                    <FontAwesomeIcon icon={faWrench} className="h-5 w-5" />
+                    <Wrench className="h-5 w-5" />
                     <span className="text-xs">New Work Order</span>
                   </Button>
                 </Link>
                 <Link href="/manager/leases">
                   <Button variant="outline" className="w-full h-auto py-4 flex-col gap-1">
-                    <FontAwesomeIcon icon={faFileLines} className="h-5 w-5" />
+                    <FileText className="h-5 w-5" />
                     <span className="text-xs">Create Lease</span>
                   </Button>
                 </Link>
                 <Link href="/manager/payments">
                   <Button variant="outline" className="w-full h-auto py-4 flex-col gap-1">
-                    <FontAwesomeIcon icon={faDollarSign} className="h-5 w-5" />
+                    <DollarSign className="h-5 w-5" />
                     <span className="text-xs">Record Payment</span>
                   </Button>
                 </Link>
                 <Link href="/manager/showings">
                   <Button variant="outline" className="w-full h-auto py-4 flex-col gap-1">
-                    <FontAwesomeIcon icon={faCalendar} className="h-5 w-5" />
+                    <Calendar className="h-5 w-5" />
                     <span className="text-xs">Schedule Showing</span>
                   </Button>
                 </Link>

@@ -14,13 +14,12 @@ import {
   SelectTrigger,
   SelectValue, 
 } from "@/components/ui/select";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { 
-  faPlus, faBoxArchive, faPen, faMagnifyingGlass, faFilter, faFolderOpen, 
-  faBuilding, faCar, faBox, faClipboardCheck, faTriangleExclamation, 
-  faFileLines, faChevronRight, faArrowLeft, faCircleCheck, faFloppyDisk,
-  faEllipsis, faUpload, faXmark, faSpinner, faStar, faImage
-} from "@fortawesome/free-solid-svg-icons";
+  Plus, Archive, Edit2, Search, Filter, FolderOpen, 
+  Building2, Car, Box, ClipboardCheck, AlertTriangle, 
+  FileText, ChevronRight, ArrowLeft, CheckCircle2, Save,
+  MoreHorizontal, Upload, X, Loader2, Star, Image as ImageIcon
+} from "lucide-react";
 import { useState } from "react";
 import { useProperties, useCreateProperty, useUpdateProperty } from "@/lib/api";
 import { useUpload } from "@/hooks/use-upload";
@@ -229,7 +228,7 @@ export default function Properties() {
     return (
       <Layout>
         <div className="flex items-center justify-center h-64">
-          <FontAwesomeIcon icon={faSpinner} className="h-8 w-8 animate-spin text-muted-foreground" />
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
       </Layout>
     );
@@ -242,7 +241,7 @@ export default function Properties() {
         <div className="max-w-4xl mx-auto space-y-6 pb-10">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={handleCancel}>
-              <FontAwesomeIcon icon={faArrowLeft} className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">
@@ -408,7 +407,7 @@ export default function Properties() {
                             placeholder="0" 
                           />
                           <Button variant="outline" size="icon" title="Import Units from CSV">
-                            <FontAwesomeIcon icon={faUpload} className="h-4 w-4" />
+                            <Upload className="h-4 w-4" />
                           </Button>
                         </div>
                         <p className="text-[10px] text-muted-foreground">You can auto-calculate this later.</p>
@@ -518,7 +517,7 @@ export default function Properties() {
                                  onClick={() => handleSetFeatured(img)}
                                  title="Set as featured"
                                >
-                                 <FontAwesomeIcon icon={faStar} className={`h-4 w-4 ${formData.featuredImage === img ? 'fill-yellow-400' : ''}`} />
+                                 <Star className={`h-4 w-4 ${formData.featuredImage === img ? 'fill-yellow-400' : ''}`} />
                                </Button>
                                <Button
                                  size="icon"
@@ -527,7 +526,7 @@ export default function Properties() {
                                  onClick={() => handleRemoveImage(idx)}
                                  title="Remove image"
                                >
-                                 <FontAwesomeIcon icon={faXmark} className="h-4 w-4" />
+                                 <X className="h-4 w-4" />
                                </Button>
                              </div>
                              {formData.featuredImage === img && (
@@ -551,9 +550,9 @@ export default function Properties() {
                          <Button variant="outline" asChild disabled={isUploading}>
                            <span>
                              {isUploading ? (
-                               <FontAwesomeIcon icon={faSpinner} className="mr-2 h-4 w-4 animate-spin" />
+                               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                              ) : (
-                               <FontAwesomeIcon icon={faUpload} className="mr-2 h-4 w-4" />
+                               <Upload className="mr-2 h-4 w-4" />
                              )}
                              {isUploading ? "Uploading..." : "Upload Photo"}
                            </span>
@@ -571,7 +570,7 @@ export default function Properties() {
             <div className="flex items-center justify-end gap-4 pt-4">
               <Button variant="outline" onClick={handleCancel}>Cancel</Button>
               <Button onClick={handleSave} className="min-w-[120px]">
-                <FontAwesomeIcon icon={faFloppyDisk} className="mr-2 h-4 w-4" /> 
+                <Save className="mr-2 h-4 w-4" /> 
                 {viewMode === 'create' ? "Create Property" : "Save Changes"}
               </Button>
             </div>
@@ -599,7 +598,7 @@ export default function Properties() {
               setSelectedPropertyId(null);
               setViewMode('list');
             }}>
-              <FontAwesomeIcon icon={faArrowLeft} className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">{selectedProperty.name}</h1>
@@ -607,11 +606,11 @@ export default function Properties() {
             </div>
             <div className="ml-auto flex gap-2">
                <Button variant="outline" onClick={() => toggleArchive(selectedProperty.id)}>
-                 <FontAwesomeIcon icon={faBoxArchive} className="mr-2 h-4 w-4" />
+                 <Archive className="mr-2 h-4 w-4" />
                  {selectedProperty.status === "Active" ? "Archive" : "Unarchive"}
                </Button>
                <Button onClick={() => handleEdit(selectedProperty)}>
-                 <FontAwesomeIcon icon={faPen} className="mr-2 h-4 w-4" />
+                 <Edit2 className="mr-2 h-4 w-4" />
                  Edit Property
                </Button>
             </div>
@@ -626,7 +625,7 @@ export default function Properties() {
                  </div>
                ) : (
                  <div className="aspect-video w-full rounded-t-lg bg-muted flex items-center justify-center">
-                   <FontAwesomeIcon icon={faBuilding} className="h-12 w-12 text-muted-foreground/50" />
+                   <Building2 className="h-12 w-12 text-muted-foreground/50" />
                  </div>
                )}
                <CardContent className="p-6 space-y-4">
@@ -687,7 +686,7 @@ export default function Properties() {
                           <CardTitle>Units</CardTitle>
                           <CardDescription>Manage units linked to {selectedProperty.name}</CardDescription>
                         </div>
-                        <Button size="sm"><FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> Add Unit</Button>
+                        <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Unit</Button>
                       </CardHeader>
                       <CardContent>
                         {propertyUnits.length > 0 ? (
@@ -719,7 +718,7 @@ export default function Properties() {
                           </Table>
                         ) : (
                           <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                            <FontAwesomeIcon icon={faBuilding} className="h-10 w-10 mb-3 opacity-20" />
+                            <Building2 className="h-10 w-10 mb-3 opacity-20" />
                             <p>No units found for this property.</p>
                           </div>
                         )}
@@ -731,7 +730,7 @@ export default function Properties() {
                     <Card className="border-sidebar-border/50">
                       <CardHeader className="flex flex-row items-center justify-between">
                         <CardTitle>Amenities</CardTitle>
-                        <Button size="sm"><FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> Add Amenity</Button>
+                        <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Amenity</Button>
                       </CardHeader>
                       <CardContent>
                         {propertyAmenities.length > 0 ? (
@@ -757,7 +756,7 @@ export default function Properties() {
                           </Table>
                         ) : (
                           <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                            <FontAwesomeIcon icon={faFolderOpen} className="h-10 w-10 mb-3 opacity-20" />
+                            <FolderOpen className="h-10 w-10 mb-3 opacity-20" />
                             <p>No amenities listed.</p>
                           </div>
                         )}
@@ -769,7 +768,7 @@ export default function Properties() {
                     <Card className="border-sidebar-border/50">
                        <CardHeader className="flex flex-row items-center justify-between">
                          <CardTitle>Parking</CardTitle>
-                         <Button size="sm"><FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> Add Spot</Button>
+                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Spot</Button>
                        </CardHeader>
                        <CardContent>
                         {propertyParking.length > 0 ? (
@@ -793,7 +792,7 @@ export default function Properties() {
                           </Table>
                         ) : (
                           <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                            <FontAwesomeIcon icon={faCar} className="h-10 w-10 mb-3 opacity-20" />
+                            <Car className="h-10 w-10 mb-3 opacity-20" />
                             <p>No parking spaces configured.</p>
                           </div>
                         )}
@@ -805,7 +804,7 @@ export default function Properties() {
                     <Card className="border-sidebar-border/50">
                        <CardHeader className="flex flex-row items-center justify-between">
                          <CardTitle>Assets</CardTitle>
-                         <Button size="sm"><FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> Add Asset</Button>
+                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Asset</Button>
                        </CardHeader>
                        <CardContent>
                         {propertyAssets.length > 0 ? (
@@ -835,7 +834,7 @@ export default function Properties() {
                           </Table>
                         ) : (
                           <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                            <FontAwesomeIcon icon={faBox} className="h-10 w-10 mb-3 opacity-20" />
+                            <Box className="h-10 w-10 mb-3 opacity-20" />
                             <p>No assets tracked.</p>
                           </div>
                         )}
@@ -847,7 +846,7 @@ export default function Properties() {
                     <Card className="border-sidebar-border/50">
                        <CardHeader className="flex flex-row items-center justify-between">
                          <CardTitle>Inspections</CardTitle>
-                         <Button size="sm"><FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> Log Inspection</Button>
+                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Log Inspection</Button>
                        </CardHeader>
                        <CardContent>
                         {propertyInspections.length > 0 ? (
@@ -868,7 +867,7 @@ export default function Properties() {
                                   <TableCell>{i.inspector}</TableCell>
                                   <TableCell>
                                     <div className="flex items-center gap-2 text-emerald-500">
-                                      <FontAwesomeIcon icon={faCircleCheck} className="h-4 w-4" />
+                                      <CheckCircle2 className="h-4 w-4" />
                                       {i.status}
                                     </div>
                                   </TableCell>
@@ -878,7 +877,7 @@ export default function Properties() {
                           </Table>
                         ) : (
                           <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                            <FontAwesomeIcon icon={faClipboardCheck} className="h-10 w-10 mb-3 opacity-20" />
+                            <ClipboardCheck className="h-10 w-10 mb-3 opacity-20" />
                             <p>No inspection records.</p>
                           </div>
                         )}
@@ -890,7 +889,7 @@ export default function Properties() {
                     <Card className="border-sidebar-border/50">
                        <CardHeader className="flex flex-row items-center justify-between">
                          <CardTitle>Violations</CardTitle>
-                         <Button size="sm"><FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> Record Violation</Button>
+                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Record Violation</Button>
                        </CardHeader>
                        <CardContent>
                         {propertyViolations.length > 0 ? (
@@ -918,7 +917,7 @@ export default function Properties() {
                           </Table>
                         ) : (
                           <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                            <FontAwesomeIcon icon={faTriangleExclamation} className="h-10 w-10 mb-3 opacity-20" />
+                            <AlertTriangle className="h-10 w-10 mb-3 opacity-20" />
                             <p>No violations reported.</p>
                           </div>
                         )}
@@ -930,7 +929,7 @@ export default function Properties() {
                     <Card className="border-sidebar-border/50">
                        <CardHeader className="flex flex-row items-center justify-between">
                          <CardTitle>Documents</CardTitle>
-                         <Button size="sm"><FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> Upload</Button>
+                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Upload</Button>
                        </CardHeader>
                        <CardContent>
                         {propertyDocuments.length > 0 ? (
@@ -947,7 +946,7 @@ export default function Properties() {
                               {propertyDocuments.map((d) => (
                                 <TableRow key={d.id}>
                                   <TableCell className="font-medium flex items-center gap-2">
-                                    <FontAwesomeIcon icon={faFileLines} className="h-4 w-4 text-muted-foreground" />
+                                    <FileText className="h-4 w-4 text-muted-foreground" />
                                     {d.name}
                                   </TableCell>
                                   <TableCell>{d.type}</TableCell>
@@ -959,7 +958,7 @@ export default function Properties() {
                           </Table>
                         ) : (
                           <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
-                            <FontAwesomeIcon icon={faFileLines} className="h-10 w-10 mb-3 opacity-20" />
+                            <FileText className="h-10 w-10 mb-3 opacity-20" />
                             <p>No documents uploaded.</p>
                           </div>
                         )}
@@ -989,7 +988,7 @@ export default function Properties() {
         <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
           <div className="flex items-center gap-2 flex-1 w-full md:max-w-md">
             <div className="relative flex-1">
-              <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search properties..."
                 className="pl-9 bg-card border-sidebar-border"
@@ -1000,7 +999,7 @@ export default function Properties() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="border-sidebar-border">
-                  <FontAwesomeIcon icon={faFilter} className="mr-2 h-4 w-4" />
+                  <Filter className="mr-2 h-4 w-4" />
                   Status: {statusFilter}
                 </Button>
               </DropdownMenuTrigger>
@@ -1012,7 +1011,7 @@ export default function Properties() {
             </DropdownMenu>
           </div>
           <Button onClick={handleCreateNew} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-            <FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> Add Property
+            <Plus className="mr-2 h-4 w-4" /> Add Property
           </Button>
         </div>
 
@@ -1056,7 +1055,7 @@ export default function Properties() {
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            <FontAwesomeIcon icon={faBuilding} className="h-6 w-6 text-muted-foreground/50" />
+                            <Building2 className="h-6 w-6 text-muted-foreground/50" />
                           )}
                         </div>
                         <div>
@@ -1095,7 +1094,7 @@ export default function Properties() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <FontAwesomeIcon icon={faChevronRight} className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                     </TableCell>
                   </TableRow>
                 ))

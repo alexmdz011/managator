@@ -13,10 +13,9 @@ import {
   SelectTrigger,
   SelectValue, 
 } from "@/components/ui/select";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { 
-  faMagnifyingGlass, faPlus, faEllipsis, faTrash, faEye, faReceipt, faCalendar, faBuilding, faArrowLeft, faDownload, faArrowTrendDown, faDollarSign, faFileLines, faCircleCheck
-} from "@fortawesome/free-solid-svg-icons";
+  Search, Plus, MoreHorizontal, Trash2, Eye, Receipt, Calendar, Building2, ArrowLeft, Download, TrendingDown, DollarSign, FileText, CheckCircle
+} from "lucide-react";
 import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -325,7 +324,7 @@ export default function Expenses() {
         <div className="space-y-6 p-6">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={() => setViewMode('list')} data-testid="button-back">
-              <FontAwesomeIcon icon={faArrowLeft} className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5" />
             </Button>
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">Add Expense</h1>
@@ -526,7 +525,7 @@ export default function Expenses() {
         <div className="space-y-6 p-6">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={() => { setViewMode('list'); setSelectedExpense(null); }} data-testid="button-back">
-              <FontAwesomeIcon icon={faArrowLeft} className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5" />
             </Button>
             <div className="flex-1">
               <h1 className="text-2xl font-semibold tracking-tight">{selectedExpense.title}</h1>
@@ -626,11 +625,11 @@ export default function Expenses() {
                   </Select>
                   {selectedExpense.paymentStatus !== 'Paid' && (
                     <Button onClick={() => updateMutation.mutate({ id: selectedExpense.id, data: { paymentStatus: 'Paid' } })} data-testid="button-mark-paid">
-                      <FontAwesomeIcon icon={faCircleCheck} className="h-4 w-4 mr-2" /> Mark as Paid
+                      <CheckCircle className="h-4 w-4 mr-2" /> Mark as Paid
                     </Button>
                   )}
                   <Button variant="destructive" size="sm" onClick={() => { setExpenseToDelete(selectedExpense.id); setDeleteDialogOpen(true); }} data-testid="button-delete-expense">
-                    <FontAwesomeIcon icon={faTrash} className="h-4 w-4 mr-2" /> Delete
+                    <Trash2 className="h-4 w-4 mr-2" /> Delete
                   </Button>
                 </div>
               </CardContent>
@@ -642,7 +641,7 @@ export default function Expenses() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <FontAwesomeIcon icon={faReceipt} className="h-5 w-5 text-muted-foreground" />
+                  <Receipt className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <p className="text-sm text-muted-foreground">Created</p>
                     <p className="font-medium">{formatDate(selectedExpense.createdAt?.toString() || null)}</p>
@@ -650,7 +649,7 @@ export default function Expenses() {
                 </div>
                 {selectedExpense.approvedDate && (
                   <div className="flex items-center gap-3">
-                    <FontAwesomeIcon icon={faCircleCheck} className="h-5 w-5 text-green-500" />
+                    <CheckCircle className="h-5 w-5 text-green-500" />
                     <div>
                       <p className="text-sm text-muted-foreground">Approved</p>
                       <p className="font-medium">{formatDate(selectedExpense.approvedDate)}</p>
@@ -675,10 +674,10 @@ export default function Expenses() {
           </div>
           <div className="flex gap-3">
             <Button variant="outline" onClick={exportToCSV} data-testid="button-export">
-              <FontAwesomeIcon icon={faDownload} className="h-4 w-4 mr-2" /> Export
+              <Download className="h-4 w-4 mr-2" /> Export
             </Button>
             <Button onClick={() => setViewMode('create')} data-testid="button-new-expense">
-              <FontAwesomeIcon icon={faPlus} className="h-4 w-4 mr-2" /> New Expense
+              <Plus className="h-4 w-4 mr-2" /> New Expense
             </Button>
           </div>
         </div>
@@ -691,7 +690,7 @@ export default function Expenses() {
                   <p className="text-sm text-muted-foreground">Total Expenses</p>
                   <p className="text-2xl font-bold">{formatCurrency(statistics.totalExpenses)}</p>
                 </div>
-                <FontAwesomeIcon icon={faArrowTrendDown} className="h-8 w-8 text-red-500" />
+                <TrendingDown className="h-8 w-8 text-red-500" />
               </div>
             </CardContent>
           </Card>
@@ -702,7 +701,7 @@ export default function Expenses() {
                   <p className="text-sm text-muted-foreground">Paid</p>
                   <p className="text-2xl font-bold text-green-500">{formatCurrency(statistics.paidExpenses)}</p>
                 </div>
-                <FontAwesomeIcon icon={faCircleCheck} className="h-8 w-8 text-green-500" />
+                <CheckCircle className="h-8 w-8 text-green-500" />
               </div>
             </CardContent>
           </Card>
@@ -713,7 +712,7 @@ export default function Expenses() {
                   <p className="text-sm text-muted-foreground">Pending</p>
                   <p className="text-2xl font-bold text-yellow-500">{formatCurrency(statistics.pendingExpenses)}</p>
                 </div>
-                <FontAwesomeIcon icon={faDollarSign} className="h-8 w-8 text-yellow-500" />
+                <DollarSign className="h-8 w-8 text-yellow-500" />
               </div>
             </CardContent>
           </Card>
@@ -724,7 +723,7 @@ export default function Expenses() {
                   <p className="text-sm text-muted-foreground">Tax Deductible</p>
                   <p className="text-2xl font-bold text-blue-500">{formatCurrency(statistics.taxDeductible)}</p>
                 </div>
-                <FontAwesomeIcon icon={faFileLines} className="h-8 w-8 text-blue-500" />
+                <FileText className="h-8 w-8 text-blue-500" />
               </div>
             </CardContent>
           </Card>
@@ -753,7 +752,7 @@ export default function Expenses() {
 
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input placeholder="Search expenses..." className="pl-10" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} data-testid="input-search" />
           </div>
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
@@ -828,7 +827,7 @@ export default function Expenses() {
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
                           <Button variant="ghost" size="icon" data-testid={`menu-expense-${expense.id}`}>
-                            <FontAwesomeIcon icon={faEllipsis} className="h-4 w-4" />
+                            <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
@@ -836,11 +835,11 @@ export default function Expenses() {
                             <Eye className="h-4 w-4 mr-2" /> View Details
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={(e) => { e.stopPropagation(); updateMutation.mutate({ id: expense.id, data: { paymentStatus: 'Paid' } }); }}>
-                            <FontAwesomeIcon icon={faCircleCheck} className="h-4 w-4 mr-2" /> Mark as Paid
+                            <CheckCircle className="h-4 w-4 mr-2" /> Mark as Paid
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem className="text-destructive" onClick={(e) => { e.stopPropagation(); setExpenseToDelete(expense.id); setDeleteDialogOpen(true); }}>
-                            <FontAwesomeIcon icon={faTrash} className="h-4 w-4 mr-2" /> Delete
+                            <Trash2 className="h-4 w-4 mr-2" /> Delete
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
