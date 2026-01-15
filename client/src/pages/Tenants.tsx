@@ -3,7 +3,8 @@ import Layout from "@/components/layout/Layout";
 import { DataTable } from "@/components/ui/data-table-wrapper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { UserPlus } from "lucide-react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faUserPlus } from "@fortawesome/free-solid-svg-icons";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useTenants } from "@/lib/api";
 
@@ -41,7 +42,7 @@ export default function Tenants() {
           title="All Tenants"
           action={
             <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" data-testid="button-add-tenant">
-              <UserPlus className="mr-2 h-4 w-4" /> Add Tenant
+              <FontAwesomeIcon icon={faUserPlus} className="mr-2 h-4 w-4" /> Add Tenant
             </Button>
           }
           data={tenants}
