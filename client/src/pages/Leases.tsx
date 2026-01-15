@@ -240,7 +240,9 @@ export default function Leases() {
     renewalTermValue: "1",
     renewalTermUnit: "years" as "months" | "years",
     notes: "",
-    status: "Draft"
+    status: "Draft",
+    parkingIds: [] as number[],
+    storageIds: [] as number[]
   });
 
   const [propertyOpen, setPropertyOpen] = useState(false);
@@ -300,6 +302,58 @@ export default function Leases() {
       return res.json();
     }
   });
+
+  interface ParkingSpace {
+    id: number;
+    propertyId: number;
+    label: string;
+    type: string;
+    hasEvCharger: boolean;
+    status: string;
+    assignedTenantId: number | null;
+    notes: string | null;
+  }
+
+  interface StorageUnit {
+    id: number;
+    propertyId: number;
+    label: string;
+    size: string;
+    monthlyRate: number | null;
+    status: string;
+    assignedTenantId: number | null;
+    notes: string | null;
+  }
+
+  const { data: parkingSpaces = [] } = useQuery<ParkingSpace[]>({
+    queryKey: ['parking', createForm.propertyId],
+    queryFn: async () => {
+      if (!createForm.propertyId) return [];
+      const res = await fetch(`/api/parking?propertyId=${createForm.propertyId}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!createForm.propertyId
+  });
+
+  const { data: storageUnits = [] } = useQuery<StorageUnit[]>({
+    queryKey: ['storage', createForm.propertyId],
+    queryFn: async () => {
+      if (!createForm.propertyId) return [];
+      const res = await fetch(`/api/storage?propertyId=${createForm.propertyId}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!createForm.propertyId
+  });
+
+  const availableParkingSpaces = useMemo(() => {
+    return parkingSpaces.filter(p => p.status === 'available');
+  }, [parkingSpaces]);
+
+  const availableStorageUnits = useMemo(() => {
+    return storageUnits.filter(s => s.status === 'available');
+  }, [storageUnits]);
 
   const filteredUnitsForProperty = useMemo(() => {
     if (!createForm.propertyId) return [];
@@ -376,7 +430,9 @@ export default function Leases() {
             : (parseInt(data.renewalTermValue) || 12),
           notes: data.notes || null,
           status: data.status,
-          leaseAgreementStatus: data.generateAgreement ? 'Draft' : null
+          leaseAgreementStatus: data.generateAgreement ? 'Draft' : null,
+          parkingIds: data.parkingIds || [],
+          storageIds: data.storageIds || []
         }),
       });
       if (!res.ok) throw new Error('Failed to create lease');
@@ -459,7 +515,9 @@ export default function Leases() {
       renewalTermValue: "1",
       renewalTermUnit: "years",
       notes: "",
-      status: "Draft"
+      status: "Draft",
+      parkingIds: [],
+      storageIds: []
     });
     setTenantMode('select');
     setPropertySearch("");
@@ -524,7 +582,9 @@ export default function Leases() {
             : (parseInt(createForm.renewalTermValue) || 12),
           notes: createForm.notes || null,
           status: createForm.status,
-          leaseAgreementStatus: 'Generating'
+          leaseAgreementStatus: 'Generating',
+          parkingIds: createForm.parkingIds || [],
+          storageIds: createForm.storageIds || []
         }),
       });
       if (!res.ok) throw new Error('Failed to create lease');
@@ -1050,6 +1110,89 @@ export default function Leases() {
                     </div>
                   </div>
                 </div>
+
+                {createForm.propertyId && (availableParkingSpaces.length > 0 || availableStorageUnits.length > 0) && (
+                  <div className="border-t pt-6">
+                    <h3 className="text-lg font-medium mb-4">Additional Resources</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {availableParkingSpaces.length > 0 && (
+                        <div className="space-y-3">
+                          <Label>Parking Spaces</Label>
+                          <p className="text-xs text-muted-foreground">Select parking spaces to include with this lease</p>
+                          <div className="space-y-2 max-h-48 overflow-y-auto border rounded-lg p-3">
+                            {availableParkingSpaces.map(p => (
+                              <div key={p.id} className="flex items-center gap-3 p-2 rounded hover:bg-muted/50">
+                                <input
+                                  type="checkbox"
+                                  id={`parking-${p.id}`}
+                                  checked={createForm.parkingIds.includes(p.id)}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setCreateForm(f => ({ ...f, parkingIds: [...f.parkingIds, p.id] }));
+                                    } else {
+                                      setCreateForm(f => ({ ...f, parkingIds: f.parkingIds.filter(id => id !== p.id) }));
+                                    }
+                                  }}
+                                  className="h-4 w-4 rounded border-gray-300"
+                                  data-testid={`checkbox-parking-${p.id}`}
+                                />
+                                <label htmlFor={`parking-${p.id}`} className="flex-1 cursor-pointer">
+                                  <p className="font-medium text-sm">{p.label}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {p.type}{p.hasEvCharger ? ' • EV Charger' : ''}
+                                  </p>
+                                </label>
+                              </div>
+                            ))}
+                          </div>
+                          {createForm.parkingIds.length > 0 && (
+                            <p className="text-sm text-muted-foreground">
+                              {createForm.parkingIds.length} parking space{createForm.parkingIds.length > 1 ? 's' : ''} selected
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      
+                      {availableStorageUnits.length > 0 && (
+                        <div className="space-y-3">
+                          <Label>Storage Units</Label>
+                          <p className="text-xs text-muted-foreground">Select storage units to include with this lease</p>
+                          <div className="space-y-2 max-h-48 overflow-y-auto border rounded-lg p-3">
+                            {availableStorageUnits.map(s => (
+                              <div key={s.id} className="flex items-center gap-3 p-2 rounded hover:bg-muted/50">
+                                <input
+                                  type="checkbox"
+                                  id={`storage-${s.id}`}
+                                  checked={createForm.storageIds.includes(s.id)}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setCreateForm(f => ({ ...f, storageIds: [...f.storageIds, s.id] }));
+                                    } else {
+                                      setCreateForm(f => ({ ...f, storageIds: f.storageIds.filter(id => id !== s.id) }));
+                                    }
+                                  }}
+                                  className="h-4 w-4 rounded border-gray-300"
+                                  data-testid={`checkbox-storage-${s.id}`}
+                                />
+                                <label htmlFor={`storage-${s.id}`} className="flex-1 cursor-pointer">
+                                  <p className="font-medium text-sm">{s.label}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {s.size}{s.monthlyRate ? ` • $${s.monthlyRate / 100}/mo` : ''}
+                                  </p>
+                                </label>
+                              </div>
+                            ))}
+                          </div>
+                          {createForm.storageIds.length > 0 && (
+                            <p className="text-sm text-muted-foreground">
+                              {createForm.storageIds.length} storage unit{createForm.storageIds.length > 1 ? 's' : ''} selected
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 <div className="border-t pt-6">
                   <h3 className="text-lg font-medium mb-4">Renewal Settings</h3>

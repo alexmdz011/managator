@@ -3544,13 +3544,41 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
 
   app.post("/api/leases", requireRole("manager", "superadmin"), async (req, res) => {
     try {
+      const { parkingIds, storageIds, ...leaseData } = req.body;
       const validatedData = insertLeaseSchema.parse({
-        ...req.body,
+        ...leaseData,
         createdById: req.session.userId
       });
       const lease = await storage.createLease(validatedData);
+      
+      if (parkingIds && Array.isArray(parkingIds)) {
+        for (const parkingId of parkingIds) {
+          await storage.createLeaseResource({
+            leaseId: lease.id,
+            resourceType: 'parking',
+            resourceId: parkingId,
+            monthlyAmount: 0
+          });
+          await storage.updateParkingSpace(parkingId, { status: 'assigned', assignedTenantId: lease.tenantId || null });
+        }
+      }
+      
+      if (storageIds && Array.isArray(storageIds)) {
+        for (const storageId of storageIds) {
+          const storageUnit = await storage.getStorageUnit(storageId);
+          await storage.createLeaseResource({
+            leaseId: lease.id,
+            resourceType: 'storage',
+            resourceId: storageId,
+            monthlyAmount: storageUnit?.monthlyRate || 0
+          });
+          await storage.updateStorageUnit(storageId, { status: 'assigned', assignedTenantId: lease.tenantId || null });
+        }
+      }
+      
       res.status(201).json(lease);
     } catch (error) {
+      console.error("Lease creation error:", error);
       res.status(400).json({ error: "Invalid lease data" });
     }
   });
@@ -5334,10 +5362,16 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
       let recipients: Array<{ id: number; email: string; firstName: string; lastName: string; role: string }> = [];
       
       if (user.role === 'manager' || user.role === 'superadmin') {
-        // Managers can only message tenants and vendors (not other managers/superadmins)
+        // Managers can message tenants, vendors, and other managers within their system
         const allUsers = await storage.getAllUsers();
         recipients = allUsers
-          .filter(u => u.id !== userId && (u.role === 'tenant' || u.role === 'vendor'))
+          .filter(u => {
+            if (u.id === userId) return false;
+            if (!(u.role === 'tenant' || u.role === 'vendor' || u.role === 'manager')) return false;
+            // For non-superadmins, only show users from the same system
+            if (user.role === 'manager' && user.systemId && u.systemId !== user.systemId) return false;
+            return true;
+          })
           .map(({ password, ...u }) => u);
       } else if (user.role === 'tenant') {
         // Tenants can only message the manager of their property
