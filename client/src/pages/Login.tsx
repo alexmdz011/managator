@@ -409,19 +409,15 @@ export default function Login() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-6">
       <div className="w-full max-w-md">
-        <div className="flex items-center justify-center mb-10">
-          <img 
-            src={theme === 'dark' ? logoDark : logoLight} 
-            alt="Managator" 
-            className="h-6 w-auto" 
-          />
-        </div>
-        
         <Card className="border shadow-sm">
           <CardContent className="p-8">
-            <div className="text-center mb-8">
-              <h1 className="text-2xl font-semibold tracking-tight mb-2">Welcome back</h1>
-              <p className="text-muted-foreground">Sign in to your account</p>
+            <div className="flex flex-col items-center mb-8">
+              <img 
+                src={theme === 'dark' ? logoDark : logoLight} 
+                alt="Managator" 
+                className="h-6 w-auto mb-4" 
+              />
+              <p className="text-muted-foreground text-sm">Sign in to your account</p>
             </div>
             
             <form onSubmit={handleLogin} className="space-y-6">
@@ -479,7 +475,7 @@ export default function Login() {
               </Button>
             </form>
             
-            <p className="text-sm text-muted-foreground text-center mt-8">
+            <p className="text-xs text-muted-foreground text-center mt-8">
               Need an account? Contact your property manager.
             </p>
           </CardContent>
