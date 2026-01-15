@@ -1,28 +1,28 @@
 import Layout from "@/components/layout/Layout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { 
   Wrench,
   FileText,
-  FileX,
   MessageSquare,
-  Waves,
   Calendar,
-  CheckSquare,
   DollarSign,
-  ArrowRight
+  ArrowRight,
+  Building2,
+  Users,
+  AlertCircle,
+  Clock,
+  TrendingUp
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { DatePicker } from "@/components/ui/date-picker";
 import { useMaintenanceRequests } from "@/lib/api";
-import type { Application, Termination, Complaint, Showing, Task, Lease } from "@shared/schema";
+import { useAuth } from "@/lib/auth";
+import type { Application, Termination, Complaint, Showing, Task, Lease, Property, Unit } from "@shared/schema";
 
 export default function Dashboard() {
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
-
+  const { user } = useAuth();
   const { data: maintenance = [] } = useMaintenanceRequests();
 
   const { data: applications = [] } = useQuery<Application[]>({
@@ -79,328 +79,373 @@ export default function Dashboard() {
     }
   });
 
-  const newMaintenance = useMemo(() => 
-    maintenance.filter(m => m.status === 'Pending' || m.status === 'New').slice(0, 5),
+  const { data: properties = [] } = useQuery<Property[]>({
+    queryKey: ['properties'],
+    queryFn: async () => {
+      const res = await fetch('/api/properties', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
+  const { data: units = [] } = useQuery<Unit[]>({
+    queryKey: ['units'],
+    queryFn: async () => {
+      const res = await fetch('/api/units', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
+  const urgentMaintenance = useMemo(() => 
+    maintenance.filter(m => m.status === 'Pending' || m.status === 'New'),
     [maintenance]
   );
 
-  const newApplications = useMemo(() => 
-    applications.filter(a => a.status === 'Submitted' || a.status === 'Under Review').slice(0, 5),
+  const pendingApplications = useMemo(() => 
+    applications.filter(a => a.status === 'Submitted' || a.status === 'Under Review'),
     [applications]
   );
 
-  const newTerminations = useMemo(() => 
-    terminations.filter(t => t.status === 'Pending' || t.status === 'Under Review').slice(0, 5),
+  const pendingTerminations = useMemo(() => 
+    terminations.filter(t => t.status === 'Pending' || t.status === 'Under Review'),
     [terminations]
   );
 
-  const newComplaints = useMemo(() => 
-    complaints.filter(c => c.status === 'New' || c.status === 'In Progress').slice(0, 5),
+  const openComplaints = useMemo(() => 
+    complaints.filter(c => c.status === 'New' || c.status === 'In Progress'),
     [complaints]
   );
 
-  const showingsForDate = useMemo(() => {
+  const upcomingShowings = useMemo(() => {
+    const today = new Date();
     return showings.filter(s => {
       if (!s.scheduledDate || s.status === 'Cancelled') return false;
-      const showingDate = s.scheduledDate.split('T')[0];
-      return showingDate === selectedDate;
-    }).slice(0, 5);
-  }, [showings, selectedDate]);
+      return new Date(s.scheduledDate) >= today;
+    }).slice(0, 3);
+  }, [showings]);
 
-  const tasksDueToday = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0];
-    return tasks.filter(t => t.dueDate === today && t.status !== 'Completed').slice(0, 5);
-  }, [tasks]);
+  const pendingTasks = useMemo(() => 
+    tasks.filter(t => t.status !== 'Completed').slice(0, 3),
+    [tasks]
+  );
 
-  const rentRollStats = useMemo(() => {
+  const stats = useMemo(() => {
     const activeLeases = leases.filter(l => l.status === 'Active');
     const totalRent = activeLeases.reduce((sum, l) => sum + (l.monthlyRent || 0), 0);
-    const expiringIn30Days = activeLeases.filter(l => {
-      if (!l.endDate) return false;
-      const end = new Date(l.endDate);
-      const now = new Date();
-      const diff = (end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
-      return diff > 0 && diff <= 30;
-    }).length;
-    return { activeLeases: activeLeases.length, totalRent, expiringIn30Days };
-  }, [leases]);
+    const occupiedUnits = units.filter(u => u.status === 'Occupied').length;
+    const totalUnits = units.length;
+    const occupancyRate = totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 100) : 0;
+    
+    return { 
+      properties: properties.length,
+      totalUnits,
+      occupiedUnits,
+      occupancyRate,
+      activeLeases: activeLeases.length, 
+      totalRent
+    };
+  }, [leases, properties, units]);
+
+  const attentionItems = useMemo(() => {
+    const items: { id: string; type: string; title: string; subtitle: string; priority: string; href: string }[] = [];
+    
+    urgentMaintenance.slice(0, 3).forEach(m => {
+      items.push({
+        id: `maintenance-${m.id}`,
+        type: 'Maintenance',
+        title: m.title,
+        subtitle: `${m.property} • ${m.unit}`,
+        priority: m.priority === 'Urgent' || m.priority === 'Emergency' ? 'high' : 'normal',
+        href: '/manager/maintenance'
+      });
+    });
+    
+    pendingApplications.slice(0, 2).forEach(a => {
+      items.push({
+        id: `application-${a.id}`,
+        type: 'Application',
+        title: a.applicantName || 'New Application',
+        subtitle: a.applicantEmail || '',
+        priority: 'normal',
+        href: '/manager/applications'
+      });
+    });
+    
+    openComplaints.filter(c => c.priority === 'High').slice(0, 2).forEach(c => {
+      items.push({
+        id: `complaint-${c.id}`,
+        type: 'Complaint',
+        title: c.category || 'Complaint',
+        subtitle: c.description?.slice(0, 50) || '',
+        priority: 'high',
+        href: '/manager/complaints'
+      });
+    });
+    
+    pendingTerminations.slice(0, 2).forEach(t => {
+      items.push({
+        id: `termination-${t.id}`,
+        type: 'Termination',
+        title: t.reason || 'Lease Termination',
+        subtitle: t.effectiveDate ? `Effective: ${new Date(t.effectiveDate).toLocaleDateString()}` : '',
+        priority: 'high',
+        href: '/manager/terminations'
+      });
+    });
+    
+    return items.slice(0, 6);
+  }, [urgentMaintenance, pendingApplications, openComplaints, pendingTerminations]);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 }).format(amount);
   };
 
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  };
+
   return (
     <Layout>
-      <div className="p-6 space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight" data-testid="heading-dashboard">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">Welcome back. Here's what needs your attention.</p>
+      <div className="p-8 max-w-7xl mx-auto space-y-8">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-semibold tracking-tight" data-testid="heading-dashboard">
+            {getGreeting()}, {user?.firstName || 'there'}
+          </h1>
+          <p className="text-muted-foreground">Here's an overview of your properties today.</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Wrench className="h-4 w-4 text-orange-500" />
-                New Maintenance Requests
-              </CardTitle>
-              <Badge variant="secondary">{newMaintenance.length}</Badge>
-            </CardHeader>
-            <CardContent>
-              {newMaintenance.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No new requests</p>
-              ) : (
-                <div className="space-y-3">
-                  {newMaintenance.map(req => (
-                    <Link key={req.id} href="/manager/maintenance" className="block">
-                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`maintenance-${req.id}`}>
-                        <div>
-                          <p className="text-sm font-medium">{req.title}</p>
-                          <p className="text-xs text-muted-foreground">{req.property} • {req.unit}</p>
-                        </div>
-                        <Badge className="text-xs" variant={req.priority === 'Urgent' ? 'destructive' : 'outline'}>
-                          {req.priority}
-                        </Badge>
-                      </div>
-                    </Link>
-                  ))}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <Card className="border-0 shadow-sm bg-gradient-to-br from-background to-muted/30">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <Building2 className="h-5 w-5 text-primary" />
                 </div>
-              )}
-              <Link href="/manager/maintenance">
-                <Button variant="ghost" size="sm" className="w-full mt-3">
-                  View All <ArrowRight className="h-4 w-4 ml-1" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <FileText className="h-4 w-4 text-blue-500" />
-                New Applications
-              </CardTitle>
-              <Badge variant="secondary">{newApplications.length}</Badge>
-            </CardHeader>
-            <CardContent>
-              {newApplications.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No new applications</p>
-              ) : (
-                <div className="space-y-3">
-                  {newApplications.map(app => (
-                    <Link key={app.id} href="/manager/applications" className="block">
-                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`application-${app.id}`}>
-                        <div>
-                          <p className="text-sm font-medium">{app.applicantName}</p>
-                          <p className="text-xs text-muted-foreground">{app.applicantEmail}</p>
-                        </div>
-                        <Badge className="text-xs" variant="outline">{app.status}</Badge>
-                      </div>
-                    </Link>
-                  ))}
+                <div>
+                  <p className="text-2xl font-bold">{stats.properties}</p>
+                  <p className="text-xs text-muted-foreground">Properties</p>
                 </div>
-              )}
-              <Link href="/manager/applications">
-                <Button variant="ghost" size="sm" className="w-full mt-3">
-                  View All <ArrowRight className="h-4 w-4 ml-1" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <FileX className="h-4 w-4 text-red-500" />
-                New Terminations
-              </CardTitle>
-              <Badge variant="secondary">{newTerminations.length}</Badge>
-            </CardHeader>
-            <CardContent>
-              {newTerminations.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No pending terminations</p>
-              ) : (
-                <div className="space-y-3">
-                  {newTerminations.map(term => (
-                    <Link key={term.id} href="/manager/terminations" className="block">
-                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`termination-${term.id}`}>
-                        <div>
-                          <p className="text-sm font-medium">{term.reason}</p>
-                          <p className="text-xs text-muted-foreground">Effective: {term.effectiveDate}</p>
-                        </div>
-                        <Badge className="text-xs" variant="outline">{term.status}</Badge>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              <Link href="/manager/terminations">
-                <Button variant="ghost" size="sm" className="w-full mt-3">
-                  View All <ArrowRight className="h-4 w-4 ml-1" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-purple-500" />
-                New Complaints
-              </CardTitle>
-              <Badge variant="secondary">{newComplaints.length}</Badge>
-            </CardHeader>
-            <CardContent>
-              {newComplaints.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No new complaints</p>
-              ) : (
-                <div className="space-y-3">
-                  {newComplaints.map(complaint => (
-                    <Link key={complaint.id} href="/manager/complaints" className="block">
-                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`complaint-${complaint.id}`}>
-                        <div>
-                          <p className="text-sm font-medium">{complaint.category}</p>
-                          <p className="text-xs text-muted-foreground line-clamp-1">{complaint.description}</p>
-                        </div>
-                        <Badge className="text-xs" variant={complaint.priority === 'High' ? 'destructive' : 'outline'}>
-                          {complaint.priority}
-                        </Badge>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              <Link href="/manager/complaints">
-                <Button variant="ghost" size="sm" className="w-full mt-3">
-                  View All <ArrowRight className="h-4 w-4 ml-1" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Waves className="h-4 w-4 text-cyan-500" />
-                Amenity Bookings
-              </CardTitle>
-              <Badge variant="secondary">0</Badge>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">No pending bookings</p>
-              <Link href="/manager/amenities">
-                <Button variant="ghost" size="sm" className="w-full mt-3">
-                  View Amenities <ArrowRight className="h-4 w-4 ml-1" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-green-500" />
-                Showings
-              </CardTitle>
-              <div className="w-36">
-                <DatePicker 
-                  value={selectedDate} 
-                  onChange={(v) => setSelectedDate(v || new Date().toISOString().split('T')[0])} 
-                  placeholder="Select date"
-                />
               </div>
-            </CardHeader>
-            <CardContent>
-              {showingsForDate.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No showings scheduled for this date</p>
-              ) : (
-                <div className="space-y-3">
-                  {showingsForDate.map(showing => (
-                    <Link key={showing.id} href="/manager/showings" className="block">
-                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`showing-${showing.id}`}>
-                        <div>
-                          <p className="text-sm font-medium">{showing.prospectName}</p>
-                          <p className="text-xs text-muted-foreground">{showing.scheduledTime}</p>
-                        </div>
-                        <Badge className="text-xs" variant="outline">{showing.status}</Badge>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              <Link href="/manager/showings">
-                <Button variant="ghost" size="sm" className="w-full mt-3">
-                  View All <ArrowRight className="h-4 w-4 ml-1" />
-                </Button>
-              </Link>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <CheckSquare className="h-4 w-4 text-yellow-500" />
-                Tasks Due Today
-              </CardTitle>
-              <Badge variant="secondary">{tasksDueToday.length}</Badge>
-            </CardHeader>
-            <CardContent>
-              {tasksDueToday.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No tasks due today</p>
-              ) : (
-                <div className="space-y-3">
-                  {tasksDueToday.map(task => (
-                    <Link key={task.id} href="/manager/tasks" className="block">
-                      <div className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`task-${task.id}`}>
-                        <div>
-                          <p className="text-sm font-medium">{task.title}</p>
-                          <p className="text-xs text-muted-foreground">{task.category}</p>
-                        </div>
-                        <Badge className="text-xs" variant={task.priority === 'Urgent' ? 'destructive' : 'outline'}>
-                          {task.priority}
-                        </Badge>
-                      </div>
-                    </Link>
-                  ))}
+          <Card className="border-0 shadow-sm bg-gradient-to-br from-background to-muted/30">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-blue-500/10">
+                  <Users className="h-5 w-5 text-blue-500" />
                 </div>
-              )}
-              <Link href="/manager/tasks">
-                <Button variant="ghost" size="sm" className="w-full mt-3">
-                  View All <ArrowRight className="h-4 w-4 ml-1" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          <Card className="md:col-span-2">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <DollarSign className="h-4 w-4 text-emerald-500" />
-                Rent Roll Overview
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="text-center p-4 rounded-lg bg-muted/50">
-                  <p className="text-2xl font-bold">{rentRollStats.activeLeases}</p>
+                <div>
+                  <p className="text-2xl font-bold">{stats.activeLeases}</p>
                   <p className="text-xs text-muted-foreground">Active Leases</p>
                 </div>
-                <div className="text-center p-4 rounded-lg bg-muted/50">
-                  <p className="text-2xl font-bold text-emerald-500">{formatCurrency(rentRollStats.totalRent)}</p>
-                  <p className="text-xs text-muted-foreground">Monthly Revenue</p>
-                </div>
-                <div className="text-center p-4 rounded-lg bg-muted/50">
-                  <p className="text-2xl font-bold text-orange-500">{rentRollStats.expiringIn30Days}</p>
-                  <p className="text-xs text-muted-foreground">Expiring in 30 Days</p>
-                </div>
               </div>
-              <Link href="/manager/rent-roll">
-                <Button variant="ghost" size="sm" className="w-full mt-4">
-                  View Rent Roll <ArrowRight className="h-4 w-4 ml-1" />
-                </Button>
-              </Link>
             </CardContent>
           </Card>
+
+          <Card className="border-0 shadow-sm bg-gradient-to-br from-background to-muted/30">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-emerald-500/10">
+                  <TrendingUp className="h-5 w-5 text-emerald-500" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{stats.occupancyRate}%</p>
+                  <p className="text-xs text-muted-foreground">Occupancy</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-0 shadow-sm bg-gradient-to-br from-background to-muted/30">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-amber-500/10">
+                  <DollarSign className="h-5 w-5 text-amber-500" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{formatCurrency(stats.totalRent)}</p>
+                  <p className="text-xs text-muted-foreground">Monthly Revenue</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid lg:grid-cols-5 gap-6">
+          <div className="lg:col-span-3 space-y-6">
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-medium">Needs Attention</h2>
+                <span className="text-sm text-muted-foreground">
+                  {urgentMaintenance.length + pendingApplications.length + openComplaints.length + pendingTerminations.length} items
+                </span>
+              </div>
+              
+              {attentionItems.length === 0 ? (
+                <Card className="border-0 shadow-sm">
+                  <CardContent className="py-12 text-center">
+                    <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-3">
+                      <AlertCircle className="h-6 w-6 text-muted-foreground" />
+                    </div>
+                    <p className="text-muted-foreground">All caught up! No urgent items.</p>
+                  </CardContent>
+                </Card>
+              ) : (
+                <div className="space-y-2">
+                  {attentionItems.map(item => (
+                    <Link key={item.id} href={item.href}>
+                      <Card className="border-0 shadow-sm hover:shadow-md transition-shadow cursor-pointer">
+                        <CardContent className="py-4">
+                          <div className="flex items-center gap-4">
+                            <div className={`w-1 h-10 rounded-full ${item.priority === 'high' ? 'bg-red-500' : 'bg-blue-500'}`} />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-0.5">
+                                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{item.type}</span>
+                              </div>
+                              <p className="font-medium truncate">{item.title}</p>
+                              <p className="text-sm text-muted-foreground truncate">{item.subtitle}</p>
+                            </div>
+                            <ArrowRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </Link>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-4 gap-3 mt-4">
+                <Link href="/manager/maintenance">
+                  <Button variant="outline" size="sm" className="w-full justify-start gap-2 h-auto py-3">
+                    <Wrench className="h-4 w-4 text-orange-500" />
+                    <span className="text-left">
+                      <span className="block font-medium">{urgentMaintenance.length}</span>
+                      <span className="text-xs text-muted-foreground">Maintenance</span>
+                    </span>
+                  </Button>
+                </Link>
+                <Link href="/manager/applications">
+                  <Button variant="outline" size="sm" className="w-full justify-start gap-2 h-auto py-3">
+                    <FileText className="h-4 w-4 text-blue-500" />
+                    <span className="text-left">
+                      <span className="block font-medium">{pendingApplications.length}</span>
+                      <span className="text-xs text-muted-foreground">Applications</span>
+                    </span>
+                  </Button>
+                </Link>
+                <Link href="/manager/complaints">
+                  <Button variant="outline" size="sm" className="w-full justify-start gap-2 h-auto py-3">
+                    <MessageSquare className="h-4 w-4 text-purple-500" />
+                    <span className="text-left">
+                      <span className="block font-medium">{openComplaints.length}</span>
+                      <span className="text-xs text-muted-foreground">Complaints</span>
+                    </span>
+                  </Button>
+                </Link>
+                <Link href="/manager/terminations">
+                  <Button variant="outline" size="sm" className="w-full justify-start gap-2 h-auto py-3">
+                    <AlertCircle className="h-4 w-4 text-red-500" />
+                    <span className="text-left">
+                      <span className="block font-medium">{pendingTerminations.length}</span>
+                      <span className="text-xs text-muted-foreground">Terminations</span>
+                    </span>
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 space-y-6">
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-medium">Upcoming</h2>
+                <Link href="/manager/showings">
+                  <Button variant="ghost" size="sm" className="text-xs">View all</Button>
+                </Link>
+              </div>
+              
+              <Card className="border-0 shadow-sm">
+                <CardContent className="py-4">
+                  {upcomingShowings.length === 0 && pendingTasks.length === 0 ? (
+                    <div className="py-6 text-center">
+                      <Calendar className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                      <p className="text-sm text-muted-foreground">No upcoming events</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {upcomingShowings.map(showing => (
+                        <Link key={showing.id} href="/manager/showings">
+                          <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`showing-${showing.id}`}>
+                            <div className="p-2 rounded-lg bg-green-500/10">
+                              <Calendar className="h-4 w-4 text-green-500" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-sm truncate">{showing.prospectName}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {showing.scheduledDate && new Date(showing.scheduledDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                {showing.scheduledTime && ` at ${showing.scheduledTime}`}
+                              </p>
+                            </div>
+                          </div>
+                        </Link>
+                      ))}
+                      
+                      {pendingTasks.map(task => (
+                        <Link key={task.id} href="/manager/tasks">
+                          <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer" data-testid={`task-${task.id}`}>
+                            <div className="p-2 rounded-lg bg-amber-500/10">
+                              <Clock className="h-4 w-4 text-amber-500" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-sm truncate">{task.title}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {task.dueDate ? new Date(task.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'No due date'}
+                              </p>
+                            </div>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            <div>
+              <h2 className="text-lg font-medium mb-4">Quick Actions</h2>
+              <div className="grid grid-cols-2 gap-3">
+                <Link href="/manager/maintenance">
+                  <Button variant="outline" className="w-full h-auto py-4 flex-col gap-1">
+                    <Wrench className="h-5 w-5" />
+                    <span className="text-xs">New Work Order</span>
+                  </Button>
+                </Link>
+                <Link href="/manager/leases">
+                  <Button variant="outline" className="w-full h-auto py-4 flex-col gap-1">
+                    <FileText className="h-5 w-5" />
+                    <span className="text-xs">Create Lease</span>
+                  </Button>
+                </Link>
+                <Link href="/manager/payments">
+                  <Button variant="outline" className="w-full h-auto py-4 flex-col gap-1">
+                    <DollarSign className="h-5 w-5" />
+                    <span className="text-xs">Record Payment</span>
+                  </Button>
+                </Link>
+                <Link href="/manager/showings">
+                  <Button variant="outline" className="w-full h-auto py-4 flex-col gap-1">
+                    <Calendar className="h-5 w-5" />
+                    <span className="text-xs">Schedule Showing</span>
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </Layout>
