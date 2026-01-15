@@ -142,7 +142,7 @@ function LeaseAgreementCard({ leaseId }: { leaseId: number }) {
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        {latestAgreement.status === 'Signed' && latestAgreement.signatureData && (
+        {latestAgreement.status === 'Signed' && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
               <CheckCircle2 className="h-4 w-4" />
@@ -172,16 +172,14 @@ function LeaseAgreementCard({ leaseId }: { leaseId: number }) {
                 </div>
               )}
 
-              <div className="pt-2">
-                <p className="text-xs text-muted-foreground mb-2">Tenant's Signature:</p>
-                <div className="bg-white dark:bg-zinc-900 border rounded-lg p-2">
-                  <img 
-                    src={latestAgreement.signatureData} 
-                    alt="Tenant signature"
-                    className="max-h-24 mx-auto"
-                  />
+              {latestAgreement.signedByName && (
+                <div className="pt-2">
+                  <p className="text-xs text-muted-foreground mb-2">Digital Signature:</p>
+                  <div className="bg-white dark:bg-zinc-900 border rounded-lg p-3">
+                    <p className="text-xl italic font-serif text-center">{latestAgreement.signedByName}</p>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         )}
