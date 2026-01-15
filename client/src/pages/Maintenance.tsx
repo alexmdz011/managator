@@ -12,10 +12,9 @@ import {
   SelectTrigger,
   SelectValue, 
 } from "@/components/ui/select";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { 
-  faPlus, faMagnifyingGlass, faArrowLeft, faFloppyDisk, faEllipsis, faTrash, faPen, faCalendar, faXmark
-} from "@fortawesome/free-solid-svg-icons";
+  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, Calendar, X
+} from "lucide-react";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -347,7 +346,7 @@ export default function Maintenance() {
         <div className="max-w-2xl mx-auto space-y-6 pb-10">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" onClick={handleCancel} data-testid="button-back">
-              <FontAwesomeIcon icon={faArrowLeft} className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">
@@ -578,7 +577,7 @@ export default function Maintenance() {
               disabled={createMutation.isPending || updateMutation.isPending}
               data-testid="button-save"
             >
-              <FontAwesomeIcon icon={faFloppyDisk} className="mr-2 h-4 w-4" /> 
+              <Save className="mr-2 h-4 w-4" /> 
               {viewMode === 'create' ? "Create Request" : "Save Changes"}
             </Button>
           </div>
@@ -596,7 +595,7 @@ export default function Maintenance() {
             <p className="text-muted-foreground">Manage maintenance requests and work orders</p>
           </div>
           <Button onClick={handleCreateNew} data-testid="button-add-request">
-            <FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" /> New Request
+            <Plus className="mr-2 h-4 w-4" /> New Request
           </Button>
         </div>
 
@@ -622,7 +621,7 @@ export default function Maintenance() {
 
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input 
               placeholder="Search requests..." 
               className="pl-10"
@@ -662,7 +661,7 @@ export default function Maintenance() {
                 className="h-4 w-4 p-0 ml-1"
                 onClick={clearTenantFilter}
               >
-                <FontAwesomeIcon icon={faXmark} className="h-3 w-3" />
+                <X className="h-3 w-3" />
               </Button>
             </Badge>
           )}
@@ -710,7 +709,7 @@ export default function Maintenance() {
                       <TableCell>
                         {request.scheduledDate ? (
                           <span className="flex items-center gap-1 text-sm">
-                            <FontAwesomeIcon icon={faCalendar} className="h-3 w-3" />
+                            <Calendar className="h-3 w-3" />
                             {request.scheduledDate}
                           </span>
                         ) : (
@@ -721,12 +720,12 @@ export default function Maintenance() {
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon" data-testid={`button-actions-${request.id}`}>
-                              <FontAwesomeIcon icon={faEllipsis} className="h-4 w-4" />
+                              <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => handleEdit(request)}>
-                              <FontAwesomeIcon icon={faPen} className="mr-2 h-4 w-4" /> Edit
+                              <Edit2 className="mr-2 h-4 w-4" /> Edit
                             </DropdownMenuItem>
                             {request.status !== "Closed" && (
                               <>
@@ -754,7 +753,7 @@ export default function Maintenance() {
                                 setDeleteDialogOpen(true);
                               }}
                             >
-                              <FontAwesomeIcon icon={faTrash} className="mr-2 h-4 w-4" /> Delete
+                              <Trash2 className="mr-2 h-4 w-4" /> Delete
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
