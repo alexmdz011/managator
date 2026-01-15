@@ -1,5 +1,5 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseAgreements, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages, subscriptionPackages, waitlist, documents, aiChatSessions,
+  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, storageUnits, leaseResources, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseAgreements, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages, subscriptionPackages, waitlist, documents, aiChatSessions,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
@@ -9,6 +9,8 @@ import {
   type PasswordResetToken, type InsertPasswordResetToken,
   type Amenity, type InsertAmenity,
   type ParkingSpace, type InsertParkingSpace,
+  type StorageUnit, type InsertStorageUnit,
+  type LeaseResource, type InsertLeaseResource,
   type Asset, type InsertAsset,
   type AssetMaintenanceHistory, type InsertAssetMaintenanceHistory,
   type Announcement, type InsertAnnouncement,
@@ -127,6 +129,20 @@ export interface IStorage {
   createParkingSpace(parkingSpace: InsertParkingSpace): Promise<ParkingSpace>;
   updateParkingSpace(id: number, parkingSpace: Partial<InsertParkingSpace>): Promise<ParkingSpace | undefined>;
   deleteParkingSpace(id: number): Promise<void>;
+
+  // Storage Units
+  getStorageUnits(): Promise<StorageUnit[]>;
+  getStorageUnit(id: number): Promise<StorageUnit | undefined>;
+  getStorageUnitsByProperty(propertyId: number): Promise<StorageUnit[]>;
+  createStorageUnit(storageUnit: InsertStorageUnit): Promise<StorageUnit>;
+  updateStorageUnit(id: number, storageUnit: Partial<InsertStorageUnit>): Promise<StorageUnit | undefined>;
+  deleteStorageUnit(id: number): Promise<void>;
+
+  // Lease Resources
+  getLeaseResources(leaseId: number): Promise<LeaseResource[]>;
+  createLeaseResource(leaseResource: InsertLeaseResource): Promise<LeaseResource>;
+  deleteLeaseResource(id: number): Promise<void>;
+  deleteLeaseResourcesByLease(leaseId: number): Promise<void>;
 
   // Assets
   getAssets(): Promise<Asset[]>;
@@ -751,6 +767,62 @@ export class DatabaseStorage implements IStorage {
 
   async deleteParkingSpace(id: number): Promise<void> {
     await db.delete(parkingSpaces).where(eq(parkingSpaces.id, id));
+  }
+
+  // Storage Units
+  async getStorageUnits(): Promise<StorageUnit[]> {
+    return await db.select().from(storageUnits);
+  }
+
+  async getStorageUnit(id: number): Promise<StorageUnit | undefined> {
+    const [storageUnit] = await db.select().from(storageUnits).where(eq(storageUnits.id, id));
+    return storageUnit || undefined;
+  }
+
+  async getStorageUnitsByProperty(propertyId: number): Promise<StorageUnit[]> {
+    return await db.select().from(storageUnits).where(eq(storageUnits.propertyId, propertyId));
+  }
+
+  async createStorageUnit(insertStorageUnit: InsertStorageUnit): Promise<StorageUnit> {
+    const [storageUnit] = await db
+      .insert(storageUnits)
+      .values(insertStorageUnit)
+      .returning();
+    return storageUnit;
+  }
+
+  async updateStorageUnit(id: number, updateData: Partial<InsertStorageUnit>): Promise<StorageUnit | undefined> {
+    const [storageUnit] = await db
+      .update(storageUnits)
+      .set(updateData)
+      .where(eq(storageUnits.id, id))
+      .returning();
+    return storageUnit || undefined;
+  }
+
+  async deleteStorageUnit(id: number): Promise<void> {
+    await db.delete(storageUnits).where(eq(storageUnits.id, id));
+  }
+
+  // Lease Resources
+  async getLeaseResources(leaseId: number): Promise<LeaseResource[]> {
+    return await db.select().from(leaseResources).where(eq(leaseResources.leaseId, leaseId));
+  }
+
+  async createLeaseResource(insertLeaseResource: InsertLeaseResource): Promise<LeaseResource> {
+    const [leaseResource] = await db
+      .insert(leaseResources)
+      .values(insertLeaseResource)
+      .returning();
+    return leaseResource;
+  }
+
+  async deleteLeaseResource(id: number): Promise<void> {
+    await db.delete(leaseResources).where(eq(leaseResources.id, id));
+  }
+
+  async deleteLeaseResourcesByLease(leaseId: number): Promise<void> {
+    await db.delete(leaseResources).where(eq(leaseResources.leaseId, leaseId));
   }
 
   // Assets

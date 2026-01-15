@@ -292,6 +292,41 @@ export const insertParkingSpaceSchema = createInsertSchema(parkingSpaces).omit({
 export type InsertParkingSpace = z.infer<typeof insertParkingSpaceSchema>;
 export type ParkingSpace = typeof parkingSpaces.$inferSelect;
 
+// Storage Units table
+export const storageUnits = pgTable("storage_units", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  propertyId: integer("property_id").notNull().references(() => properties.id),
+  label: text("label").notNull(),
+  size: text("size").notNull().default("medium"), // small, medium, large
+  monthlyRate: integer("monthly_rate").default(0), // stored in cents
+  status: text("status").notNull().default("available"), // available, assigned, inactive
+  assignedTenantId: integer("assigned_tenant_id").references(() => users.id),
+  notes: text("notes"),
+});
+
+export const insertStorageUnitSchema = createInsertSchema(storageUnits).omit({
+  id: true,
+});
+
+export type InsertStorageUnit = z.infer<typeof insertStorageUnitSchema>;
+export type StorageUnit = typeof storageUnits.$inferSelect;
+
+// Lease Resources table (links parking/storage to leases)
+export const leaseResources = pgTable("lease_resources", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  leaseId: integer("lease_id").notNull().references(() => leases.id, { onDelete: "cascade" }),
+  resourceType: text("resource_type").notNull(), // 'parking' or 'storage'
+  resourceId: integer("resource_id").notNull(), // parking_space.id or storage_unit.id
+  monthlyAmount: integer("monthly_amount").default(0), // stored in cents
+});
+
+export const insertLeaseResourceSchema = createInsertSchema(leaseResources).omit({
+  id: true,
+});
+
+export type InsertLeaseResource = z.infer<typeof insertLeaseResourceSchema>;
+export type LeaseResource = typeof leaseResources.$inferSelect;
+
 // Amenities relations
 export const amenitiesRelations = relations(amenities, ({ one }) => ({
   property: one(properties, {
@@ -309,6 +344,26 @@ export const parkingSpacesRelations = relations(parkingSpaces, ({ one }) => ({
   assignedTenant: one(users, {
     fields: [parkingSpaces.assignedTenantId],
     references: [users.id],
+  }),
+}));
+
+// Storage units relations
+export const storageUnitsRelations = relations(storageUnits, ({ one }) => ({
+  property: one(properties, {
+    fields: [storageUnits.propertyId],
+    references: [properties.id],
+  }),
+  assignedTenant: one(users, {
+    fields: [storageUnits.assignedTenantId],
+    references: [users.id],
+  }),
+}));
+
+// Lease resources relations
+export const leaseResourcesRelations = relations(leaseResources, ({ one }) => ({
+  lease: one(leases, {
+    fields: [leaseResources.leaseId],
+    references: [leases.id],
   }),
 }));
 
