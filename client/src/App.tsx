@@ -24,6 +24,7 @@ import Settings from "@/pages/Settings";
 import AIAssistant from "@/pages/AI";
 import Amenities from "@/pages/Amenities";
 import Parking from "@/pages/Parking";
+import Storage from "@/pages/Storage";
 import Assets from "@/pages/Assets";
 import Vendors from "@/pages/Vendors";
 import Announcements from "@/pages/Announcements";
@@ -208,6 +209,11 @@ function Router() {
       <Route path="/manager/parking">
         <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
           <Parking />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/storage">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Storage />
         </ProtectedRoute>
       </Route>
       <Route path="/manager/assets">

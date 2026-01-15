@@ -6,7 +6,7 @@ import { pool, db } from "./db";
 import { storage } from "./storage";
 import { units as unitsTable, maintenanceRequests as maintenanceRequestsTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
-import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema, insertNotificationSchema, insertManagerAvailabilitySchema, insertManagerBlackoutDateSchema, insertShowingSchema, insertLeaseSchema, insertLeaseChargeSchema, insertLeasePaymentSchema, insertTerminationSchema, insertTaskSchema, insertPaymentSchema, insertExpenseSchema, insertSystemSchema, AvailableModules } from "@shared/schema";
+import { insertPropertySchema, insertUnitSchema, insertTenantSchema, insertMaintenanceRequestSchema, insertUserSchema, UserRole, insertAmenitySchema, insertParkingSpaceSchema, insertStorageUnitSchema, insertVendorSchema, insertAssetSchema, insertAssetMaintenanceHistorySchema, insertAnnouncementSchema, insertInspectionSchema, insertInspectionItemSchema, insertInspectionPhotoSchema, insertViolationSchema, insertComplaintSchema, insertApplicationFormSchema, insertApplicationFormFieldSchema, insertApplicationSchema, insertApplicationActivityLogSchema, insertNotificationSchema, insertManagerAvailabilitySchema, insertManagerBlackoutDateSchema, insertShowingSchema, insertLeaseSchema, insertLeaseChargeSchema, insertLeasePaymentSchema, insertTerminationSchema, insertTaskSchema, insertPaymentSchema, insertExpenseSchema, insertSystemSchema, AvailableModules } from "@shared/schema";
 import crypto from "crypto";
 import type { User } from "@shared/schema";
 import { z } from "zod";
@@ -2072,6 +2072,87 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete parking space" });
+    }
+  });
+
+  // Storage Units
+  app.get("/api/storage", requireAuth, async (req, res) => {
+    try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      const propertyId = req.query.propertyId ? parseInt(req.query.propertyId as string) : undefined;
+      const status = req.query.status as string | undefined;
+      
+      let storageUnits;
+      if (propertyId) {
+        storageUnits = await storage.getStorageUnitsByProperty(propertyId);
+      } else {
+        storageUnits = await storage.getStorageUnits();
+      }
+      
+      if (status) {
+        storageUnits = storageUnits.filter(s => s.status === status);
+      }
+      
+      if (role !== "superadmin" && userId) {
+        const user = await storage.getUser(userId);
+        if (user?.systemId) {
+          const properties = await storage.getProperties();
+          const systemProperties = properties.filter(p => p.systemId === user.systemId);
+          const systemPropertyIds = systemProperties.map(p => p.id);
+          storageUnits = storageUnits.filter(s => systemPropertyIds.includes(s.propertyId));
+        }
+      }
+      
+      res.json(storageUnits);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch storage units" });
+    }
+  });
+
+  app.get("/api/storage/:id", requireAuth, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const storageUnit = await storage.getStorageUnit(id);
+      if (!storageUnit) {
+        return res.status(404).json({ error: "Storage unit not found" });
+      }
+      res.json(storageUnit);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch storage unit" });
+    }
+  });
+
+  app.post("/api/storage", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const validatedData = insertStorageUnitSchema.parse(req.body);
+      const storageUnit = await storage.createStorageUnit(validatedData);
+      res.status(201).json(storageUnit);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid storage unit data" });
+    }
+  });
+
+  app.patch("/api/storage/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const storageUnit = await storage.updateStorageUnit(id, req.body);
+      if (!storageUnit) {
+        return res.status(404).json({ error: "Storage unit not found" });
+      }
+      res.json(storageUnit);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update storage unit" });
+    }
+  });
+
+  app.delete("/api/storage/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteStorageUnit(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete storage unit" });
     }
   });
 
