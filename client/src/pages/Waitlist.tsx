@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,29 +48,30 @@ export default function Waitlist() {
 
   if (isSuccess) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="w-full max-w-sm">
-          <div className="flex items-center justify-center mb-8">
+      <div className="min-h-screen flex items-center justify-center bg-background p-6">
+        <div className="w-full max-w-md">
+          <div className="flex items-center justify-center mb-10">
             <img 
               src={theme === 'dark' ? logoDark : logoLight} 
               alt="Managator" 
-              className="h-5 w-auto" 
+              className="h-6 w-auto" 
             />
           </div>
-          <Card className="border-0 shadow-lg">
-            <CardContent className="pt-8 pb-8 text-center space-y-4">
-              <div className="mx-auto w-16 h-16 rounded-full bg-emerald-500/10 flex items-center justify-center">
+          
+          <Card className="border shadow-sm">
+            <CardContent className="p-10 text-center space-y-6">
+              <div className="mx-auto w-16 h-16 bg-emerald-500/10 flex items-center justify-center">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-xl font-semibold">You're on the list!</h2>
-                <p className="text-sm text-muted-foreground">
+                <h2 className="text-2xl font-semibold tracking-tight">You're on the list!</h2>
+                <p className="text-muted-foreground">
                   Thank you for signing up for early access. We'll reach out soon with more information.
                 </p>
               </div>
               <Button 
                 variant="outline" 
-                className="w-full mt-4"
+                className="w-full h-12 text-base font-medium"
                 onClick={() => window.location.href = "https://www.managator.com"}
                 data-testid="button-back-home"
               >
@@ -84,26 +85,26 @@ export default function Waitlist() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-sm">
-        <div className="flex items-center justify-center mb-8">
+    <div className="min-h-screen flex items-center justify-center bg-background p-6">
+      <div className="w-full max-w-md">
+        <div className="flex items-center justify-center mb-10">
           <img 
             src={theme === 'dark' ? logoDark : logoLight} 
             alt="Managator" 
-            className="h-5 w-auto" 
+            className="h-6 w-auto" 
           />
         </div>
-        <Card className="border-0 shadow-lg">
-          <CardHeader className="text-center pb-2">
-            <CardTitle className="text-lg">Join the Waitlist</CardTitle>
-            <CardDescription>
-              Get early access to Managator
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
+        
+        <Card className="border shadow-sm">
+          <CardContent className="p-8">
+            <div className="text-center mb-8">
+              <h1 className="text-2xl font-semibold tracking-tight mb-2">Join the Waitlist</h1>
+              <p className="text-muted-foreground">Get early access to Managator</p>
+            </div>
+            
+            <form onSubmit={handleSubmit} className="space-y-5">
               <div className="space-y-2">
-                <Label htmlFor="fullName">Full Name</Label>
+                <Label htmlFor="fullName" className="text-sm font-medium">Full Name</Label>
                 <Input
                   id="fullName"
                   type="text"
@@ -111,11 +112,12 @@ export default function Waitlist() {
                   value={formData.fullName}
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                   required
+                  className="h-12 text-base"
                   data-testid="input-fullname"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="companyOrWebsite">Company Name or Website URL</Label>
+                <Label htmlFor="companyOrWebsite" className="text-sm font-medium">Company or Website</Label>
                 <Input
                   id="companyOrWebsite"
                   type="text"
@@ -123,11 +125,12 @@ export default function Waitlist() {
                   value={formData.companyOrWebsite}
                   onChange={(e) => setFormData({ ...formData, companyOrWebsite: e.target.value })}
                   required
+                  className="h-12 text-base"
                   data-testid="input-company"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email" className="text-sm font-medium">Email</Label>
                 <Input
                   id="email"
                   type="email"
@@ -135,11 +138,12 @@ export default function Waitlist() {
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   required
+                  className="h-12 text-base"
                   data-testid="input-email"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="phone">Phone</Label>
+                <Label htmlFor="phone" className="text-sm font-medium">Phone</Label>
                 <Input
                   id="phone"
                   type="tel"
@@ -147,11 +151,12 @@ export default function Waitlist() {
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   required
+                  className="h-12 text-base"
                   data-testid="input-phone"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="numberOfUnits">Number of Units</Label>
+                <Label htmlFor="numberOfUnits" className="text-sm font-medium">Number of Units</Label>
                 <Input
                   id="numberOfUnits"
                   type="number"
@@ -160,6 +165,7 @@ export default function Waitlist() {
                   value={formData.numberOfUnits}
                   onChange={(e) => setFormData({ ...formData, numberOfUnits: e.target.value })}
                   required
+                  className="h-12 text-base"
                   data-testid="input-units"
                 />
               </div>
@@ -172,16 +178,16 @@ export default function Waitlist() {
 
               <Button
                 type="submit"
-                className="w-full"
+                className="w-full h-12 text-base font-medium"
                 disabled={isLoading}
                 data-testid="button-submit"
               >
                 {isLoading ? "Submitting..." : "Join Waitlist"}
               </Button>
 
-              <p className="text-xs text-center text-muted-foreground pt-2">
+              <p className="text-sm text-center text-muted-foreground pt-4">
                 Already have an account?{" "}
-                <a href="/login" className="text-primary hover:underline">
+                <a href="/login" className="text-primary hover:underline font-medium">
                   Sign in
                 </a>
               </p>
