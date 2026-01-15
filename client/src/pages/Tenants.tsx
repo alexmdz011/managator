@@ -81,8 +81,8 @@ export default function Tenants() {
             {
               header: "Balance",
               cell: (item) => (
-                <span className={item.balance > 0 ? "text-rose-500 font-medium" : "text-muted-foreground"} data-testid={`tenant-balance-${item.id}`}>
-                  ${item.balance.toLocaleString()}
+                <span className={(item.balance ?? 0) > 0 ? "text-rose-500 font-medium" : "text-muted-foreground"} data-testid={`tenant-balance-${item.id}`}>
+                  ${(item.balance ?? 0).toLocaleString()}
                 </span>
               ),
               className: "text-right"
