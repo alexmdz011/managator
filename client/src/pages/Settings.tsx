@@ -237,6 +237,92 @@ export default function Settings() {
                         </div>
                       </div>
                     </div>
+
+                    <Separator />
+
+                    <div className="space-y-4">
+                      <h3 className="text-sm font-medium">Daily Summary</h3>
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <Label className="text-base">Daily Overview Email</Label>
+                            <p className="text-sm text-muted-foreground">Receive a daily summary of activity, upcoming tasks, and key metrics every morning.</p>
+                          </div>
+                          <Switch 
+                            checked={false}
+                            onCheckedChange={() => {
+                              toast({
+                                title: "Coming soon",
+                                description: "Daily overview emails will be available in a future update."
+                              });
+                            }}
+                            disabled={savingPrefs}
+                            data-testid="switch-daily-overview"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <Label className="text-base">Weekly Summary Report</Label>
+                            <p className="text-sm text-muted-foreground">Get a comprehensive weekly report with occupancy, revenue, and maintenance trends.</p>
+                          </div>
+                          <Switch 
+                            checked={false}
+                            onCheckedChange={() => {
+                              toast({
+                                title: "Coming soon",
+                                description: "Weekly summary reports will be available in a future update."
+                              });
+                            }}
+                            disabled={savingPrefs}
+                            data-testid="switch-weekly-summary"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <Separator />
+
+                    <div className="space-y-4">
+                      <h3 className="text-sm font-medium">Additional Notifications</h3>
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <Label className="text-base">Showing Reminders</Label>
+                            <p className="text-sm text-muted-foreground">Get reminded about upcoming property showings.</p>
+                          </div>
+                          <Switch 
+                            checked={true}
+                            onCheckedChange={() => {}}
+                            disabled={savingPrefs}
+                            data-testid="switch-showing-reminders"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <Label className="text-base">Application Alerts</Label>
+                            <p className="text-sm text-muted-foreground">Get notified when new rental applications are submitted.</p>
+                          </div>
+                          <Switch 
+                            checked={true}
+                            onCheckedChange={() => {}}
+                            disabled={savingPrefs}
+                            data-testid="switch-application-alerts"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <Label className="text-base">Inspection Reminders</Label>
+                            <p className="text-sm text-muted-foreground">Get reminded about upcoming scheduled inspections.</p>
+                          </div>
+                          <Switch 
+                            checked={true}
+                            onCheckedChange={() => {}}
+                            disabled={savingPrefs}
+                            data-testid="switch-inspection-reminders"
+                          />
+                        </div>
+                      </div>
+                    </div>
                   </>
                 )}
               </CardContent>

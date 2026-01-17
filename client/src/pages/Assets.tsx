@@ -12,8 +12,9 @@ import {
   SelectValue, 
 } from "@/components/ui/select";
 import { 
-  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, History
+  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, History, Download, Upload
 } from "lucide-react";
+import { ImportExportButtons } from "@/components/ImportExportButtons";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -730,9 +731,44 @@ export default function Assets() {
             <h1 className="text-2xl font-bold tracking-tight" data-testid="text-page-title">Assets</h1>
             <p className="text-muted-foreground">Manage property and unit assets</p>
           </div>
-          <Button onClick={handleCreateNew} data-testid="button-add-asset">
-            <Plus className="mr-2 h-4 w-4" /> Add Asset
-          </Button>
+          <div className="flex items-center gap-2">
+            <ImportExportButtons
+              entityName="Asset"
+              entityNamePlural="Assets"
+              data={assets}
+              fields={[
+                { name: 'name', required: true, type: 'string', description: 'Asset name' },
+                { name: 'propertyId', required: true, type: 'number', description: 'Property ID' },
+                { name: 'unitId', required: false, type: 'number', description: 'Unit ID (optional)' },
+                { name: 'category', required: true, type: 'string', description: 'Category: Appliance, HVAC, Plumbing, Electrical, Fixture, Other' },
+                { name: 'serialNumber', required: false, type: 'string', description: 'Serial number' },
+                { name: 'model', required: false, type: 'string', description: 'Model name' },
+                { name: 'manufacturer', required: false, type: 'string', description: 'Manufacturer' },
+                { name: 'condition', required: false, type: 'string', description: 'Condition: Excellent, Good, Fair, Poor, Needs Repair' },
+                { name: 'status', required: false, type: 'string', description: 'Status: Active, Inactive, In Maintenance, Retired' },
+                { name: 'purchaseDate', required: false, type: 'date', description: 'Purchase date' },
+                { name: 'purchaseCost', required: false, type: 'number', description: 'Purchase cost in cents' },
+                { name: 'warrantyExpiry', required: false, type: 'date', description: 'Warranty expiry date' },
+                { name: 'notes', required: false, type: 'string', description: 'Internal notes' },
+              ]}
+              onImport={async (data) => {
+                for (const item of data) {
+                  await createMutation.mutateAsync({
+                    ...item,
+                    propertyId: item.propertyId || 0,
+                    unitId: item.unitId || null,
+                    category: item.category || 'Other',
+                    condition: item.condition || 'Good',
+                    status: item.status || 'Active',
+                    purchaseCost: item.purchaseCost || null,
+                  });
+                }
+              }}
+            />
+            <Button onClick={handleCreateNew} data-testid="button-add-asset">
+              <Plus className="mr-2 h-4 w-4" /> Add Asset
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-4">
