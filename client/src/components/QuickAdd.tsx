@@ -135,7 +135,7 @@ export default function QuickAdd() {
         credentials: 'include',
         body: JSON.stringify({
           propertyId: parseInt(maintenanceForm.propertyId),
-          unitId: maintenanceForm.unitId ? parseInt(maintenanceForm.unitId) : null,
+          unitId: maintenanceForm.unitId && maintenanceForm.unitId !== 'none' ? parseInt(maintenanceForm.unitId) : null,
           title: maintenanceForm.title,
           description: maintenanceForm.description,
           priority: maintenanceForm.priority,
@@ -337,7 +337,7 @@ export default function QuickAdd() {
                   <SelectValue placeholder="Select unit" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">No specific unit</SelectItem>
+                  <SelectItem value="none">No specific unit</SelectItem>
                   {filteredUnits.map(u => (
                     <SelectItem key={u.id} value={u.id.toString()}>{u.number}</SelectItem>
                   ))}
