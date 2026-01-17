@@ -13,8 +13,9 @@ import {
   SelectValue, 
 } from "@/components/ui/select";
 import { 
-  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2
+  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, Download, Upload
 } from "lucide-react";
+import { ImportExportButtons } from "@/components/ImportExportButtons";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -392,9 +393,40 @@ export default function Amenities() {
             <h1 className="text-2xl font-bold tracking-tight" data-testid="text-page-title">Amenities</h1>
             <p className="text-muted-foreground">Manage property amenities</p>
           </div>
-          <Button onClick={handleCreateNew} data-testid="button-add-amenity">
-            <Plus className="mr-2 h-4 w-4" /> Add Amenity
-          </Button>
+          <div className="flex items-center gap-2">
+            <ImportExportButtons
+              entityName="Amenity"
+              entityNamePlural="Amenities"
+              data={amenities}
+              fields={[
+                { name: 'name', required: true, type: 'string', description: 'Amenity name' },
+                { name: 'propertyId', required: true, type: 'number', description: 'Property ID' },
+                { name: 'location', required: false, type: 'string', description: 'Location within property' },
+                { name: 'openHours', required: false, type: 'string', description: 'Operating hours' },
+                { name: 'requiresBooking', required: false, type: 'boolean', description: 'Requires booking' },
+                { name: 'isPaid', required: false, type: 'boolean', description: 'Is a paid amenity' },
+                { name: 'status', required: false, type: 'string', description: 'Status: active or inactive' },
+                { name: 'showInTenantPortal', required: false, type: 'boolean', description: 'Show in tenant portal' },
+                { name: 'rules', required: false, type: 'string', description: 'Usage rules' },
+                { name: 'notes', required: false, type: 'string', description: 'Internal notes' },
+              ]}
+              onImport={async (data) => {
+                for (const item of data) {
+                  await createMutation.mutateAsync({
+                    ...item,
+                    propertyId: item.propertyId || 0,
+                    status: item.status || 'active',
+                    requiresBooking: item.requiresBooking || false,
+                    isPaid: item.isPaid || false,
+                    showInTenantPortal: item.showInTenantPortal !== false,
+                  });
+                }
+              }}
+            />
+            <Button onClick={handleCreateNew} data-testid="button-add-amenity">
+              <Plus className="mr-2 h-4 w-4" /> Add Amenity
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-4">
