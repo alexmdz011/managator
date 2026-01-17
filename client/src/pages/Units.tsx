@@ -19,7 +19,8 @@ import {
   Box, Wrench, Upload, Image as ImageIcon, Star, X, Loader2, Package, Download
 } from "lucide-react";
 import { ImportExportButtons } from "@/components/ImportExportButtons";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { useUnits, useProperties, useCreateUnit, useUpdateUnit } from "@/lib/api";
 import { useUpload } from "@/hooks/use-upload";
 import type { Unit, Property } from "@shared/schema";
@@ -52,12 +53,35 @@ const UNIT_TYPES = [
 type ViewMode = 'list' | 'details' | 'create' | 'edit';
 
 export default function Units() {
+  const [location, navigate] = useLocation();
   const { data: units = [], isLoading: unitsLoading } = useUnits();
   const { data: propertiesList = [], isLoading: propertiesLoading } = useProperties();
   const createUnit = useCreateUnit();
   const updateUnit = useUpdateUnit();
   
   const [viewMode, setViewMode] = useState<ViewMode>('list');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'create') {
+      setFormData({
+        propertyId: "",
+        number: "",
+        status: "Vacant",
+        type: "",
+        sqft: "",
+        floor: "",
+        notes: "",
+        rent: "",
+        rentDueDay: "1st",
+        tenant: "",
+        images: [],
+        featuredImage: null
+      });
+      setViewMode('create');
+      window.history.replaceState({}, '', location.split('?')[0]);
+    }
+  }, [location]);
   const [selectedUnitId, setSelectedUnitId] = useState<number | null>(null);
   const [editingUnitId, setEditingUnitId] = useState<number | null>(null);
   

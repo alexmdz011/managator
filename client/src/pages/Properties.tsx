@@ -20,7 +20,8 @@ import {
   FileText, ChevronRight, ArrowLeft, CheckCircle2, Save,
   MoreHorizontal, Upload, X, Loader2, Star, Image as ImageIcon
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { useProperties, useCreateProperty, useUpdateProperty } from "@/lib/api";
 import { useUpload } from "@/hooks/use-upload";
 import type { Property } from "@shared/schema";
@@ -58,11 +59,41 @@ const PROPERTY_TYPES = [
 type ViewMode = 'list' | 'details' | 'create' | 'edit';
 
 export default function Properties() {
+  const [location] = useLocation();
   const { data: properties = [], isLoading, error } = useProperties();
   const createProperty = useCreateProperty();
   const updateProperty = useUpdateProperty();
   
   const [viewMode, setViewMode] = useState<ViewMode>('list');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'create') {
+      setFormData({
+        name: "",
+        type: "",
+        address: "",
+        city: "",
+        state: "",
+        zip: "",
+        country: "",
+        status: "Active",
+        internalCode: "",
+        manager: "",
+        yearBuilt: "",
+        units: "",
+        notes: "",
+        rentDueDay: "1st",
+        lateFeeRule: "",
+        allowOnlinePayments: false,
+        allowMaintenanceRequests: false,
+        images: [],
+        featuredImage: null
+      });
+      setViewMode('create');
+      window.history.replaceState({}, '', location.split('?')[0]);
+    }
+  }, [location]);
   const [selectedPropertyId, setSelectedPropertyId] = useState<number | null>(null);
   const [editingPropertyId, setEditingPropertyId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
