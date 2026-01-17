@@ -5,10 +5,18 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Search, Send, Phone, Video, MoreVertical, MessageSquare } from "lucide-react";
+import { Search, Send, Phone, Video, MoreVertical, MessageSquare, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 const conversations = [
   {
@@ -56,6 +64,9 @@ export default function Inbox() {
   const [location] = useLocation();
   const [selectedId, setSelectedId] = useState(1);
   const [targetUserId, setTargetUserId] = useState<number | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [newConversationOpen, setNewConversationOpen] = useState(false);
+  const [recipientSearch, setRecipientSearch] = useState("");
 
   // Fetch available recipients to look up user info
   const { data: recipients = [] } = useQuery<{id: number; firstName: string; lastName: string; email: string; role: string}[]>({
@@ -78,6 +89,27 @@ export default function Inbox() {
 
   const targetUser = targetUserId ? recipients.find(r => r.id === targetUserId) : null;
 
+  // Filter conversations based on search
+  const filteredConversations = useMemo(() => {
+    if (!searchQuery.trim()) return conversations;
+    const query = searchQuery.toLowerCase();
+    return conversations.filter(conv => 
+      conv.name.toLowerCase().includes(query) ||
+      conv.message.toLowerCase().includes(query)
+    );
+  }, [searchQuery]);
+
+  // Filter recipients for new conversation dialog
+  const filteredRecipients = useMemo(() => {
+    if (!recipientSearch.trim()) return recipients;
+    const query = recipientSearch.toLowerCase();
+    return recipients.filter(r =>
+      `${r.firstName} ${r.lastName}`.toLowerCase().includes(query) ||
+      r.email.toLowerCase().includes(query) ||
+      r.role.toLowerCase().includes(query)
+    );
+  }, [recipients, recipientSearch]);
+
   return (
     <Layout>
       <div className="h-[calc(100vh-8rem)] flex flex-col">
@@ -91,15 +123,82 @@ export default function Inbox() {
         <div className="flex-1 flex gap-6 overflow-hidden">
           {/* Sidebar */}
           <Card className="w-80 flex flex-col border-sidebar-border/50">
-            <div className="p-4 border-b border-sidebar-border">
+            <div className="p-4 border-b border-sidebar-border space-y-3">
               <div className="relative">
                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search messages..." className="pl-8 bg-background" />
+                <Input 
+                  placeholder="Search conversations..." 
+                  className="pl-8 bg-background" 
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  data-testid="input-search-conversations"
+                />
               </div>
+              <Dialog open={newConversationOpen} onOpenChange={setNewConversationOpen}>
+                <DialogTrigger asChild>
+                  <Button className="w-full" size="sm" data-testid="button-new-conversation">
+                    <Plus className="h-4 w-4 mr-2" />
+                    New Conversation
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Start New Conversation</DialogTitle>
+                    <DialogDescription>Select a tenant or vendor to message</DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div className="relative">
+                      <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input 
+                        placeholder="Search by name, email, or role..." 
+                        className="pl-8"
+                        value={recipientSearch}
+                        onChange={(e) => setRecipientSearch(e.target.value)}
+                        data-testid="input-search-recipients"
+                      />
+                    </div>
+                    <ScrollArea className="h-[300px] border rounded-md">
+                      <div className="p-2 space-y-1">
+                        {filteredRecipients.length === 0 ? (
+                          <div className="p-4 text-center text-muted-foreground text-sm">
+                            No recipients found
+                          </div>
+                        ) : (
+                          filteredRecipients.map((r) => (
+                            <button
+                              key={r.id}
+                              onClick={() => {
+                                setTargetUserId(r.id);
+                                setNewConversationOpen(false);
+                                setRecipientSearch("");
+                              }}
+                              className="w-full flex items-center gap-3 p-3 text-left rounded hover:bg-accent transition-colors"
+                              data-testid={`recipient-${r.id}`}
+                            >
+                              <Avatar className="h-9 w-9">
+                                <AvatarFallback>{r.firstName.charAt(0)}{r.lastName.charAt(0)}</AvatarFallback>
+                              </Avatar>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-sm truncate">{r.firstName} {r.lastName}</p>
+                                <p className="text-xs text-muted-foreground truncate">{r.email}</p>
+                              </div>
+                              <span className="text-xs text-muted-foreground capitalize bg-muted px-2 py-0.5 rounded">{r.role}</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </ScrollArea>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
             <ScrollArea className="flex-1">
               <div className="flex flex-col">
-                {conversations.map((conv) => (
+                {filteredConversations.length === 0 ? (
+                  <div className="p-8 text-center text-muted-foreground text-sm">
+                    No conversations found
+                  </div>
+                ) : filteredConversations.map((conv) => (
                   <button
                     key={conv.id}
                     onClick={() => setSelectedId(conv.id)}

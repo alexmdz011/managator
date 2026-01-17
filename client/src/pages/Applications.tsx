@@ -1100,9 +1100,11 @@ export default function Applications() {
         <Tabs value={mainTab} onValueChange={(v) => setMainTab(v as 'submissions' | 'forms' | 'portal-settings')}>
           <TabsList>
             <TabsTrigger value="submissions" data-testid="tab-submissions">
+              <UserPlus className="h-4 w-4 mr-2" />
               Submissions
             </TabsTrigger>
             <TabsTrigger value="forms" data-testid="tab-forms">
+              <FileText className="h-4 w-4 mr-2" />
               Forms
             </TabsTrigger>
             <TabsTrigger value="portal-settings" data-testid="tab-portal-settings">
