@@ -47,6 +47,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import GlobalSearch from "@/components/GlobalSearch";
+import QuickAdd from "@/components/QuickAdd";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -465,6 +466,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         )}>
           <header className="sticky top-0 z-20 flex h-16 items-center gap-4 glass-header px-6">
             <GlobalSearch />
+            <QuickAdd />
             <div className="ml-auto flex items-center gap-4">
               {user?.organizationName && (
                 <>
