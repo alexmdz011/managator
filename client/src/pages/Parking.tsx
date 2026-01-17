@@ -13,8 +13,9 @@ import {
   SelectValue, 
 } from "@/components/ui/select";
 import { 
-  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, Car
+  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, Car, Download, Upload
 } from "lucide-react";
+import { ImportExportButtons } from "@/components/ImportExportButtons";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -352,9 +353,35 @@ export default function Parking() {
             <h1 className="text-2xl font-bold tracking-tight" data-testid="text-page-title">Parking</h1>
             <p className="text-muted-foreground">Manage property parking spaces</p>
           </div>
-          <Button onClick={handleCreateNew} data-testid="button-add-parking">
-            <Plus className="mr-2 h-4 w-4" /> Add Parking Space
-          </Button>
+          <div className="flex items-center gap-2">
+            <ImportExportButtons
+              entityName="Parking"
+              entityNamePlural="Parking Spaces"
+              data={parkingSpaces}
+              fields={[
+                { name: 'label', required: true, type: 'string', description: 'Unique parking space label' },
+                { name: 'propertyId', required: true, type: 'number', description: 'Property ID' },
+                { name: 'type', required: true, type: 'string', description: 'Type: covered, uncovered, garage' },
+                { name: 'hasEvCharger', required: false, type: 'boolean', description: 'Has EV charger' },
+                { name: 'status', required: false, type: 'string', description: 'Status: available, assigned, inactive' },
+                { name: 'notes', required: false, type: 'string', description: 'Additional notes' },
+              ]}
+              onImport={async (data) => {
+                for (const item of data) {
+                  await createMutation.mutateAsync({
+                    ...item,
+                    propertyId: item.propertyId || 0,
+                    status: item.status || 'available',
+                    hasEvCharger: item.hasEvCharger || false,
+                    assignedTenantId: null,
+                  });
+                }
+              }}
+            />
+            <Button onClick={handleCreateNew} data-testid="button-add-parking">
+              <Plus className="mr-2 h-4 w-4" /> Add Parking Space
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-4">

@@ -320,7 +320,15 @@ export default function AIAssistant() {
             utterance.volume = 1.0;
             
             const voices = synthRef.current!.getVoices();
-            const preferredVoice = voices.find((v: SpeechSynthesisVoice) => v.lang.startsWith('en')) || voices[0];
+            const preferredVoice = voices.find((v: SpeechSynthesisVoice) => 
+              v.name.includes('Google') && v.lang.startsWith('en') && v.name.includes('Female')
+            ) || voices.find((v: SpeechSynthesisVoice) => 
+              v.name.includes('Google') && v.lang.startsWith('en')
+            ) || voices.find((v: SpeechSynthesisVoice) => 
+              v.name.includes('Samantha') || v.name.includes('Karen') || v.name.includes('Zira')
+            ) || voices.find((v: SpeechSynthesisVoice) => 
+              v.lang.startsWith('en-US') && !v.name.includes('compact')
+            ) || voices.find((v: SpeechSynthesisVoice) => v.lang.startsWith('en')) || voices[0];
             if (preferredVoice) utterance.voice = preferredVoice;
             
             utterance.onend = () => resolve();
@@ -376,7 +384,15 @@ export default function AIAssistant() {
       utterance.pitch = 1.0;
       utterance.volume = 1.0;
       const voices = synthRef.current.getVoices();
-      const preferredVoice = voices.find(v => v.lang.startsWith('en')) || voices[0];
+      const preferredVoice = voices.find(v => 
+        v.name.includes('Google') && v.lang.startsWith('en') && v.name.includes('Female')
+      ) || voices.find(v => 
+        v.name.includes('Google') && v.lang.startsWith('en')
+      ) || voices.find(v => 
+        v.name.includes('Samantha') || v.name.includes('Karen') || v.name.includes('Zira')
+      ) || voices.find(v => 
+        v.lang.startsWith('en-US') && !v.name.includes('compact')
+      ) || voices.find(v => v.lang.startsWith('en')) || voices[0];
       if (preferredVoice) utterance.voice = preferredVoice;
       utterance.onend = () => resolve();
       utterance.onerror = () => resolve();
@@ -559,7 +575,7 @@ export default function AIAssistant() {
                     <Badge variant="secondary" className="text-xs bg-green-500/20 text-green-600">{getPhaseLabel()}</Badge>
                   )}
                 </div>
-                <p className="text-xs text-muted-foreground">Powered by ChatGPT</p>
+                <p className="text-xs text-muted-foreground">Your property management assistant</p>
               </div>
             </div>
             <div className="flex items-center gap-2">

@@ -12,8 +12,9 @@ import {
   SelectValue, 
 } from "@/components/ui/select";
 import { 
-  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, Archive
+  Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, Archive, Download, Upload
 } from "lucide-react";
+import { ImportExportButtons } from "@/components/ImportExportButtons";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -364,9 +365,35 @@ export default function Storage() {
             <h1 className="text-2xl font-bold tracking-tight" data-testid="text-page-title">Storage</h1>
             <p className="text-muted-foreground">Manage property storage units</p>
           </div>
-          <Button onClick={handleCreateNew} data-testid="button-add-storage">
-            <Plus className="mr-2 h-4 w-4" /> Add Storage Unit
-          </Button>
+          <div className="flex items-center gap-2">
+            <ImportExportButtons
+              entityName="Storage"
+              entityNamePlural="Storage Units"
+              data={storageUnits}
+              fields={[
+                { name: 'label', required: true, type: 'string', description: 'Unique storage unit label' },
+                { name: 'propertyId', required: true, type: 'number', description: 'Property ID' },
+                { name: 'size', required: true, type: 'string', description: 'Size: small, medium, large' },
+                { name: 'monthlyRate', required: false, type: 'number', description: 'Monthly rate in cents' },
+                { name: 'status', required: false, type: 'string', description: 'Status: available, assigned, inactive' },
+                { name: 'notes', required: false, type: 'string', description: 'Additional notes' },
+              ]}
+              onImport={async (data) => {
+                for (const item of data) {
+                  await createMutation.mutateAsync({
+                    ...item,
+                    propertyId: item.propertyId || 0,
+                    status: item.status || 'available',
+                    monthlyRate: item.monthlyRate || 0,
+                    assignedTenantId: null,
+                  });
+                }
+              }}
+            />
+            <Button onClick={handleCreateNew} data-testid="button-add-storage">
+              <Plus className="mr-2 h-4 w-4" /> Add Storage Unit
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-4">
