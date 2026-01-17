@@ -15,6 +15,7 @@ import {
   Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, ClipboardCheck, Calendar, Camera, Upload, X, Play, CheckCircle2, AlertTriangle
 } from "lucide-react";
 import { useState, useRef } from "react";
+import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -613,49 +614,72 @@ export default function Inspections() {
                 </TabsContent>
 
                 <TabsContent value="checklist" className="space-y-4">
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Mark each area as OK or Needs Attention. Add notes for any issues found.
-                  </p>
-                  <div className="space-y-3">
+                  <div className="flex items-center justify-between mb-4">
+                    <p className="text-sm text-muted-foreground">
+                      Mark each area as OK or Needs Attention. Add notes for any issues found.
+                    </p>
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="flex items-center gap-1">
+                        <CheckCircle2 className="h-4 w-4 text-green-500" />
+                        <span className="text-muted-foreground">{checklistItems.filter(i => i.status === 'OK').length}</span>
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <AlertTriangle className="h-4 w-4 text-amber-500" />
+                        <span className="text-muted-foreground">{checklistItems.filter(i => i.status === 'Needs Attention').length}</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
                     {checklistItems.map((item, index) => (
-                      <Card key={index} className="p-4">
-                        <div className="flex items-start gap-4">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-2">
+                      <Card key={index} className={cn(
+                        "p-4 transition-colors",
+                        item.status === 'OK' && "border-green-500/30 bg-green-500/5",
+                        item.status === 'Needs Attention' && "border-amber-500/30 bg-amber-500/5"
+                      )}>
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
                               {getItemStatusIcon(item.status)}
                               <span className="font-medium">{item.area}</span>
                             </div>
-                            <div className="flex flex-wrap gap-2 mb-2">
-                              {ITEM_STATUSES.map((status) => (
-                                <Button
-                                  key={status}
-                                  variant={item.status === status ? "default" : "outline"}
-                                  size="sm"
-                                  onClick={() => handleItemStatusChange(index, status)}
-                                  data-testid={`button-status-${item.area.toLowerCase()}-${status.toLowerCase().replace(' ', '-')}`}
-                                >
-                                  {status}
-                                </Button>
-                              ))}
-                            </div>
-                            <Input
-                              placeholder="Add notes..."
-                              value={item.notes}
-                              onChange={(e) => handleItemNotesChange(index, e.target.value)}
-                              className="text-sm"
-                              data-testid={`input-notes-${item.area.toLowerCase()}`}
-                            />
+                            {item.status === 'Needs Attention' && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 text-xs"
+                                onClick={() => handleCreateMaintenanceFromItem(item)}
+                                data-testid={`button-create-maintenance-${item.area.toLowerCase()}`}
+                              >
+                                + Maintenance
+                              </Button>
+                            )}
                           </div>
-                          {item.status === 'Needs Attention' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleCreateMaintenanceFromItem(item)}
-                              data-testid={`button-create-maintenance-${item.area.toLowerCase()}`}
-                            >
-                              Create Request
-                            </Button>
-                          )}
+                          <div className="flex gap-1">
+                            {ITEM_STATUSES.map((status) => (
+                              <Button
+                                key={status}
+                                variant={item.status === status ? "default" : "ghost"}
+                                size="sm"
+                                className={cn(
+                                  "flex-1 h-8",
+                                  item.status !== status && "text-muted-foreground",
+                                  status === 'OK' && item.status === status && "bg-green-600 hover:bg-green-700",
+                                  status === 'Needs Attention' && item.status === status && "bg-amber-600 hover:bg-amber-700"
+                                )}
+                                onClick={() => handleItemStatusChange(index, status)}
+                                data-testid={`button-status-${item.area.toLowerCase()}-${status.toLowerCase().replace(' ', '-')}`}
+                              >
+                                {status}
+                              </Button>
+                            ))}
+                          </div>
+                          <Input
+                            placeholder="Add notes (optional)..."
+                            value={item.notes}
+                            onChange={(e) => handleItemNotesChange(index, e.target.value)}
+                            className="text-sm h-8"
+                            data-testid={`input-notes-${item.area.toLowerCase()}`}
+                          />
                         </div>
                       </Card>
                     ))}
