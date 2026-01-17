@@ -14,7 +14,8 @@ import {
 import { 
   Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, ClipboardCheck, Calendar, Camera, Upload, X, Play, CheckCircle2, AlertTriangle
 } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -78,8 +79,25 @@ interface PhotoItem {
 }
 
 export default function Inspections() {
+  const [location] = useLocation();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [editingInspectionId, setEditingInspectionId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'create') {
+      setFormData(initialFormData);
+      setChecklistItems(CHECKLIST_AREAS.map(area => ({
+        area,
+        status: 'Pending',
+        notes: ''
+      })));
+      setPhotos([]);
+      setActiveTab('basics');
+      setViewMode('create');
+      window.history.replaceState({}, '', location.split('?')[0]);
+    }
+  }, [location]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [propertyFilter, setPropertyFilter] = useState<string>("all");

@@ -30,6 +30,7 @@ import {
   Search, Plus, MoreHorizontal, Trash2, Eye, Calendar, Key, User, DollarSign, Building2, FileText, Edit2, ArrowLeft, Check, ChevronsUpDown, UserPlus, Mail, Phone, Send, Save, Upload, Download, Printer, Loader2, Sparkles, Bold, Italic, Underline, List, ListOrdered, X, CheckCircle2, PenTool, Clock
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -64,6 +65,24 @@ import type { Lease, Property, Unit, Tenant } from "@shared/schema";
 type ViewMode = 'list' | 'detail' | 'create';
 
 const STATUS_OPTIONS = ['Draft', 'Pending', 'Active', 'Expired', 'Terminated'];
+
+const initialLeaseFormData = {
+  tenantId: null as number | null,
+  propertyId: null as number | null,
+  unitId: null as number | null,
+  status: 'Draft',
+  leaseType: 'Fixed',
+  startDate: '',
+  endDate: '',
+  rentAmount: '',
+  securityDeposit: '',
+  paymentMethod: 'ACH',
+  rentDueDay: '1st',
+  lateFee: '',
+  gracePeriodDays: '5',
+  autoRenew: false,
+  notes: ''
+};
 const LEASE_TYPES = ['Fixed', 'Month-to-Month'];
 const PAYMENT_METHODS = ['ACH', 'Credit Card', 'Check', 'Cash', 'Money Order'];
 
@@ -210,8 +229,43 @@ function LeaseAgreementCard({ leaseId }: { leaseId: number }) {
 }
 
 export default function Leases() {
+  const [location] = useLocation();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [selectedLease, setSelectedLease] = useState<Lease | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'create') {
+      setCreateForm({
+        propertyId: "",
+        unitId: "",
+        tenantId: "",
+        tenantName: "",
+        tenantEmail: "",
+        tenantPhone: "",
+        leaseType: "Fixed",
+        startDate: "",
+        endDate: "",
+        monthlyRent: "",
+        recommendedRent: "",
+        securityDeposit: "",
+        rentDueDay: "1",
+        lateFee: "",
+        lateFeeGracePeriod: "5",
+        preferredPaymentMethod: "",
+        enforcePaymentMethod: false,
+        autoRenew: false,
+        renewalTermValue: "1",
+        renewalTermUnit: "years",
+        notes: "",
+        status: "Draft",
+        parkingIds: [],
+        storageIds: []
+      });
+      setViewMode('create');
+      window.history.replaceState({}, '', location.split('?')[0]);
+    }
+  }, [location]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [propertyFilter, setPropertyFilter] = useState<string>("all");
