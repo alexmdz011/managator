@@ -16,8 +16,9 @@ import {
   Plus, Archive, Edit2, Search, Filter, FolderOpen, 
   DoorOpen, Key, Users, ClipboardCheck, AlertTriangle, 
   FileText, ChevronRight, ArrowLeft, CheckCircle2, Save,
-  Box, Wrench, Upload, Image as ImageIcon, Star, X, Loader2, Package
+  Box, Wrench, Upload, Image as ImageIcon, Star, X, Loader2, Package, Download
 } from "lucide-react";
+import { ImportExportButtons } from "@/components/ImportExportButtons";
 import { useState } from "react";
 import { useUnits, useProperties, useCreateUnit, useUpdateUnit } from "@/lib/api";
 import { useUpload } from "@/hooks/use-upload";
@@ -694,9 +695,37 @@ export default function Units() {
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={handleCreateNew} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-            <Plus className="mr-2 h-4 w-4" /> Add Unit
-          </Button>
+          <div className="flex items-center gap-2">
+            <ImportExportButtons
+              entityName="Unit"
+              entityNamePlural="Units"
+              data={units}
+              fields={[
+                { name: 'number', required: true, type: 'string', description: 'Unit number' },
+                { name: 'propertyId', required: true, type: 'number', description: 'Property ID' },
+                { name: 'type', required: false, type: 'string', description: 'Unit type: Studio, 1 Bedroom, etc.' },
+                { name: 'status', required: false, type: 'string', description: 'Status: Vacant, Occupied, Maintenance' },
+                { name: 'sqft', required: false, type: 'number', description: 'Square footage' },
+                { name: 'floor', required: false, type: 'string', description: 'Floor number' },
+                { name: 'rent', required: false, type: 'number', description: 'Monthly rent amount' },
+                { name: 'notes', required: false, type: 'string', description: 'Additional notes' },
+              ]}
+              onImport={async (data) => {
+                for (const item of data) {
+                  await createUnit.mutateAsync({
+                    ...item,
+                    propertyId: item.propertyId || 0,
+                    status: item.status || 'Vacant',
+                    sqft: item.sqft || null,
+                    rent: item.rent || null,
+                  });
+                }
+              }}
+            />
+            <Button onClick={handleCreateNew} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+              <Plus className="mr-2 h-4 w-4" /> Add Unit
+            </Button>
+          </div>
         </div>
 
         <div className="rounded-md border border-sidebar-border bg-card">

@@ -40,6 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ImportExportButtons } from "@/components/ImportExportButtons";
 
 const PROPERTY_TYPES = [
   "Apartment Building",
@@ -1010,9 +1011,39 @@ export default function Properties() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <Button onClick={handleCreateNew} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-            <Plus className="mr-2 h-4 w-4" /> Add Property
-          </Button>
+          <div className="flex items-center gap-2">
+            <ImportExportButtons
+              entityName="Property"
+              entityNamePlural="Properties"
+              data={properties}
+              fields={[
+                { name: 'name', required: true, type: 'string', description: 'Property name' },
+                { name: 'type', required: true, type: 'string', description: 'Property type (Apartment Building, Multi-Family, etc.)' },
+                { name: 'address', required: true, type: 'string', description: 'Street address' },
+                { name: 'city', required: true, type: 'string', description: 'City' },
+                { name: 'state', required: true, type: 'string', description: 'State/Province' },
+                { name: 'zip', required: true, type: 'string', description: 'Postal/ZIP code' },
+                { name: 'country', required: true, type: 'string', description: 'Country' },
+                { name: 'units', required: false, type: 'number', description: 'Number of units' },
+                { name: 'status', required: false, type: 'string', description: 'Active or Archived' },
+                { name: 'internalCode', required: false, type: 'string', description: 'Internal reference code' },
+                { name: 'manager', required: false, type: 'string', description: 'Assigned manager' },
+                { name: 'yearBuilt', required: false, type: 'string', description: 'Year built' },
+              ]}
+              onImport={async (data) => {
+                for (const item of data) {
+                  await createProperty.mutateAsync({
+                    ...item,
+                    units: item.units || 0,
+                    status: item.status || 'Active',
+                  });
+                }
+              }}
+            />
+            <Button onClick={handleCreateNew} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+              <Plus className="mr-2 h-4 w-4" /> Add Property
+            </Button>
+          </div>
         </div>
 
         <div className="rounded-md border border-sidebar-border bg-card">
