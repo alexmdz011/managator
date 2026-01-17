@@ -170,6 +170,23 @@ const endpoints: Record<string, Endpoint[]> = {
     { method: "GET", path: "/api/vendor-portal/my-work-orders", description: "Get vendor's assigned work orders", auth: true, roles: ["vendor"] },
     { method: "PUT", path: "/api/vendor-portal/work-orders/:id/status", description: "Update work order status", auth: true, roles: ["vendor"] },
   ],
+  "AI Assistant": [
+    { method: "POST", path: "/api/ai/chat", description: "Send a message to AI assistant (streaming)", auth: true, roles: ["manager", "superadmin"], body: '{ "message": "string", "sessionId": number | null }', response: 'Server-Sent Events stream with AI response chunks' },
+    { method: "GET", path: "/api/ai/sessions", description: "List all AI chat sessions", auth: true, roles: ["manager", "superadmin"] },
+    { method: "GET", path: "/api/ai/sessions/:id", description: "Get a specific AI session with messages", auth: true, roles: ["manager", "superadmin"] },
+    { method: "POST", path: "/api/ai/sessions", description: "Create a new AI chat session", auth: true, roles: ["manager", "superadmin"], body: '{ "title": "string" }' },
+    { method: "PUT", path: "/api/ai/sessions/:id", description: "Update AI session title", auth: true, roles: ["manager", "superadmin"], body: '{ "title": "string" }' },
+    { method: "DELETE", path: "/api/ai/sessions/:id", description: "Delete an AI chat session", auth: true, roles: ["manager", "superadmin"] },
+  ],
+  "Storage": [
+    { method: "GET", path: "/api/storage", description: "List all storage units", auth: true },
+    { method: "POST", path: "/api/storage", description: "Create a storage unit", auth: true, roles: ["manager", "superadmin"], body: '{ "propertyId": number, "label": "string", "size": "small" | "medium" | "large", "monthlyRate": number, "status": "available" | "assigned" | "inactive", "notes": "string" }' },
+    { method: "PUT", path: "/api/storage/:id", description: "Update a storage unit", auth: true, roles: ["manager", "superadmin"] },
+    { method: "DELETE", path: "/api/storage/:id", description: "Delete a storage unit", auth: true, roles: ["manager", "superadmin"] },
+  ],
+  "Dashboard": [
+    { method: "GET", path: "/api/dashboard/stats", description: "Get dashboard statistics (counts for maintenance, applications, terminations, complaints)", auth: true, roles: ["manager", "superadmin"], response: '{ "maintenance": { "new": number, "assigned": number, "scheduled": number }, "applications": { "pending": number, "approved": number }, "terminations": { "pending": number, "approved": number }, "complaints": { "new": number, "inProgress": number } }' },
+  ],
 };
 
 const methodColors: Record<string, string> = {
