@@ -94,7 +94,6 @@ export default function FreeTrial() {
                 alt="Managator" 
                 className="h-6 w-auto mb-4" 
               />
-              <h1 className="text-2xl font-semibold tracking-tight mb-2">Start a Free Trial</h1>
               <p className="text-muted-foreground text-sm">Try Managator free for 14 days</p>
             </div>
             
@@ -104,7 +103,6 @@ export default function FreeTrial() {
                 <Input
                   id="fullName"
                   type="text"
-                  placeholder="John Smith"
                   value={formData.fullName}
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                   required
@@ -117,7 +115,6 @@ export default function FreeTrial() {
                 <Input
                   id="companyOrWebsite"
                   type="text"
-                  placeholder="Acme Properties or https://acme.com"
                   value={formData.companyOrWebsite}
                   onChange={(e) => setFormData({ ...formData, companyOrWebsite: e.target.value })}
                   required
@@ -130,7 +127,6 @@ export default function FreeTrial() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="john@example.com"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   required
@@ -143,7 +139,6 @@ export default function FreeTrial() {
                 <Input
                   id="phone"
                   type="tel"
-                  placeholder="(555) 123-4567"
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   required
@@ -157,7 +152,6 @@ export default function FreeTrial() {
                   id="numberOfUnits"
                   type="number"
                   min="1"
-                  placeholder="50"
                   value={formData.numberOfUnits}
                   onChange={(e) => setFormData({ ...formData, numberOfUnits: e.target.value })}
                   required
