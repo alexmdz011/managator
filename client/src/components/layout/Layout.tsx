@@ -371,7 +371,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                           key={item.href} 
                           href={item.href}
                           className={cn(
-                            "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
+                            "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-all duration-200 ease-out",
                             isActive
                               ? "bg-primary/10 text-primary"
                               : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -383,7 +383,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                       );
                     })}
                   </div>
-                  {navItems.map((group) => {
+                  <div className="my-3 mx-2 h-px bg-sidebar-border/50" />
+                  {navItems.map((group, groupIndex) => {
                     const filteredItems = group.items.filter(item => 
                       isModuleEnabled(item.module, user?.enabledModules)
                     );
@@ -393,48 +394,52 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     const hasActiveItem = filteredItems.some(item => location === item.href);
                     
                     return (
-                      <div 
-                        key={group.title}
-                        onMouseEnter={() => handleGroupHover(group.title, true)}
-                        onMouseLeave={() => handleGroupHover(group.title, false)}
-                      >
-                        <Collapsible 
-                          open={groupOpen}
+                      <div key={group.title}>
+                        {groupIndex > 0 && (
+                          <div className="my-2 mx-2 h-px bg-sidebar-border/40 transition-opacity duration-300" />
+                        )}
+                        <div 
+                          onMouseEnter={() => handleGroupHover(group.title, true)}
+                          onMouseLeave={() => handleGroupHover(group.title, false)}
                         >
-                          <CollapsibleTrigger 
-                            className="flex w-full items-center justify-between px-2 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground transition-colors group"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              handleGroupClick(group.title);
-                            }}
+                          <Collapsible 
+                            open={groupOpen}
                           >
-                            <span className={cn(hasActiveItem && !groupOpen && "text-primary")}>{group.title}</span>
-                            <ChevronDown className={cn(
-                              "h-3 w-3 transition-transform duration-200",
-                              !groupOpen && "-rotate-90"
-                            )} />
-                          </CollapsibleTrigger>
-                          <CollapsibleContent className="space-y-1 mt-1 overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up">
-                            {filteredItems.map((item) => {
-                              const isActive = location === item.href;
-                              return (
-                                <Link 
-                                  key={item.href} 
-                                  href={item.href}
-                                  className={cn(
-                                    "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
-                                    isActive
-                                      ? "bg-primary/10 text-primary"
-                                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                                  )}
-                                >
-                                  <item.icon className="h-4 w-4 shrink-0" />
-                                  <span className="truncate">{item.title}</span>
-                                </Link>
-                              );
-                            })}
-                          </CollapsibleContent>
-                        </Collapsible>
+                            <CollapsibleTrigger 
+                              className="flex w-full items-center justify-between px-2 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground transition-all duration-200 ease-out group"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                handleGroupClick(group.title);
+                              }}
+                            >
+                              <span className={cn(hasActiveItem && !groupOpen && "text-primary")}>{group.title}</span>
+                              <ChevronDown className={cn(
+                                "h-3 w-3 transition-transform duration-300 ease-out",
+                                !groupOpen && "-rotate-90"
+                              )} />
+                            </CollapsibleTrigger>
+                            <CollapsibleContent className="space-y-0.5 mt-1 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up">
+                              {filteredItems.map((item) => {
+                                const isActive = location === item.href;
+                                return (
+                                  <Link 
+                                    key={item.href} 
+                                    href={item.href}
+                                    className={cn(
+                                      "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-all duration-200 ease-out",
+                                      isActive
+                                        ? "bg-primary/10 text-primary"
+                                        : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:translate-x-0.5"
+                                    )}
+                                  >
+                                    <item.icon className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                                    <span className="truncate">{item.title}</span>
+                                  </Link>
+                                );
+                              })}
+                            </CollapsibleContent>
+                          </Collapsible>
+                        </div>
                       </div>
                     );
                   })}
