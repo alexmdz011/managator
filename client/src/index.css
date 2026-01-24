@@ -286,9 +286,47 @@
 }
 
 .animate-collapsible-down {
-  animation: collapsible-down 300ms ease-out;
+  animation: collapsible-down 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: height, opacity;
 }
 
 .animate-collapsible-up {
-  animation: collapsible-up 250ms ease-out;
+  animation: collapsible-up 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: height, opacity;
+}
+
+/* Smooth sidebar collapsible animations */
+[data-radix-collapsible-content] {
+  will-change: height;
+  transition: height 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-radix-collapsible-content][data-state="open"] {
+  animation: sidebar-expand 150ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+[data-radix-collapsible-content][data-state="closed"] {
+  animation: sidebar-collapse 120ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes sidebar-expand {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes sidebar-collapse {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
 }
