@@ -418,7 +418,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                                 !groupOpen && "-rotate-90"
                               )} />
                             </CollapsibleTrigger>
-                            <CollapsibleContent className="space-y-0.5 mt-1 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up">
+                            <CollapsibleContent className="space-y-0.5 mt-1 overflow-hidden">
                               {filteredItems.map((item) => {
                                 const isActive = location === item.href;
                                 return (
