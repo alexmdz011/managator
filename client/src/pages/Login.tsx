@@ -426,7 +426,6 @@ export default function Login() {
                 <Input
                   id="login-email"
                   type="email"
-                  placeholder="name@example.com"
                   value={loginData.email}
                   onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
                   required
@@ -439,7 +438,6 @@ export default function Login() {
                 <Input
                   id="login-password"
                   type="password"
-                  placeholder="Enter your password"
                   value={loginData.password}
                   onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
                   required
