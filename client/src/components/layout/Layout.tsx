@@ -69,6 +69,7 @@ import { useAuth } from "@/lib/auth";
 import logoDark from "@/assets/logo-website.png";
 import logoLight from "@/assets/logo-website-light.png";
 import logoIcon from "@assets/icon-logo_1768130288251.png";
+import TrialBanner from "@/components/TrialBanner";
 
 const SIDEBAR_SCROLL_KEY = "sidebar-scroll-position";
 const SIDEBAR_COLLAPSED_KEY = "sidebar-collapsed-groups";
@@ -541,9 +542,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </DropdownMenu>
             </div>
           </header>
-          <div className="flex-1 p-6 md:p-8">
+          <div className="flex-1 p-6 md:p-8 pb-20">
             {children}
           </div>
+          <TrialBanner />
         </main>
       </div>
     </TooltipProvider>
