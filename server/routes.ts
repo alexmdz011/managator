@@ -4710,9 +4710,16 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
         .replace(/^-|-$/g, '')
         .substring(0, 30);
       
-      // Create the system
+      // Calculate trial end date (14 days from now)
+      const trialEndsAt = planType === "trial" ? new Date(Date.now() + 14 * 24 * 60 * 60 * 1000) : null;
+      
+      // Create the system with "- Trial" suffix for trial plans
+      const systemName = planType === "trial" 
+        ? `${waitlistEntry.companyOrWebsite} - Trial` 
+        : waitlistEntry.companyOrWebsite;
+      
       const system = await storage.createSystem({
-        name: waitlistEntry.companyOrWebsite,
+        name: systemName,
         slug: slug + '-' + Date.now().toString(36),
         planType,
         status: "active",
@@ -4722,6 +4729,7 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
         organizationName: waitlistEntry.companyOrWebsite,
         organizationEmail: waitlistEntry.email,
         organizationPhone: waitlistEntry.phone,
+        trialEndsAt,
       });
 
       // Initialize all modules as enabled by default
