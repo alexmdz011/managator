@@ -22,6 +22,8 @@ export interface AuthUser {
   activeSystemId?: number | null;
   activeSystemName?: string | null;
   organizationName?: string | null;
+  trialEndsAt?: Date | null;
+  planType?: string | null;
 }
 
 interface AuthContextType {

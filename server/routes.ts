@@ -474,6 +474,8 @@ export async function registerRoutes(
     let activeSystemId: number | null = null;
     let activeSystemName: string | null = null;
     let organizationName: string | null = null;
+    let trialEndsAt: Date | null = null;
+    let planType: string | null = null;
     const systemUsers = await storage.getSystemUsersByUser(user.id);
     if (systemUsers.length > 0) {
       activeSystemId = systemUsers[0].systemId;
@@ -482,11 +484,13 @@ export async function registerRoutes(
         .filter(m => m.enabled)
         .map(m => m.moduleName);
       
-      // Get system details for organization name
+      // Get system details for organization name and trial info
       const activeSystem = await storage.getSystem(activeSystemId);
       if (activeSystem) {
         activeSystemName = activeSystem.name;
         organizationName = activeSystem.organizationName || activeSystem.name;
+        trialEndsAt = activeSystem.trialEndsAt;
+        planType = activeSystem.planType;
       }
     }
 
@@ -503,7 +507,9 @@ export async function registerRoutes(
       activeSystemName,
       organizationName,
       impersonation,
-      enabledModules
+      enabledModules,
+      trialEndsAt,
+      planType
     });
   });
 
