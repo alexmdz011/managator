@@ -15,7 +15,8 @@ import {
   Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, History, Download, Upload
 } from "lucide-react";
 import { ImportExportButtons } from "@/components/ImportExportButtons";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -75,6 +76,7 @@ const initialHistoryFormData = {
 };
 
 export default function Assets() {
+  const [location] = useLocation();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [editingAssetId, setEditingAssetId] = useState<number | null>(null);
   const [selectedAssetId, setSelectedAssetId] = useState<number | null>(null);
@@ -89,6 +91,22 @@ export default function Assets() {
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Handle action=create with optional propertyId and unitId
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'create') {
+      const propertyIdFromUrl = params.get('propertyId');
+      const unitIdFromUrl = params.get('unitId');
+      setFormData({
+        ...initialFormData,
+        propertyId: propertyIdFromUrl ? parseInt(propertyIdFromUrl) : 0,
+        unitId: unitIdFromUrl ? parseInt(unitIdFromUrl) : null,
+      });
+      setViewMode('create');
+      window.history.replaceState({}, '', location.split('?')[0]);
+    }
+  }, [location]);
 
   const { data: assets = [], isLoading: assetsLoading } = useQuery<Asset[]>({
     queryKey: ['/api/assets'],
