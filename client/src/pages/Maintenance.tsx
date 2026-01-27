@@ -85,12 +85,25 @@ export default function Maintenance() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Parse URL parameters for filtering
+  // Parse URL parameters for filtering and creating
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tenantId = params.get('tenantId');
     if (tenantId) {
       setTenantFilter(parseInt(tenantId));
+    }
+    
+    // Handle action=create with optional propertyId and unitId
+    if (params.get('action') === 'create') {
+      const propertyIdFromUrl = params.get('propertyId');
+      const unitIdFromUrl = params.get('unitId');
+      setFormData({
+        ...initialFormData,
+        propertyId: propertyIdFromUrl ? parseInt(propertyIdFromUrl) : null,
+        unitId: unitIdFromUrl ? parseInt(unitIdFromUrl) : null,
+      });
+      setViewMode('create');
+      window.history.replaceState({}, '', location.split('?')[0]);
     }
   }, [location]);
 

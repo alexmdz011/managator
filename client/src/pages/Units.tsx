@@ -64,8 +64,9 @@ export default function Units() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('action') === 'create') {
+      const propertyIdFromUrl = params.get('propertyId') || "";
       setFormData({
-        propertyId: "",
+        propertyId: propertyIdFromUrl,
         number: "",
         status: "Vacant",
         type: "",
@@ -616,7 +617,7 @@ export default function Units() {
                     <Card className="border-sidebar-border/50">
                        <CardHeader className="flex flex-row items-center justify-between">
                          <CardTitle>Assets</CardTitle>
-                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Asset</Button>
+                         <Button size="sm" onClick={() => navigate(`/manager/assets?action=create&propertyId=${selectedUnit.propertyId}&unitId=${selectedUnit.id}`)}><Plus className="mr-2 h-4 w-4" /> Add Asset</Button>
                        </CardHeader>
                        <CardContent className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
                           <Package className="h-10 w-10 mb-3 opacity-20" />
@@ -629,7 +630,7 @@ export default function Units() {
                     <Card className="border-sidebar-border/50">
                        <CardHeader className="flex flex-row items-center justify-between">
                          <CardTitle>Maintenance Requests</CardTitle>
-                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> New Request</Button>
+                         <Button size="sm" onClick={() => navigate(`/manager/maintenance?action=create&propertyId=${selectedUnit.propertyId}&unitId=${selectedUnit.id}`)}><Plus className="mr-2 h-4 w-4" /> New Request</Button>
                        </CardHeader>
                        <CardContent className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
                           <Wrench className="h-10 w-10 mb-3 opacity-20" />

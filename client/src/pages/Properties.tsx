@@ -21,8 +21,10 @@ import {
   MoreHorizontal, Upload, X, Loader2, Star, Image as ImageIcon
 } from "lucide-react";
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
-import { useProperties, useCreateProperty, useUpdateProperty } from "@/lib/api";
+import { useLocation, Link } from "wouter";
+import { useProperties, useCreateProperty, useUpdateProperty, useUnits } from "@/lib/api";
+import { useQuery } from "@tanstack/react-query";
+import type { Amenity, ParkingSpace, Asset } from "@shared/schema";
 import { useUpload } from "@/hooks/use-upload";
 import type { Property } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -59,8 +61,33 @@ const PROPERTY_TYPES = [
 type ViewMode = 'list' | 'details' | 'create' | 'edit';
 
 export default function Properties() {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const { data: properties = [], isLoading, error } = useProperties();
+  const { data: allUnits = [] } = useUnits();
+  const { data: allAmenities = [] } = useQuery<Amenity[]>({
+    queryKey: ['/api/amenities'],
+    queryFn: async () => {
+      const res = await fetch('/api/amenities', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+  const { data: allParkingSpaces = [] } = useQuery<ParkingSpace[]>({
+    queryKey: ['/api/parking'],
+    queryFn: async () => {
+      const res = await fetch('/api/parking', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+  const { data: allAssets = [] } = useQuery<Asset[]>({
+    queryKey: ['/api/assets'],
+    queryFn: async () => {
+      const res = await fetch('/api/assets', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
   const createProperty = useCreateProperty();
   const updateProperty = useUpdateProperty();
   
@@ -612,11 +639,11 @@ export default function Properties() {
     );
   }
 
-  // Linked data - these would be fetched via separate API calls if needed
-  const propertyUnits: any[] = [];
-  const propertyAmenities: any[] = [];
-  const propertyParking: any[] = [];
-  const propertyAssets: any[] = [];
+  // Filter linked data by selected property
+  const propertyUnits = selectedPropertyId ? allUnits.filter((u: any) => u.propertyId === selectedPropertyId) : [];
+  const propertyAmenities = selectedPropertyId ? allAmenities.filter((a: any) => a.propertyId === selectedPropertyId) : [];
+  const propertyParking = selectedPropertyId ? allParkingSpaces.filter((p: any) => p.propertyId === selectedPropertyId) : [];
+  const propertyAssets = selectedPropertyId ? allAssets.filter((a: any) => a.propertyId === selectedPropertyId) : [];
   const propertyInspections: any[] = [];
   const propertyViolations: any[] = [];
   const propertyDocuments: any[] = [];
@@ -718,7 +745,7 @@ export default function Properties() {
                           <CardTitle>Units</CardTitle>
                           <CardDescription>Manage units linked to {selectedProperty.name}</CardDescription>
                         </div>
-                        <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Unit</Button>
+                        <Button size="sm" onClick={() => navigate(`/manager/units?action=create&propertyId=${selectedPropertyId}`)}><Plus className="mr-2 h-4 w-4" /> Add Unit</Button>
                       </CardHeader>
                       <CardContent>
                         {propertyUnits.length > 0 ? (
@@ -743,7 +770,7 @@ export default function Properties() {
                                       {u.status}
                                     </Badge>
                                   </TableCell>
-                                  <TableCell className="text-right">${u.rent.toLocaleString()}</TableCell>
+                                  <TableCell className="text-right">${(u.rent || 0).toLocaleString()}</TableCell>
                                 </TableRow>
                               ))}
                             </TableBody>
@@ -762,7 +789,7 @@ export default function Properties() {
                     <Card className="border-sidebar-border/50">
                       <CardHeader className="flex flex-row items-center justify-between">
                         <CardTitle>Amenities</CardTitle>
-                        <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Amenity</Button>
+                        <Button size="sm" onClick={() => navigate(`/manager/amenities?action=create&propertyId=${selectedPropertyId}`)}><Plus className="mr-2 h-4 w-4" /> Add Amenity</Button>
                       </CardHeader>
                       <CardContent>
                         {propertyAmenities.length > 0 ? (
@@ -778,7 +805,7 @@ export default function Properties() {
                               {propertyAmenities.map((a) => (
                                 <TableRow key={a.id}>
                                   <TableCell className="font-medium">{a.name}</TableCell>
-                                  <TableCell>{a.type}</TableCell>
+                                  <TableCell>{a.location || "-"}</TableCell>
                                   <TableCell>
                                     <Badge variant="outline">{a.status}</Badge>
                                   </TableCell>
@@ -800,7 +827,7 @@ export default function Properties() {
                     <Card className="border-sidebar-border/50">
                        <CardHeader className="flex flex-row items-center justify-between">
                          <CardTitle>Parking</CardTitle>
-                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Spot</Button>
+                         <Button size="sm" onClick={() => navigate(`/manager/parking?action=create&propertyId=${selectedPropertyId}`)}><Plus className="mr-2 h-4 w-4" /> Add Spot</Button>
                        </CardHeader>
                        <CardContent>
                         {propertyParking.length > 0 ? (
@@ -815,9 +842,9 @@ export default function Properties() {
                             <TableBody>
                               {propertyParking.map((p) => (
                                 <TableRow key={p.id}>
-                                  <TableCell className="font-medium">{p.spot}</TableCell>
-                                  <TableCell>{p.type}</TableCell>
-                                  <TableCell>{p.assignedTo}</TableCell>
+                                  <TableCell className="font-medium">{p.label}</TableCell>
+                                  <TableCell>{p.type || "-"}</TableCell>
+                                  <TableCell>{p.status}</TableCell>
                                 </TableRow>
                               ))}
                             </TableBody>
@@ -836,7 +863,7 @@ export default function Properties() {
                     <Card className="border-sidebar-border/50">
                        <CardHeader className="flex flex-row items-center justify-between">
                          <CardTitle>Assets</CardTitle>
-                         <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Add Asset</Button>
+                         <Button size="sm" onClick={() => navigate(`/manager/assets?action=create&propertyId=${selectedPropertyId}`)}><Plus className="mr-2 h-4 w-4" /> Add Asset</Button>
                        </CardHeader>
                        <CardContent>
                         {propertyAssets.length > 0 ? (
@@ -853,8 +880,8 @@ export default function Properties() {
                               {propertyAssets.map((a) => (
                                 <TableRow key={a.id}>
                                   <TableCell className="font-medium">{a.name}</TableCell>
-                                  <TableCell className="font-mono text-xs">{a.serial}</TableCell>
-                                  <TableCell>{a.type}</TableCell>
+                                  <TableCell className="font-mono text-xs">{a.serialNumber || "-"}</TableCell>
+                                  <TableCell>{a.category || "-"}</TableCell>
                                   <TableCell>
                                     <Badge variant={a.condition === "Good" ? "outline" : "destructive"}>
                                       {a.condition}
