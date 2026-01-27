@@ -316,11 +316,14 @@ export default function Storage() {
                   <Input 
                     id="monthlyRate" 
                     data-testid="input-monthly-rate"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={(formData.monthlyRate / 100).toFixed(2)} 
-                    onChange={(e) => setFormData({...formData, monthlyRate: Math.round(parseFloat(e.target.value || "0") * 100)})}
+                    type="text"
+                    inputMode="decimal"
+                    value={formData.monthlyRate ? (formData.monthlyRate / 100).toString() : ""} 
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/[^0-9.]/g, '');
+                      const num = parseFloat(val) || 0;
+                      setFormData({...formData, monthlyRate: Math.round(num * 100)});
+                    }}
                     placeholder="0.00" 
                   />
                 </div>
