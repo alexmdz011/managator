@@ -49,6 +49,7 @@ import Expenses from "@/pages/Expenses";
 import Documents from "@/pages/Documents";
 import Reports from "@/pages/Reports";
 import ApiDocs from "@/pages/ApiDocs";
+import UserWorkflows from "@/pages/UserWorkflows";
 
 // Portal Dashboards
 import OwnerDashboard from "@/pages/portals/OwnerDashboard";
@@ -139,6 +140,7 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/trial" component={FreeTrial} />
       <Route path="/api-docs" component={ApiDocs} />
+      <Route path="/mngtr-user-workflows" component={UserWorkflows} />
       <Route path="/apply/:shareToken" component={PublicApplicationForm} />
       <Route path="/:slug/apply" component={PublicTenantApplications} />
       <Route path="/book" component={PublicBooking} />
