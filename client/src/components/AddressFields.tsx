@@ -67,6 +67,7 @@ interface AddressFieldsProps {
   zipCode: string;
   country: string;
   onChange: (field: string, value: string) => void;
+  onCountryChange?: (country: string) => void;
   required?: boolean;
 }
 
@@ -77,6 +78,7 @@ export function AddressFields({
   zipCode,
   country,
   onChange,
+  onCountryChange,
   required = false,
 }: AddressFieldsProps) {
   const [stateOpen, setStateOpen] = useState(false);
@@ -84,8 +86,12 @@ export function AddressFields({
   const regionLabel = getRegionLabel(country);
 
   const handleCountryChange = (newCountry: string) => {
-    onChange("country", newCountry);
-    onChange("state", "");
+    if (onCountryChange) {
+      onCountryChange(newCountry);
+    } else {
+      onChange("country", newCountry);
+      onChange("state", "");
+    }
   };
 
   return (

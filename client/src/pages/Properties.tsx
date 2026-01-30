@@ -356,10 +356,13 @@ export default function Properties() {
                       country={formData.country}
                       onChange={(field, value) => {
                         if (field === "zipCode") {
-                          setFormData({...formData, zip: value});
+                          setFormData(prev => ({...prev, zip: value}));
                         } else {
-                          setFormData({...formData, [field]: value});
+                          setFormData(prev => ({...prev, [field]: value}));
                         }
+                      }}
+                      onCountryChange={(newCountry) => {
+                        setFormData(prev => ({...prev, country: newCountry, state: ""}));
                       }}
                       required
                     />
