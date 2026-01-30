@@ -11,18 +11,6 @@ import {
 const COUNTRIES = [
   { code: "US", name: "United States", regionLabel: "State" },
   { code: "CA", name: "Canada", regionLabel: "Province" },
-  { code: "UK", name: "United Kingdom", regionLabel: "County" },
-  { code: "AU", name: "Australia", regionLabel: "State" },
-  { code: "DE", name: "Germany", regionLabel: "State" },
-  { code: "FR", name: "France", regionLabel: "Region" },
-  { code: "ES", name: "Spain", regionLabel: "Province" },
-  { code: "IT", name: "Italy", regionLabel: "Region" },
-  { code: "MX", name: "Mexico", regionLabel: "State" },
-  { code: "BR", name: "Brazil", regionLabel: "State" },
-  { code: "IN", name: "India", regionLabel: "State" },
-  { code: "JP", name: "Japan", regionLabel: "Prefecture" },
-  { code: "CN", name: "China", regionLabel: "Province" },
-  { code: "OTHER", name: "Other", regionLabel: "State/Province" },
 ];
 
 const US_STATES = [
@@ -42,41 +30,10 @@ const CA_PROVINCES = [
   "Quebec", "Saskatchewan", "Yukon"
 ];
 
-const AU_STATES = [
-  "New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria",
-  "Western Australia", "Australian Capital Territory", "Northern Territory"
-];
-
-const MX_STATES = [
-  "Aguascalientes", "Baja California", "Baja California Sur", "Campeche", "Chiapas",
-  "Chihuahua", "Coahuila", "Colima", "Durango", "Guanajuato", "Guerrero", "Hidalgo",
-  "Jalisco", "México", "Michoacán", "Morelos", "Nayarit", "Nuevo León", "Oaxaca",
-  "Puebla", "Querétaro", "Quintana Roo", "San Luis Potosí", "Sinaloa", "Sonora",
-  "Tabasco", "Tamaulipas", "Tlaxcala", "Veracruz", "Yucatán", "Zacatecas", "Ciudad de México"
-];
-
-const DE_STATES = [
-  "Baden-Württemberg", "Bavaria", "Berlin", "Brandenburg", "Bremen", "Hamburg",
-  "Hesse", "Lower Saxony", "Mecklenburg-Vorpommern", "North Rhine-Westphalia",
-  "Rhineland-Palatinate", "Saarland", "Saxony", "Saxony-Anhalt", "Schleswig-Holstein", "Thuringia"
-];
-
-const IN_STATES = [
-  "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa",
-  "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala",
-  "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland",
-  "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
-  "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi"
-];
-
 function getRegionsForCountry(countryCode: string): string[] {
   switch (countryCode) {
     case "US": return US_STATES;
     case "CA": return CA_PROVINCES;
-    case "AU": return AU_STATES;
-    case "MX": return MX_STATES;
-    case "DE": return DE_STATES;
-    case "IN": return IN_STATES;
     default: return [];
   }
 }
@@ -187,13 +144,13 @@ export function AddressFields({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="zipCode">{country === "UK" ? "Postcode" : "ZIP / Postal Code"} {required && "*"}</Label>
+          <Label htmlFor="zipCode">{country === "CA" ? "Postal Code" : "ZIP Code"} {required && "*"}</Label>
           <Input
             id="zipCode"
             data-testid="input-zipcode"
             value={zipCode}
             onChange={(e) => onChange("zipCode", e.target.value)}
-            placeholder={country === "UK" ? "Postcode" : "ZIP Code"}
+            placeholder={country === "CA" ? "A1A 1A1" : "12345"}
             required={required}
           />
         </div>

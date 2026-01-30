@@ -74,14 +74,6 @@ export default function Violations() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const tenantId = params.get('tenantId');
-    if (tenantId) {
-      setTenantFilter(parseInt(tenantId));
-    }
-  }, [location]);
-
   const { data: violations = [], isLoading } = useQuery<Violation[]>({
     queryKey: ['/api/violations'],
     queryFn: async () => {
@@ -117,6 +109,28 @@ export default function Violations() {
       return res.json();
     }
   });
+
+  // Handle URL parameters for creating violation with pre-selected tenant
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tenantId = params.get('tenantId');
+    const action = params.get('action');
+    
+    if (action === 'create' && tenantId) {
+      const tenant = tenants.find(t => t.id === parseInt(tenantId));
+      const property = tenant ? properties.find(p => p.name === tenant.property) : null;
+      
+      setFormData({
+        ...initialFormData,
+        tenantId: parseInt(tenantId),
+        propertyId: property?.id ?? 0,
+      });
+      setViewMode('create');
+      window.history.replaceState({}, '', location.split('?')[0]);
+    } else if (tenantId && !action) {
+      setTenantFilter(parseInt(tenantId));
+    }
+  }, [location, tenants, properties]);
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
