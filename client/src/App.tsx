@@ -17,6 +17,7 @@ import Properties from "@/pages/Properties";
 import Units from "@/pages/Units";
 import Tenants from "@/pages/Tenants";
 import TenantProfilePage from "@/pages/TenantProfilePage";
+import Prospects from "@/pages/Prospects";
 import Maintenance from "@/pages/Maintenance";
 import CalendarPage from "@/pages/Calendar";
 import Inbox from "@/pages/Inbox";
@@ -178,6 +179,11 @@ function Router() {
       <Route path="/manager/tenants/:id">
         <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
           <TenantProfilePage />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/manager/prospects">
+        <ProtectedRoute allowedRoles={["manager", "superadmin"]}>
+          <Prospects />
         </ProtectedRoute>
       </Route>
       <Route path="/manager/maintenance">

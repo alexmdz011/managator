@@ -1,9 +1,10 @@
 import { 
-  users, properties, units, tenants, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, storageUnits, leaseResources, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseAgreements, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages, subscriptionPackages, waitlist, documents, aiChatSessions,
+  users, properties, units, tenants, prospects, maintenanceRequests, vendors, passwordResetTokens, amenities, parkingSpaces, storageUnits, leaseResources, assets, assetMaintenanceHistory, announcements, inspections, inspectionItems, inspectionPhotos, violations, complaints, applicationForms, applicationFormFields, applications, applicationActivityLog, notifications, managerAvailability, managerBlackoutDates, showings, leases, leaseAgreements, leaseCharges, leasePayments, terminations, tasks, payments, expenses, systems, systemModules, impersonationLogs, systemUsers, inviteTokens, conversations, conversationParticipants, messages, subscriptionPackages, waitlist, documents, aiChatSessions,
   type User, type InsertUser,
   type Property, type InsertProperty,
   type Unit, type InsertUnit,
   type Tenant, type InsertTenant,
+  type Prospect, type InsertProspect,
   type MaintenanceRequest, type InsertMaintenanceRequest,
   type Vendor, type InsertVendor,
   type PasswordResetToken, type InsertPasswordResetToken,
@@ -90,6 +91,13 @@ export interface IStorage {
   createTenant(tenant: InsertTenant): Promise<Tenant>;
   updateTenant(id: number, tenant: Partial<InsertTenant>): Promise<Tenant | undefined>;
   deleteTenant(id: number): Promise<void>;
+
+  // Prospects
+  getProspects(): Promise<Prospect[]>;
+  getProspect(id: number): Promise<Prospect | undefined>;
+  createProspect(prospect: InsertProspect): Promise<Prospect>;
+  updateProspect(id: number, prospect: Partial<InsertProspect>): Promise<Prospect | undefined>;
+  deleteProspect(id: number): Promise<void>;
 
   // Vendors
   getVendors(): Promise<Vendor[]>;
@@ -584,6 +592,30 @@ export class DatabaseStorage implements IStorage {
 
   async deleteTenant(id: number): Promise<void> {
     await db.delete(tenants).where(eq(tenants.id, id));
+  }
+
+  // Prospects
+  async getProspects(): Promise<Prospect[]> {
+    return db.select().from(prospects).orderBy(desc(prospects.createdAt));
+  }
+
+  async getProspect(id: number): Promise<Prospect | undefined> {
+    const [prospect] = await db.select().from(prospects).where(eq(prospects.id, id));
+    return prospect;
+  }
+
+  async createProspect(insertProspect: InsertProspect): Promise<Prospect> {
+    const [prospect] = await db.insert(prospects).values(insertProspect).returning();
+    return prospect;
+  }
+
+  async updateProspect(id: number, updates: Partial<InsertProspect>): Promise<Prospect | undefined> {
+    const [prospect] = await db.update(prospects).set(updates).where(eq(prospects.id, id)).returning();
+    return prospect;
+  }
+
+  async deleteProspect(id: number): Promise<void> {
+    await db.delete(prospects).where(eq(prospects.id, id));
   }
 
   // Vendors

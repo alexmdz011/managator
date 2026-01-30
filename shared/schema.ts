@@ -122,6 +122,29 @@ export const insertTenantSchema = createInsertSchema(tenants).omit({
 export type InsertTenant = z.infer<typeof insertTenantSchema>;
 export type Tenant = typeof tenants.$inferSelect;
 
+// Prospects table - potential tenants who have applied or shown interest
+export const prospects = pgTable("prospects", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  systemId: integer("system_id"),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  propertyId: integer("property_id").references(() => properties.id),
+  unitId: integer("unit_id").references(() => units.id),
+  source: text("source").default("Manual"), // Manual, Website, Referral, Walk-in
+  status: text("status").notNull().default("New"), // New, Contacted, Showing Scheduled, Application Submitted, Approved, Rejected
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertProspectSchema = createInsertSchema(prospects).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertProspect = z.infer<typeof insertProspectSchema>;
+export type Prospect = typeof prospects.$inferSelect;
+
 // Vendors table
 export const vendors = pgTable("vendors", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -871,6 +894,7 @@ export const showings = pgTable("showings", {
   propertyId: integer("property_id").notNull().references(() => properties.id),
   unitId: integer("unit_id").references(() => units.id),
   managerId: integer("manager_id").references(() => users.id),
+  prospectId: integer("prospect_id").references(() => prospects.id),
   showingType: text("showing_type").notNull().default("in-person"), // 'in-person' or 'virtual'
   status: text("status").notNull().default("New"), // 'New', 'Scheduled', 'Completed', 'No-Show', 'Cancelled'
   scheduledDate: text("scheduled_date"), // YYYY-MM-DD format
@@ -904,6 +928,10 @@ export const showingsRelations = relations(showings, ({ one }) => ({
   manager: one(users, {
     fields: [showings.managerId],
     references: [users.id],
+  }),
+  prospect: one(prospects, {
+    fields: [showings.prospectId],
+    references: [prospects.id],
   }),
 }));
 
@@ -1342,6 +1370,7 @@ export const AvailableModules = [
   "properties",
   "units",
   "tenants",
+  "prospects",
   "leases",
   "maintenance",
   "vendors",
