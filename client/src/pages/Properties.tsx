@@ -26,6 +26,7 @@ import { useProperties, useCreateProperty, useUpdateProperty, useUnits } from "@
 import { useQuery } from "@tanstack/react-query";
 import type { Amenity, ParkingSpace, Asset } from "@shared/schema";
 import { useUpload } from "@/hooks/use-upload";
+import { AddressFields } from "@/components/AddressFields";
 import type { Property } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -346,45 +347,21 @@ export default function Properties() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="address">Street Address *</Label>
-                    <Input 
-                      id="address" 
-                      value={formData.address} 
-                      onChange={(e) => setFormData({...formData, address: e.target.value})}
-                      placeholder="123 Main St" 
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="city">City *</Label>
-                    <Input 
-                      id="city" 
-                      value={formData.city} 
-                      onChange={(e) => setFormData({...formData, city: e.target.value})}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="state">State / Province *</Label>
-                    <Input 
-                      id="state" 
-                      value={formData.state} 
-                      onChange={(e) => setFormData({...formData, state: e.target.value})}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="zip">Postal / ZIP Code *</Label>
-                    <Input 
-                      id="zip" 
-                      value={formData.zip} 
-                      onChange={(e) => setFormData({...formData, zip: e.target.value})}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="country">Country *</Label>
-                    <Input 
-                      id="country" 
-                      value={formData.country} 
-                      onChange={(e) => setFormData({...formData, country: e.target.value})}
+                  <div className="md:col-span-2">
+                    <AddressFields
+                      address={formData.address}
+                      city={formData.city}
+                      state={formData.state}
+                      zipCode={formData.zip}
+                      country={formData.country}
+                      onChange={(field, value) => {
+                        if (field === "zipCode") {
+                          setFormData({...formData, zip: value});
+                        } else {
+                          setFormData({...formData, [field]: value});
+                        }
+                      }}
+                      required
                     />
                   </div>
                   <div className="space-y-2">

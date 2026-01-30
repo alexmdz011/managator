@@ -21,9 +21,9 @@ import {
 import { ImportExportButtons } from "@/components/ImportExportButtons";
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { useUnits, useProperties, useCreateUnit, useUpdateUnit } from "@/lib/api";
+import { useUnits, useProperties, useCreateUnit, useUpdateUnit, useTenants } from "@/lib/api";
 import { useUpload } from "@/hooks/use-upload";
-import type { Unit, Property } from "@shared/schema";
+import type { Unit, Property, Tenant } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -56,6 +56,7 @@ export default function Units() {
   const [location, navigate] = useLocation();
   const { data: units = [], isLoading: unitsLoading } = useUnits();
   const { data: propertiesList = [], isLoading: propertiesLoading } = useProperties();
+  const { data: tenants = [] } = useTenants();
   const createUnit = useCreateUnit();
   const updateUnit = useUpdateUnit();
   
@@ -119,6 +120,14 @@ export default function Units() {
   });
 
   const selectedUnit = units.find((u: Unit) => u.id === selectedUnitId);
+
+  // Filter tenants by selected property
+  const filteredTenants = formData.propertyId
+    ? tenants.filter((t: Tenant) => {
+        const property = propertiesList.find((p: Property) => p.id === parseInt(formData.propertyId));
+        return property && t.property === property.name;
+      })
+    : tenants;
 
   const handleCreateNew = () => {
     setFormData({
@@ -409,13 +418,23 @@ export default function Units() {
                     <CardContent className="space-y-4">
                        <div className="space-y-2">
                          <Label htmlFor="tenant">Assigned Tenant</Label>
-                         <Input 
-                           id="tenant" 
-                           value={formData.tenant} 
-                           onChange={(e) => setFormData({...formData, tenant: e.target.value})}
-                           placeholder="Search tenant..." 
+                         <Select
+                           value={formData.tenant || "none"}
+                           onValueChange={(value) => setFormData({...formData, tenant: value === "none" ? "" : value})}
                            disabled={formData.status === "Vacant"}
-                         />
+                         >
+                           <SelectTrigger id="tenant">
+                             <SelectValue placeholder="Select tenant..." />
+                           </SelectTrigger>
+                           <SelectContent>
+                             <SelectItem value="none">No tenant assigned</SelectItem>
+                             {filteredTenants.map((tenant) => (
+                               <SelectItem key={tenant.id} value={tenant.name}>
+                                 {tenant.name}
+                               </SelectItem>
+                             ))}
+                           </SelectContent>
+                         </Select>
                          {formData.status === "Vacant" && (
                            <p className="text-[10px] text-muted-foreground">Only available if unit is Occupied.</p>
                          )}
@@ -607,7 +626,7 @@ export default function Units() {
                         <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground">
                           <Key className="h-10 w-10 mb-3 opacity-20" />
                           <p>No active lease for this unit.</p>
-                          <Button variant="link" className="mt-2">Create New Lease</Button>
+                          <Button variant="link" className="mt-2" onClick={() => navigate(`/manager/leases?action=create&propertyId=${selectedUnit.propertyId}&unitId=${selectedUnit.id}`)}>Create New Lease</Button>
                         </div>
                       </CardContent>
                     </Card>
