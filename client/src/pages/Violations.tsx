@@ -256,8 +256,11 @@ export default function Violations() {
     : [];
 
   const filteredTenants = formData.propertyId
-    ? tenants.filter(t => t.property === properties.find(p => p.id === formData.propertyId)?.name)
-    : [];
+    ? tenants.filter(t => {
+        const property = properties.find(p => p.id === formData.propertyId);
+        return property && t.property === property.name;
+      })
+    : tenants;
 
   const getStatusBadge = (status: string) => {
     switch (status) {

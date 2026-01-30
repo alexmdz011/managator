@@ -236,9 +236,11 @@ export default function Leases() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('action') === 'create') {
+      const propertyIdFromUrl = params.get('propertyId') || "";
+      const unitIdFromUrl = params.get('unitId') || "";
       setCreateForm({
-        propertyId: "",
-        unitId: "",
+        propertyId: propertyIdFromUrl,
+        unitId: unitIdFromUrl,
         tenantId: "",
         tenantName: "",
         tenantEmail: "",

@@ -17,6 +17,7 @@ import {
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
+import { useUpload } from "@/hooks/use-upload";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -82,6 +83,7 @@ export default function Inspections() {
   const [location] = useLocation();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [editingInspectionId, setEditingInspectionId] = useState<number | null>(null);
+  const { uploadFile, isUploading } = useUpload();
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -111,6 +113,7 @@ export default function Inspections() {
   const [createMaintenanceDialogOpen, setCreateMaintenanceDialogOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<ChecklistItem | null>(null);
   const [activeTab, setActiveTab] = useState("basics");
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { toast } = useToast();
@@ -394,22 +397,37 @@ export default function Inspections() {
     setChecklistItems(newItems);
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (files) {
-      Array.from(files).forEach(file => {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          if (event.target?.result) {
+    if (files && files.length > 0) {
+      setUploadingPhotos(true);
+      let uploadedCount = 0;
+      let failedCount = 0;
+      try {
+        for (const file of Array.from(files)) {
+          const result = await uploadFile(file);
+          if (result) {
             setPhotos(prev => [...prev, {
-              url: event.target?.result as string,
+              url: result.objectPath,
               caption: '',
-              file
             }]);
+            uploadedCount++;
+          } else {
+            failedCount++;
           }
-        };
-        reader.readAsDataURL(file);
-      });
+        }
+        if (uploadedCount > 0) {
+          toast({ title: `${uploadedCount} photo(s) uploaded successfully` });
+        }
+        if (failedCount > 0) {
+          toast({ title: `${failedCount} photo(s) failed to upload`, variant: "destructive" });
+        }
+      } catch (error) {
+        toast({ title: "Failed to upload photos", variant: "destructive" });
+      } finally {
+        setUploadingPhotos(false);
+        if (e.target) e.target.value = '';
+      }
     }
   };
 
