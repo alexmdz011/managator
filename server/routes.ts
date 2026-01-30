@@ -1583,6 +1583,82 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
     }
   });
 
+  // Prospects
+  app.get("/api/prospects", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const role = req.session.userRole;
+      const userId = req.session.userId;
+      let prospects = await storage.getProspects();
+      
+      if (role !== "superadmin" && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          const userSystemId = systemUsers[0].systemId;
+          prospects = prospects.filter(p => p.systemId === userSystemId);
+        }
+      }
+      
+      res.json(prospects);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch prospects" });
+    }
+  });
+
+  app.get("/api/prospects/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const prospect = await storage.getProspect(id);
+      if (!prospect) {
+        return res.status(404).json({ error: "Prospect not found" });
+      }
+      res.json(prospect);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch prospect" });
+    }
+  });
+
+  app.post("/api/prospects", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const userId = req.session.userId;
+      let systemId = req.body.systemId;
+      
+      if (!systemId && userId) {
+        const systemUsers = await storage.getSystemUsersByUser(userId);
+        if (systemUsers.length > 0) {
+          systemId = systemUsers[0].systemId;
+        }
+      }
+      
+      const prospect = await storage.createProspect({ ...req.body, systemId });
+      res.status(201).json(prospect);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create prospect" });
+    }
+  });
+
+  app.patch("/api/prospects/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const prospect = await storage.updateProspect(id, req.body);
+      if (!prospect) {
+        return res.status(404).json({ error: "Prospect not found" });
+      }
+      res.json(prospect);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update prospect" });
+    }
+  });
+
+  app.delete("/api/prospects/:id", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteProspect(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete prospect" });
+    }
+  });
+
   // Tenant Portal - Get current tenant's data
   app.get("/api/tenant-portal/my-info", requireRole("tenant"), async (req, res) => {
     try {

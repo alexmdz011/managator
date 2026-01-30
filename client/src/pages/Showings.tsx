@@ -43,7 +43,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import type { Showing, Property, Unit, User as UserType, ManagerAvailability, ManagerBlackoutDate } from "@shared/schema";
+import type { Showing, Property, Unit, User as UserType, ManagerAvailability, ManagerBlackoutDate, Prospect } from "@shared/schema";
+import { useLocation } from "wouter";
 
 type ViewMode = 'list' | 'detail';
 
@@ -83,6 +84,22 @@ export default function Showings() {
     scheduledDate: "",
     scheduledTime: "",
     internalNotes: ""
+  });
+
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [prospectMode, setProspectMode] = useState<'existing' | 'new'>('existing');
+  const [createForm, setCreateForm] = useState({
+    propertyId: 0,
+    unitId: null as number | null,
+    showingType: 'in-person',
+    scheduledDate: '',
+    scheduledTime: '',
+    prospectId: null as number | null,
+    prospectName: '',
+    prospectEmail: '',
+    prospectPhone: '',
+    prospectNotes: '',
+    internalNotes: ''
   });
 
   const [schedules, setSchedules] = useState<ScheduleItem[]>(() => 
@@ -136,6 +153,15 @@ export default function Showings() {
       if (!res.ok) return [];
       const users = await res.json();
       return users.filter((u: UserType) => u.role === 'manager' || u.role === 'superadmin');
+    }
+  });
+
+  const { data: prospects = [] } = useQuery<Prospect[]>({
+    queryKey: ['/api/prospects'],
+    queryFn: async () => {
+      const res = await fetch('/api/prospects', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
     }
   });
 
@@ -288,6 +314,109 @@ export default function Showings() {
     },
     onError: () => toast({ title: "Failed to delete showing", variant: "destructive" })
   });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: {
+      propertyId: number;
+      unitId: number | null;
+      prospectId: number | null;
+      showingType: string;
+      scheduledDate: string;
+      scheduledTime: string;
+      prospectName: string;
+      prospectEmail: string;
+      prospectPhone: string;
+      prospectNotes: string;
+      internalNotes: string;
+    }) => {
+      const res = await fetch('/api/showings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create showing');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/showings'] });
+      toast({ title: "Showing created successfully" });
+      setCreateDialogOpen(false);
+      resetCreateForm();
+    },
+    onError: () => toast({ title: "Failed to create showing", variant: "destructive" })
+  });
+
+  const [location] = useLocation();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const prospectIdParam = params.get('prospectId');
+    const action = params.get('action');
+    
+    if (action === 'create' && prospectIdParam) {
+      const prospect = prospects.find(p => p.id === parseInt(prospectIdParam));
+      if (prospect) {
+        setCreateForm(prev => ({
+          ...prev,
+          prospectId: prospect.id,
+          prospectName: prospect.name,
+          prospectEmail: prospect.email,
+          prospectPhone: prospect.phone || '',
+          propertyId: prospect.propertyId || prev.propertyId,
+          unitId: prospect.unitId || prev.unitId,
+        }));
+        setProspectMode('existing');
+        setCreateDialogOpen(true);
+        window.history.replaceState({}, '', location.split('?')[0]);
+      }
+    } else if (action === 'create') {
+      resetCreateForm();
+      setCreateDialogOpen(true);
+      window.history.replaceState({}, '', location.split('?')[0]);
+    }
+  }, [location, prospects]);
+
+  const resetCreateForm = () => {
+    setCreateForm({
+      propertyId: 0,
+      unitId: null,
+      showingType: 'in-person',
+      scheduledDate: '',
+      scheduledTime: '',
+      prospectId: null,
+      prospectName: '',
+      prospectEmail: '',
+      prospectPhone: '',
+      prospectNotes: '',
+      internalNotes: ''
+    });
+    setProspectMode('existing');
+  };
+
+  const handleCreateShowing = () => {
+    const prospect = prospectMode === 'existing' && createForm.prospectId 
+      ? prospects.find(p => p.id === createForm.prospectId)
+      : null;
+    
+    createMutation.mutate({
+      propertyId: createForm.propertyId,
+      unitId: createForm.unitId,
+      prospectId: prospect?.id || null,
+      showingType: createForm.showingType,
+      scheduledDate: createForm.scheduledDate,
+      scheduledTime: createForm.scheduledTime,
+      prospectName: prospect?.name || createForm.prospectName,
+      prospectEmail: prospect?.email || createForm.prospectEmail,
+      prospectPhone: prospect?.phone || createForm.prospectPhone,
+      prospectNotes: createForm.prospectNotes,
+      internalNotes: createForm.internalNotes
+    });
+  };
+
+  const filteredUnitsForCreate = createForm.propertyId
+    ? units.filter(u => u.propertyId === createForm.propertyId)
+    : [];
 
   const fetchShowingDetail = async (id: number) => {
     const res = await fetch(`/api/showings/${id}`, { credentials: 'include' });
@@ -636,6 +765,10 @@ export default function Showings() {
             <p className="text-sm text-muted-foreground">Manage property showings, tours, and availability</p>
           </div>
           <div className="flex gap-2">
+            <Button onClick={() => { resetCreateForm(); setCreateDialogOpen(true); }} data-testid="button-create-showing">
+              <Plus className="h-4 w-4 mr-2" />
+              Create Showing
+            </Button>
             <Button onClick={copyBookingLink} variant="outline" data-testid="button-copy-link">
               <Link className="h-4 w-4 mr-2" />
               Copy Booking Link
@@ -997,6 +1130,204 @@ export default function Showings() {
               data-testid="button-confirm-delete"
             >
               Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={createDialogOpen} onOpenChange={(open) => { setCreateDialogOpen(open); if (!open) resetCreateForm(); }}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Create Showing</DialogTitle>
+            <DialogDescription>
+              Schedule a new property showing for a prospect.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Prospect *</Label>
+              <Tabs value={prospectMode} onValueChange={(v) => setProspectMode(v as 'existing' | 'new')}>
+                <TabsList className="w-full">
+                  <TabsTrigger value="existing" className="flex-1" data-testid="tab-existing-prospect">Select Existing</TabsTrigger>
+                  <TabsTrigger value="new" className="flex-1" data-testid="tab-new-prospect">Create New</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+
+            {prospectMode === 'existing' ? (
+              <div className="space-y-2">
+                <Label>Select Prospect</Label>
+                <Select 
+                  value={createForm.prospectId?.toString() || ''} 
+                  onValueChange={(v) => {
+                    const prospect = prospects.find(p => p.id === parseInt(v));
+                    if (prospect) {
+                      setCreateForm({
+                        ...createForm,
+                        prospectId: prospect.id,
+                        prospectName: prospect.name,
+                        prospectEmail: prospect.email,
+                        prospectPhone: prospect.phone || '',
+                        propertyId: prospect.propertyId || createForm.propertyId,
+                        unitId: prospect.unitId || createForm.unitId,
+                      });
+                    }
+                  }}
+                >
+                  <SelectTrigger data-testid="select-prospect">
+                    <SelectValue placeholder="Select a prospect" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {prospects.map(prospect => (
+                      <SelectItem key={prospect.id} value={prospect.id.toString()}>
+                        {prospect.name} ({prospect.email})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Name *</Label>
+                  <Input
+                    value={createForm.prospectName}
+                    onChange={(e) => setCreateForm({ ...createForm, prospectName: e.target.value })}
+                    placeholder="Prospect name"
+                    data-testid="input-prospect-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Email *</Label>
+                  <Input
+                    type="email"
+                    value={createForm.prospectEmail}
+                    onChange={(e) => setCreateForm({ ...createForm, prospectEmail: e.target.value })}
+                    placeholder="Prospect email"
+                    data-testid="input-prospect-email"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Phone</Label>
+                  <Input
+                    value={createForm.prospectPhone}
+                    onChange={(e) => setCreateForm({ ...createForm, prospectPhone: e.target.value })}
+                    placeholder="Phone number"
+                    data-testid="input-prospect-phone"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label>Property *</Label>
+              <Select 
+                value={createForm.propertyId?.toString() || ''} 
+                onValueChange={(v) => setCreateForm({ ...createForm, propertyId: parseInt(v), unitId: null })}
+              >
+                <SelectTrigger data-testid="select-property">
+                  <SelectValue placeholder="Select property" />
+                </SelectTrigger>
+                <SelectContent>
+                  {properties.map(property => (
+                    <SelectItem key={property.id} value={property.id.toString()}>
+                      {property.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {filteredUnitsForCreate.length > 0 && (
+              <div className="space-y-2">
+                <Label>Unit</Label>
+                <Select 
+                  value={createForm.unitId?.toString() || ''} 
+                  onValueChange={(v) => setCreateForm({ ...createForm, unitId: v ? parseInt(v) : null })}
+                >
+                  <SelectTrigger data-testid="select-unit">
+                    <SelectValue placeholder="Select unit (optional)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredUnitsForCreate.map(unit => (
+                      <SelectItem key={unit.id} value={unit.id.toString()}>
+                        Unit {unit.number}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label>Showing Type *</Label>
+              <Select 
+                value={createForm.showingType} 
+                onValueChange={(v) => setCreateForm({ ...createForm, showingType: v })}
+              >
+                <SelectTrigger data-testid="select-showing-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="in-person">In-Person</SelectItem>
+                  <SelectItem value="virtual">Virtual</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Date</Label>
+                <Input
+                  type="date"
+                  value={createForm.scheduledDate}
+                  onChange={(e) => setCreateForm({ ...createForm, scheduledDate: e.target.value })}
+                  data-testid="input-scheduled-date"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Time</Label>
+                <Input
+                  type="time"
+                  value={createForm.scheduledTime}
+                  onChange={(e) => setCreateForm({ ...createForm, scheduledTime: e.target.value })}
+                  data-testid="input-scheduled-time"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Prospect Notes</Label>
+              <Textarea
+                value={createForm.prospectNotes}
+                onChange={(e) => setCreateForm({ ...createForm, prospectNotes: e.target.value })}
+                placeholder="Notes from the prospect..."
+                data-testid="input-prospect-notes"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Internal Notes</Label>
+              <Textarea
+                value={createForm.internalNotes}
+                onChange={(e) => setCreateForm({ ...createForm, internalNotes: e.target.value })}
+                placeholder="Internal notes (not visible to prospect)..."
+                data-testid="input-internal-notes"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setCreateDialogOpen(false); resetCreateForm(); }}>Cancel</Button>
+            <Button 
+              onClick={handleCreateShowing}
+              disabled={
+                createMutation.isPending || 
+                !createForm.propertyId || 
+                (prospectMode === 'existing' ? !createForm.prospectId : (!createForm.prospectName || !createForm.prospectEmail))
+              }
+              data-testid="button-create-showing-submit"
+            >
+              Create Showing
             </Button>
           </DialogFooter>
         </DialogContent>
