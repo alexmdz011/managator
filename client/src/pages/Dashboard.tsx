@@ -183,239 +183,6 @@ export default function Dashboard() {
           <p className="text-muted-foreground mt-1">Here's your property management overview.</p>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="relative overflow-hidden border-l-4 border-l-blue-500">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Properties</p>
-                  <p className="text-3xl font-bold mt-1">{activeProperties}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Active portfolios</p>
-                </div>
-                <div className="h-12 w-12 rounded-full bg-blue-500/10 flex items-center justify-center">
-                  <Building2 className="h-6 w-6 text-blue-500" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="relative overflow-hidden border-l-4 border-l-emerald-500">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Occupancy</p>
-                  <p className="text-3xl font-bold mt-1">{occupancyRate}%</p>
-                  <Progress value={occupancyRate} className="h-1.5 mt-2 w-20" />
-                </div>
-                <div className="h-12 w-12 rounded-full bg-emerald-500/10 flex items-center justify-center">
-                  <Home className="h-6 w-6 text-emerald-500" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="relative overflow-hidden border-l-4 border-l-purple-500">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Tenants</p>
-                  <p className="text-3xl font-bold mt-1">{activeTenants}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Active leases</p>
-                </div>
-                <div className="h-12 w-12 rounded-full bg-purple-500/10 flex items-center justify-center">
-                  <Users className="h-6 w-6 text-purple-500" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="relative overflow-hidden border-l-4 border-l-orange-500">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Maintenance</p>
-                  <p className="text-3xl font-bold mt-1">{urgentMaintenance.length}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Open requests</p>
-                </div>
-                <div className="h-12 w-12 rounded-full bg-orange-500/10 flex items-center justify-center">
-                  <Wrench className="h-6 w-6 text-orange-500" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card className="bg-gradient-to-br from-blue-500/5 to-indigo-500/5 border-blue-500/20">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                    <Calendar className="h-5 w-5 text-blue-500" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-base">Showings Coordinator</CardTitle>
-                    <p className="text-xs text-muted-foreground">{formatDate(showingsDate)}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="h-8 w-8"
-                    onClick={() => setShowingsDate(changeDate(showingsDate, -1))}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Input
-                    type="date"
-                    value={showingsDate}
-                    onChange={(e) => setShowingsDate(e.target.value)}
-                    className="w-[130px] h-8 text-xs"
-                  />
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="h-8 w-8"
-                    onClick={() => setShowingsDate(changeDate(showingsDate, 1))}
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {filteredShowings.length === 0 ? (
-                <div className="text-center py-8">
-                  <Calendar className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
-                  <p className="text-sm text-muted-foreground">No showings scheduled</p>
-                  <Link href="/manager/showings?action=create">
-                    <Button variant="outline" size="sm" className="mt-3">
-                      Schedule Showing
-                    </Button>
-                  </Link>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {filteredShowings.slice(0, 4).map((showing) => (
-                    <div key={showing.id} className="flex items-center gap-3 p-3 bg-background/50 hover:bg-background transition-colors group">
-                      <div className="h-10 w-10 rounded-full bg-blue-500/10 flex items-center justify-center flex-shrink-0">
-                        <Clock className="h-5 w-5 text-blue-500" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-medium truncate">{showing.prospectName}</p>
-                          <Badge variant="outline" className={getStatusColor(showing.status || 'Scheduled')}>
-                            {showing.status || 'Scheduled'}
-                          </Badge>
-                        </div>
-                        <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
-                          <span className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            {showing.scheduledTime || 'TBD'}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <MapPin className="h-3 w-3" />
-                            {getPropertyName(showing.propertyId)}
-                          </span>
-                        </div>
-                      </div>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
-                  {filteredShowings.length > 4 && (
-                    <Link href="/manager/showings">
-                      <Button variant="ghost" size="sm" className="w-full text-muted-foreground hover:text-foreground">
-                        View all {filteredShowings.length} showings <ArrowRight className="h-3.5 w-3.5 ml-1" />
-                      </Button>
-                    </Link>
-                  )}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-emerald-500/5 to-teal-500/5 border-emerald-500/20">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center">
-                    <CheckSquare className="h-5 w-5 text-emerald-500" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-base">Today's Tasks</CardTitle>
-                    <p className="text-xs text-muted-foreground">{formatDate(tasksDate)}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="h-8 w-8"
-                    onClick={() => setTasksDate(changeDate(tasksDate, -1))}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Input
-                    type="date"
-                    value={tasksDate}
-                    onChange={(e) => setTasksDate(e.target.value)}
-                    className="w-[130px] h-8 text-xs"
-                  />
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="h-8 w-8"
-                    onClick={() => setTasksDate(changeDate(tasksDate, 1))}
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {filteredTasks.length === 0 ? (
-                <div className="text-center py-8">
-                  <CheckSquare className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
-                  <p className="text-sm text-muted-foreground">No tasks due</p>
-                  <Link href="/manager/tasks?action=create">
-                    <Button variant="outline" size="sm" className="mt-3">
-                      Add Task
-                    </Button>
-                  </Link>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {filteredTasks.slice(0, 5).map((task) => (
-                    <div key={task.id} className="flex items-center gap-3 p-3 bg-background/50 hover:bg-background transition-colors group">
-                      <div className={`h-2 w-2 rounded-full flex-shrink-0 ${
-                        task.priority === 'High' ? 'bg-red-500' : 
-                        task.priority === 'Medium' ? 'bg-amber-500' : 'bg-green-500'
-                      }`} />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{task.title}</p>
-                        <p className="text-xs text-muted-foreground truncate">{task.description || 'No description'}</p>
-                      </div>
-                      <Badge variant="outline" className={getPriorityColor(task.priority || 'Medium')}>
-                        {task.priority || 'Medium'}
-                      </Badge>
-                    </div>
-                  ))}
-                  {filteredTasks.length > 5 && (
-                    <Link href="/manager/tasks">
-                      <Button variant="ghost" size="sm" className="w-full text-muted-foreground hover:text-foreground">
-                        View all {filteredTasks.length} tasks <ArrowRight className="h-3.5 w-3.5 ml-1" />
-                      </Button>
-                    </Link>
-                  )}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="group hover:shadow-md transition-shadow">
             <CardHeader className="pb-2">
@@ -555,6 +322,239 @@ export default function Dashboard() {
                   View all <ArrowRight className="h-3 w-3 ml-1" />
                 </Button>
               </Link>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <Card className="relative overflow-hidden border-l-4 border-l-blue-500">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Properties</p>
+                  <p className="text-3xl font-bold mt-1">{activeProperties}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Active portfolios</p>
+                </div>
+                <div className="h-12 w-12 rounded-full bg-blue-500/10 flex items-center justify-center">
+                  <Building2 className="h-6 w-6 text-blue-500" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="relative overflow-hidden border-l-4 border-l-emerald-500">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Occupancy</p>
+                  <p className="text-3xl font-bold mt-1">{occupancyRate}%</p>
+                  <Progress value={occupancyRate} className="h-1.5 mt-2 w-20" />
+                </div>
+                <div className="h-12 w-12 rounded-full bg-emerald-500/10 flex items-center justify-center">
+                  <Home className="h-6 w-6 text-emerald-500" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="relative overflow-hidden border-l-4 border-l-purple-500">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Tenants</p>
+                  <p className="text-3xl font-bold mt-1">{activeTenants}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Active leases</p>
+                </div>
+                <div className="h-12 w-12 rounded-full bg-purple-500/10 flex items-center justify-center">
+                  <Users className="h-6 w-6 text-purple-500" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="relative overflow-hidden border-l-4 border-l-orange-500">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Maintenance</p>
+                  <p className="text-3xl font-bold mt-1">{urgentMaintenance.length}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Open requests</p>
+                </div>
+                <div className="h-12 w-12 rounded-full bg-orange-500/10 flex items-center justify-center">
+                  <Wrench className="h-6 w-6 text-orange-500" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card className="bg-gradient-to-br from-blue-500/5 to-indigo-500/5 border-blue-500/20">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
+                    <Calendar className="h-5 w-5 text-blue-500" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base">Showings Coordinator</CardTitle>
+                    <p className="text-xs text-muted-foreground">{formatDate(showingsDate)}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-8 w-8"
+                    onClick={() => setShowingsDate(changeDate(showingsDate, -1))}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Input
+                    type="date"
+                    value={showingsDate}
+                    onChange={(e) => setShowingsDate(e.target.value)}
+                    className="w-[130px] h-8 text-xs cursor-pointer"
+                  />
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-8 w-8"
+                    onClick={() => setShowingsDate(changeDate(showingsDate, 1))}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {filteredShowings.length === 0 ? (
+                <div className="text-center py-8">
+                  <Calendar className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
+                  <p className="text-sm text-muted-foreground">No showings scheduled</p>
+                  <Link href="/manager/showings?action=create">
+                    <Button variant="outline" size="sm" className="mt-3">
+                      Schedule Showing
+                    </Button>
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredShowings.slice(0, 4).map((showing) => (
+                    <div key={showing.id} className="flex items-center gap-3 p-3 bg-background/50 hover:bg-background transition-colors group">
+                      <div className="h-10 w-10 rounded-full bg-blue-500/10 flex items-center justify-center flex-shrink-0">
+                        <Clock className="h-5 w-5 text-blue-500" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-medium truncate">{showing.prospectName}</p>
+                          <Badge variant="outline" className={getStatusColor(showing.status || 'Scheduled')}>
+                            {showing.status || 'Scheduled'}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {showing.scheduledTime || 'TBD'}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-3 w-3" />
+                            {getPropertyName(showing.propertyId)}
+                          </span>
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                  {filteredShowings.length > 4 && (
+                    <Link href="/manager/showings">
+                      <Button variant="ghost" size="sm" className="w-full text-muted-foreground hover:text-foreground">
+                        View all {filteredShowings.length} showings <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                      </Button>
+                    </Link>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="bg-gradient-to-br from-emerald-500/5 to-teal-500/5 border-emerald-500/20">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center">
+                    <CheckSquare className="h-5 w-5 text-emerald-500" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base">Today's Tasks</CardTitle>
+                    <p className="text-xs text-muted-foreground">{formatDate(tasksDate)}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-8 w-8"
+                    onClick={() => setTasksDate(changeDate(tasksDate, -1))}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Input
+                    type="date"
+                    value={tasksDate}
+                    onChange={(e) => setTasksDate(e.target.value)}
+                    className="w-[130px] h-8 text-xs cursor-pointer"
+                  />
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-8 w-8"
+                    onClick={() => setTasksDate(changeDate(tasksDate, 1))}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {filteredTasks.length === 0 ? (
+                <div className="text-center py-8">
+                  <CheckSquare className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
+                  <p className="text-sm text-muted-foreground">No tasks due</p>
+                  <Link href="/manager/tasks?action=create">
+                    <Button variant="outline" size="sm" className="mt-3">
+                      Add Task
+                    </Button>
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredTasks.slice(0, 5).map((task) => (
+                    <div key={task.id} className="flex items-center gap-3 p-3 bg-background/50 hover:bg-background transition-colors group">
+                      <div className={`h-2 w-2 rounded-full flex-shrink-0 ${
+                        task.priority === 'High' ? 'bg-red-500' : 
+                        task.priority === 'Medium' ? 'bg-amber-500' : 'bg-green-500'
+                      }`} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{task.title}</p>
+                        <p className="text-xs text-muted-foreground truncate">{task.description || 'No description'}</p>
+                      </div>
+                      <Badge variant="outline" className={getPriorityColor(task.priority || 'Medium')}>
+                        {task.priority || 'Medium'}
+                      </Badge>
+                    </div>
+                  ))}
+                  {filteredTasks.length > 5 && (
+                    <Link href="/manager/tasks">
+                      <Button variant="ghost" size="sm" className="w-full text-muted-foreground hover:text-foreground">
+                        View all {filteredTasks.length} tasks <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                      </Button>
+                    </Link>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
