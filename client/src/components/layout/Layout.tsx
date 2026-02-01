@@ -384,7 +384,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                             open={groupOpen}
                           >
                             <CollapsibleTrigger 
-                              className="flex w-full items-center justify-between px-2 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground transition-all duration-200 ease-out group"
+                              className="flex w-full items-center justify-between px-2 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground transition-all duration-200 ease-out group cursor-pointer"
                               onClick={(e) => {
                                 e.preventDefault();
                                 handleGroupClick(group.title);
