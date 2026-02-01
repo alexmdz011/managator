@@ -232,7 +232,7 @@ export interface IStorage {
   getApplicationsByProperty(propertyId: number): Promise<Application[]>;
   getApplicationsByForm(formId: number): Promise<Application[]>;
   createApplication(application: InsertApplication): Promise<Application>;
-  updateApplication(id: number, application: Partial<InsertApplication>): Promise<Application | undefined>;
+  updateApplication(id: number, application: Partial<InsertApplication> & { aiScore?: number; aiCategory?: string; aiFlags?: string[]; aiRecommendation?: string; aiAnalyzedAt?: Date }): Promise<Application | undefined>;
   deleteApplication(id: number): Promise<void>;
 
   // Application Activity Log
@@ -1200,7 +1200,7 @@ export class DatabaseStorage implements IStorage {
     return application;
   }
 
-  async updateApplication(id: number, updateData: Partial<InsertApplication>): Promise<Application | undefined> {
+  async updateApplication(id: number, updateData: Partial<InsertApplication> & { aiScore?: number; aiCategory?: string; aiFlags?: string[]; aiRecommendation?: string; aiAnalyzedAt?: Date }): Promise<Application | undefined> {
     const [application] = await db
       .update(applications)
       .set(updateData)

@@ -748,12 +748,22 @@ export const applications = pgTable("applications", {
   submittedAt: timestamp("submitted_at").defaultNow(),
   reviewedById: integer("reviewed_by_id").references(() => users.id),
   reviewedAt: timestamp("reviewed_at"),
+  aiScore: integer("ai_score"),
+  aiCategory: text("ai_category"),
+  aiFlags: text("ai_flags").array(),
+  aiRecommendation: text("ai_recommendation"),
+  aiAnalyzedAt: timestamp("ai_analyzed_at"),
 });
 
 export const insertApplicationSchema = createInsertSchema(applications).omit({
   id: true,
   submittedAt: true,
   reviewedAt: true,
+  aiScore: true,
+  aiCategory: true,
+  aiFlags: true,
+  aiRecommendation: true,
+  aiAnalyzedAt: true,
 });
 
 export type InsertApplication = z.infer<typeof insertApplicationSchema>;
