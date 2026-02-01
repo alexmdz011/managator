@@ -231,7 +231,10 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Maintenance</CardTitle>
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Wrench className="h-4 w-4" />
+                Maintenance
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {urgentMaintenance.length === 0 ? (
@@ -239,10 +242,12 @@ export default function Dashboard() {
               ) : (
                 <div className="space-y-2">
                   {urgentMaintenance.slice(0, 1).map(m => (
-                    <div key={m.id} className="p-2 bg-muted/50" data-testid={`maintenance-preview-${m.id}`}>
-                      <p className="text-sm font-medium truncate">{m.title || m.description}</p>
-                      <p className="text-xs text-muted-foreground">{m.status} • {m.priority}</p>
-                    </div>
+                    <Link key={m.id} href={`/manager/maintenance?id=${m.id}`}>
+                      <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`maintenance-preview-${m.id}`}>
+                        <p className="text-sm font-medium truncate">{m.title || m.description}</p>
+                        <p className="text-xs text-muted-foreground">{m.status} • {m.priority}</p>
+                      </div>
+                    </Link>
                   ))}
                 </div>
               )}
@@ -256,7 +261,10 @@ export default function Dashboard() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Applications</CardTitle>
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <FileText className="h-4 w-4" />
+                Applications
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {applications.length === 0 ? (
@@ -264,10 +272,12 @@ export default function Dashboard() {
               ) : (
                 <div className="space-y-2">
                   {applications.slice(0, 1).map(a => (
-                    <div key={a.id} className="p-2 bg-muted/50" data-testid={`application-preview-${a.id}`}>
-                      <p className="text-sm font-medium truncate">{a.applicantName}</p>
-                      <p className="text-xs text-muted-foreground">{a.status}</p>
-                    </div>
+                    <Link key={a.id} href={`/manager/applications?id=${a.id}`}>
+                      <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`application-preview-${a.id}`}>
+                        <p className="text-sm font-medium truncate">{a.applicantName}</p>
+                        <p className="text-xs text-muted-foreground">{a.status}</p>
+                      </div>
+                    </Link>
                   ))}
                 </div>
               )}
@@ -281,7 +291,10 @@ export default function Dashboard() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Complaints</CardTitle>
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <MessageSquare className="h-4 w-4" />
+                Complaints
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {complaints.length === 0 ? (
@@ -289,10 +302,12 @@ export default function Dashboard() {
               ) : (
                 <div className="space-y-2">
                   {complaints.slice(0, 1).map(c => (
-                    <div key={c.id} className="p-2 bg-muted/50" data-testid={`complaint-preview-${c.id}`}>
-                      <p className="text-sm font-medium truncate">{c.category}</p>
-                      <p className="text-xs text-muted-foreground">{c.status} • {c.priority}</p>
-                    </div>
+                    <Link key={c.id} href={`/manager/complaints?id=${c.id}`}>
+                      <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`complaint-preview-${c.id}`}>
+                        <p className="text-sm font-medium truncate">{c.category}</p>
+                        <p className="text-xs text-muted-foreground">{c.status} • {c.priority}</p>
+                      </div>
+                    </Link>
                   ))}
                 </div>
               )}
@@ -306,7 +321,10 @@ export default function Dashboard() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Terminations</CardTitle>
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <UserMinus className="h-4 w-4" />
+                Terminations
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {terminations.length === 0 ? (
@@ -314,10 +332,12 @@ export default function Dashboard() {
               ) : (
                 <div className="space-y-2">
                   {terminations.slice(0, 1).map(t => (
-                    <div key={t.id} className="p-2 bg-muted/50" data-testid={`termination-preview-${t.id}`}>
-                      <p className="text-sm font-medium truncate">{t.tenantName}</p>
-                      <p className="text-xs text-muted-foreground">{t.status}</p>
-                    </div>
+                    <Link key={t.id} href={`/manager/terminations?id=${t.id}`}>
+                      <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`termination-preview-${t.id}`}>
+                        <p className="text-sm font-medium truncate">{t.tenantName}</p>
+                        <p className="text-xs text-muted-foreground">{t.status}</p>
+                      </div>
+                    </Link>
                   ))}
                 </div>
               )}
