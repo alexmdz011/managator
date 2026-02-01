@@ -129,13 +129,11 @@ const navItems = [
       { title: "Expenses", href: "/manager/expenses", icon: Receipt, module: "expenses" },
     ],
   },
-  {
-    title: "Data",
-    items: [
-      { title: "Documents", href: "/manager/documents", icon: FolderOpen, module: null },
-      { title: "Reports", href: "/manager/reports", icon: PieChart, module: null },
-    ],
-  }
+];
+
+const bottomStandaloneItems = [
+  { title: "Documents", href: "/manager/documents", icon: FolderOpen, module: null },
+  { title: "Reports", href: "/manager/reports", icon: PieChart, module: null },
 ];
 
 const isModuleEnabled = (moduleName: string | null, enabledModules?: string[]): boolean => {
@@ -170,8 +168,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   });
   
   const [userCollapsed, setUserCollapsed] = useState<Record<string, boolean>>({});
-  const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
-  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const toggleSidebar = useCallback(() => {
     setSidebarMinimized(prev => {
@@ -184,45 +180,28 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const handleGroupClick = useCallback((title: string) => {
     const isCurrentlyOpen = !(collapsedGroups[title] ?? false);
     
+    setUserCollapsed({});
+    
     if (isCurrentlyOpen) {
-      setUserCollapsed(prev => ({ ...prev, [title]: true }));
-    } else {
-      setUserCollapsed(prev => {
-        const updated = { ...prev };
-        delete updated[title];
+      setCollapsedGroups(prev => {
+        const updated = { ...prev, [title]: true };
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(updated));
         return updated;
       });
-    }
-    
-    setCollapsedGroups(prev => {
-      const updated = { ...prev, [title]: !prev[title] };
-      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(updated));
-      return updated;
-    });
-  }, [collapsedGroups]);
-  
-  const handleGroupHover = useCallback((title: string, isHovering: boolean) => {
-    if (isHovering) {
-      if (hoverTimeoutRef.current) {
-        clearTimeout(hoverTimeoutRef.current);
-      }
-      hoverTimeoutRef.current = setTimeout(() => {
-        setHoveredGroup(title);
-      }, 500);
     } else {
-      if (hoverTimeoutRef.current) {
-        clearTimeout(hoverTimeoutRef.current);
-        hoverTimeoutRef.current = null;
-      }
-      setHoveredGroup(prev => prev === title ? null : prev);
+      const newState: Record<string, boolean> = {};
+      navItems.forEach(group => {
+        newState[group.title] = group.title !== title;
+      });
+      setCollapsedGroups(newState);
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(newState));
     }
-  }, []);
+  }, [collapsedGroups]);
 
   const isGroupOpen = useCallback((title: string) => {
     if (userCollapsed[title]) return false;
-    if (hoveredGroup === title) return true;
     return !(collapsedGroups[title] ?? false);
-  }, [userCollapsed, hoveredGroup, collapsedGroups]);
+  }, [userCollapsed, collapsedGroups]);
 
   useEffect(() => {
     const viewport = scrollRef.current?.querySelector('[data-radix-scroll-area-viewport]') as HTMLElement | null;
@@ -400,10 +379,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                         {groupIndex > 0 && (
                           <div className="my-2 mx-2 h-px bg-sidebar-border/40 transition-opacity duration-300" />
                         )}
-                        <div 
-                          onMouseEnter={() => handleGroupHover(group.title, true)}
-                          onMouseLeave={() => handleGroupHover(group.title, false)}
-                        >
+                        <div>
                           <Collapsible 
                             open={groupOpen}
                           >
@@ -443,6 +419,27 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                           </Collapsible>
                         </div>
                       </div>
+                    );
+                  })}
+                  
+                  <div className="my-2 mx-2 h-px bg-sidebar-border/40 transition-opacity duration-300" />
+                  
+                  {bottomStandaloneItems.map((item) => {
+                    const isActive = location === item.href;
+                    return (
+                      <Link 
+                        key={item.href} 
+                        href={item.href}
+                        className={cn(
+                          "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-all duration-200 ease-out",
+                          isActive
+                            ? "bg-primary/10 text-primary"
+                            : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:translate-x-0.5"
+                        )}
+                      >
+                        <item.icon className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                        <span className="truncate">{item.title}</span>
+                      </Link>
                     );
                   })}
                 </>
