@@ -14,7 +14,8 @@ import {
 import { 
   Search, Plus, MoreHorizontal, Trash2, Eye, Calendar, Check, X, Clock, ArrowLeft, FileX, DollarSign, Home
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -136,6 +137,23 @@ export default function Terminations() {
       return res.json();
     }
   });
+
+  // Handle action=view&id=X URL parameters from dashboard
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get('action');
+    const id = params.get('id');
+    
+    if (action === 'view' && id && terminations.length > 0) {
+      const termination = terminations.find(t => t.id === parseInt(id));
+      if (termination) {
+        setSelectedTermination(termination);
+        setViewMode('detail');
+        // Clear the URL params after handling
+        window.history.replaceState({}, '', '/manager/terminations');
+      }
+    }
+  }, [terminations]);
 
   const activeLeases = leases.filter(l => l.status === 'Active');
 
