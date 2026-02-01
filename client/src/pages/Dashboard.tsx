@@ -20,7 +20,8 @@ import {
   AlertTriangle,
   Phone,
   Mail,
-  Eye
+  Eye,
+  UserMinus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -138,6 +139,11 @@ export default function Dashboard() {
     [applications]
   );
 
+  const pendingTerminations = useMemo(() => 
+    terminations.filter(t => t.status === 'Pending' || t.status === 'Submitted'),
+    [terminations]
+  );
+
   const openComplaints = useMemo(() => 
     complaints.filter(c => c.status === 'New' || c.status === 'In Progress'),
     [complaints]
@@ -223,65 +229,73 @@ export default function Dashboard() {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="relative overflow-hidden border-l-4 border-l-blue-500">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Properties</p>
-                  <p className="text-3xl font-bold mt-1">{activeProperties}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Active portfolios</p>
+          <Link href="/manager/maintenance">
+            <Card className="relative overflow-hidden border-l-4 border-l-orange-500 hover:bg-muted/50 transition-colors cursor-pointer">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Maintenance</p>
+                    <p className="text-3xl font-bold mt-1">{urgentMaintenance.length}</p>
+                    <p className="text-xs text-muted-foreground mt-1">Open requests</p>
+                  </div>
+                  <div className="h-12 w-12 rounded-full bg-orange-500/10 flex items-center justify-center">
+                    <Wrench className="h-6 w-6 text-orange-500" />
+                  </div>
                 </div>
-                <div className="h-12 w-12 rounded-full bg-blue-500/10 flex items-center justify-center">
-                  <Building2 className="h-6 w-6 text-blue-500" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
 
-          <Card className="relative overflow-hidden border-l-4 border-l-emerald-500">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Occupancy</p>
-                  <p className="text-3xl font-bold mt-1">{occupancyRate}%</p>
-                  <Progress value={occupancyRate} className="h-1.5 mt-2 w-20" />
+          <Link href="/manager/applications">
+            <Card className="relative overflow-hidden border-l-4 border-l-blue-500 hover:bg-muted/50 transition-colors cursor-pointer">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Applications</p>
+                    <p className="text-3xl font-bold mt-1">{pendingApplications.length}</p>
+                    <p className="text-xs text-muted-foreground mt-1">Pending review</p>
+                  </div>
+                  <div className="h-12 w-12 rounded-full bg-blue-500/10 flex items-center justify-center">
+                    <FileText className="h-6 w-6 text-blue-500" />
+                  </div>
                 </div>
-                <div className="h-12 w-12 rounded-full bg-emerald-500/10 flex items-center justify-center">
-                  <Home className="h-6 w-6 text-emerald-500" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
 
-          <Card className="relative overflow-hidden border-l-4 border-l-purple-500">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Tenants</p>
-                  <p className="text-3xl font-bold mt-1">{activeTenants}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Active leases</p>
+          <Link href="/manager/complaints">
+            <Card className="relative overflow-hidden border-l-4 border-l-red-500 hover:bg-muted/50 transition-colors cursor-pointer">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Complaints</p>
+                    <p className="text-3xl font-bold mt-1">{openComplaints.length}</p>
+                    <p className="text-xs text-muted-foreground mt-1">Open issues</p>
+                  </div>
+                  <div className="h-12 w-12 rounded-full bg-red-500/10 flex items-center justify-center">
+                    <AlertCircle className="h-6 w-6 text-red-500" />
+                  </div>
                 </div>
-                <div className="h-12 w-12 rounded-full bg-purple-500/10 flex items-center justify-center">
-                  <Users className="h-6 w-6 text-purple-500" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
 
-          <Card className="relative overflow-hidden border-l-4 border-l-orange-500">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Maintenance</p>
-                  <p className="text-3xl font-bold mt-1">{urgentMaintenance.length}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Open requests</p>
+          <Link href="/manager/terminations">
+            <Card className="relative overflow-hidden border-l-4 border-l-purple-500 hover:bg-muted/50 transition-colors cursor-pointer">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Terminations</p>
+                    <p className="text-3xl font-bold mt-1">{pendingTerminations.length}</p>
+                    <p className="text-xs text-muted-foreground mt-1">Pending</p>
+                  </div>
+                  <div className="h-12 w-12 rounded-full bg-purple-500/10 flex items-center justify-center">
+                    <UserMinus className="h-6 w-6 text-purple-500" />
+                  </div>
                 </div>
-                <div className="h-12 w-12 rounded-full bg-orange-500/10 flex items-center justify-center">
-                  <Wrench className="h-6 w-6 text-orange-500" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
