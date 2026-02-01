@@ -15,7 +15,7 @@ import {
 import { 
   Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, Calendar, X
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -142,6 +142,42 @@ export default function Maintenance() {
       return res.json();
     }
   });
+
+  // Handle action=view&id=X URL parameters from dashboard
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get('action');
+    const id = params.get('id');
+    
+    if (action === 'view' && id && maintenanceRequests.length > 0) {
+      const request = maintenanceRequests.find(m => m.id === parseInt(id));
+      if (request) {
+        setFormData({
+          requestId: request.requestId,
+          title: request.title,
+          description: request.description || "",
+          property: request.property,
+          propertyId: request.propertyId,
+          unit: request.unit,
+          unitId: request.unitId,
+          priority: request.priority,
+          status: request.status,
+          requestedBy: request.requestedBy || "",
+          requestedById: request.requestedById || null,
+          assignedVendorId: request.assignedVendorId || null,
+          scheduledDate: request.scheduledDate || "",
+          assignmentNotes: request.assignmentNotes || "",
+          date: request.date,
+          completedDate: request.completedDate || "",
+          cost: request.cost || null,
+        });
+        setEditingRequestId(request.id);
+        setViewMode('edit');
+        // Clear the URL params after handling
+        window.history.replaceState({}, '', '/manager/maintenance');
+      }
+    }
+  }, [maintenanceRequests]);
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {

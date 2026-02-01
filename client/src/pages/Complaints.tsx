@@ -15,7 +15,7 @@ import {
 import { 
   Plus, Search, ArrowLeft, Save, MoreHorizontal, Trash2, Edit2, MessageSquareWarning, X
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -78,6 +78,22 @@ export default function Complaints() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const handleViewComplaint = useCallback((complaint: Complaint) => {
+    setEditingComplaintId(complaint.id);
+    setFormData({
+      tenantId: complaint.tenantId || 0,
+      propertyId: complaint.propertyId || 0,
+      unitId: complaint.unitId || null,
+      category: complaint.category || "Other",
+      description: complaint.description || "",
+      priority: complaint.priority || "Normal",
+      status: complaint.status || "New",
+      internalNotes: complaint.internalNotes || "",
+      attachments: complaint.attachments || [],
+    });
+    setViewMode('edit');
+  }, []);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tenantId = params.get('tenantId');
@@ -121,6 +137,22 @@ export default function Complaints() {
       return res.json();
     }
   });
+
+  // Handle action=view&id=X URL parameters from dashboard
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get('action');
+    const id = params.get('id');
+    
+    if (action === 'view' && id && complaints.length > 0) {
+      const complaint = complaints.find(c => c.id === parseInt(id));
+      if (complaint) {
+        handleViewComplaint(complaint);
+        // Clear the URL params after handling
+        window.history.replaceState({}, '', '/manager/complaints');
+      }
+    }
+  }, [location, complaints, handleViewComplaint]);
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {

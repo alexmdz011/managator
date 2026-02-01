@@ -237,12 +237,12 @@ export default function Dashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {urgentMaintenance.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No open requests</p>
+              {maintenance.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No requests</p>
               ) : (
                 <div className="space-y-2">
-                  {urgentMaintenance.slice(0, 1).map(m => (
-                    <Link key={m.id} href={`/manager/maintenance?id=${m.id}`}>
+                  {maintenance.slice(0, 1).map(m => (
+                    <Link key={m.id} href={`/manager/maintenance?action=view&id=${m.id}`}>
                       <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`maintenance-preview-${m.id}`}>
                         <p className="text-sm font-medium truncate">{m.title || m.description}</p>
                         <p className="text-xs text-muted-foreground">{m.status} • {m.priority}</p>
@@ -272,7 +272,7 @@ export default function Dashboard() {
               ) : (
                 <div className="space-y-2">
                   {applications.slice(0, 1).map(a => (
-                    <Link key={a.id} href={`/manager/applications?id=${a.id}`}>
+                    <Link key={a.id} href={`/manager/applications?action=view&id=${a.id}`}>
                       <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`application-preview-${a.id}`}>
                         <p className="text-sm font-medium truncate">{a.applicantName}</p>
                         <p className="text-xs text-muted-foreground">{a.status}</p>
@@ -302,7 +302,7 @@ export default function Dashboard() {
               ) : (
                 <div className="space-y-2">
                   {complaints.slice(0, 1).map(c => (
-                    <Link key={c.id} href={`/manager/complaints?id=${c.id}`}>
+                    <Link key={c.id} href={`/manager/complaints?action=view&id=${c.id}`}>
                       <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`complaint-preview-${c.id}`}>
                         <p className="text-sm font-medium truncate">{c.category}</p>
                         <p className="text-xs text-muted-foreground">{c.status} • {c.priority}</p>
@@ -332,7 +332,7 @@ export default function Dashboard() {
               ) : (
                 <div className="space-y-2">
                   {terminations.slice(0, 1).map(t => (
-                    <Link key={t.id} href={`/manager/terminations?id=${t.id}`}>
+                    <Link key={t.id} href={`/manager/terminations?action=view&id=${t.id}`}>
                       <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`termination-preview-${t.id}`}>
                         <p className="text-sm font-medium truncate">{t.tenantName}</p>
                         <p className="text-xs text-muted-foreground">{t.status}</p>

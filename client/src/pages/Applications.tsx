@@ -16,7 +16,8 @@ import {
   Search, ArrowLeft, MoreHorizontal, Trash2, Eye, CheckCircle2, XCircle, Archive, UserPlus, Clock, 
   Plus, Save, Edit2, FileText, Copy, ChevronUp, ChevronDown, X, Sparkles, Loader2, ExternalLink, Settings, Palette
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -172,6 +173,23 @@ export default function Applications() {
     },
     enabled: mainTab === 'portal-settings',
   });
+
+  // Handle action=view&id=X URL parameters from dashboard
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get('action');
+    const id = params.get('id');
+    
+    if (action === 'view' && id && applications.length > 0) {
+      const application = applications.find(a => a.id === parseInt(id));
+      if (application) {
+        setSelectedApplication(application as ApplicationWithLog);
+        setViewMode('detail');
+        // Clear the URL params after handling
+        window.history.replaceState({}, '', '/manager/applications');
+      }
+    }
+  }, [applications]);
 
   useEffect(() => {
     if (portalSettingsData) {
