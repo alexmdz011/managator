@@ -228,74 +228,106 @@ export default function Dashboard() {
           <p className="text-muted-foreground mt-1">Here's your property management overview.</p>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Link href="/manager/maintenance">
-            <Card className="relative overflow-hidden border-l-4 border-l-orange-500 hover:bg-muted/50 transition-colors cursor-pointer">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Maintenance</p>
-                    <p className="text-3xl font-bold mt-1">{urgentMaintenance.length}</p>
-                    <p className="text-xs text-muted-foreground mt-1">Open requests</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-full bg-orange-500/10 flex items-center justify-center">
-                    <Wrench className="h-6 w-6 text-orange-500" />
-                  </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Maintenance</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {urgentMaintenance.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No open requests</p>
+              ) : (
+                <div className="space-y-2">
+                  {urgentMaintenance.slice(0, 1).map(m => (
+                    <div key={m.id} className="p-2 bg-muted/50" data-testid={`maintenance-preview-${m.id}`}>
+                      <p className="text-sm font-medium truncate">{m.title || m.description}</p>
+                      <p className="text-xs text-muted-foreground">{m.status} • {m.priority}</p>
+                    </div>
+                  ))}
                 </div>
-              </CardContent>
-            </Card>
-          </Link>
+              )}
+              <Link href="/manager/maintenance">
+                <Button variant="ghost" size="sm" className="w-full text-xs" data-testid="view-all-maintenance">
+                  View all <ArrowRight className="h-3 w-3 ml-1" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
 
-          <Link href="/manager/applications">
-            <Card className="relative overflow-hidden border-l-4 border-l-blue-500 hover:bg-muted/50 transition-colors cursor-pointer">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Applications</p>
-                    <p className="text-3xl font-bold mt-1">{pendingApplications.length}</p>
-                    <p className="text-xs text-muted-foreground mt-1">Pending review</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-full bg-blue-500/10 flex items-center justify-center">
-                    <FileText className="h-6 w-6 text-blue-500" />
-                  </div>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Applications</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {applications.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No applications</p>
+              ) : (
+                <div className="space-y-2">
+                  {applications.slice(0, 1).map(a => (
+                    <div key={a.id} className="p-2 bg-muted/50" data-testid={`application-preview-${a.id}`}>
+                      <p className="text-sm font-medium truncate">{a.applicantName}</p>
+                      <p className="text-xs text-muted-foreground">{a.status}</p>
+                    </div>
+                  ))}
                 </div>
-              </CardContent>
-            </Card>
-          </Link>
+              )}
+              <Link href="/manager/applications">
+                <Button variant="ghost" size="sm" className="w-full text-xs" data-testid="view-all-applications">
+                  View all <ArrowRight className="h-3 w-3 ml-1" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
 
-          <Link href="/manager/complaints">
-            <Card className="relative overflow-hidden border-l-4 border-l-red-500 hover:bg-muted/50 transition-colors cursor-pointer">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Complaints</p>
-                    <p className="text-3xl font-bold mt-1">{openComplaints.length}</p>
-                    <p className="text-xs text-muted-foreground mt-1">Open issues</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-full bg-red-500/10 flex items-center justify-center">
-                    <AlertCircle className="h-6 w-6 text-red-500" />
-                  </div>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Complaints</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {complaints.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No complaints</p>
+              ) : (
+                <div className="space-y-2">
+                  {complaints.slice(0, 1).map(c => (
+                    <div key={c.id} className="p-2 bg-muted/50" data-testid={`complaint-preview-${c.id}`}>
+                      <p className="text-sm font-medium truncate">{c.category}</p>
+                      <p className="text-xs text-muted-foreground">{c.status} • {c.priority}</p>
+                    </div>
+                  ))}
                 </div>
-              </CardContent>
-            </Card>
-          </Link>
+              )}
+              <Link href="/manager/complaints">
+                <Button variant="ghost" size="sm" className="w-full text-xs" data-testid="view-all-complaints">
+                  View all <ArrowRight className="h-3 w-3 ml-1" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
 
-          <Link href="/manager/terminations">
-            <Card className="relative overflow-hidden border-l-4 border-l-purple-500 hover:bg-muted/50 transition-colors cursor-pointer">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Terminations</p>
-                    <p className="text-3xl font-bold mt-1">{pendingTerminations.length}</p>
-                    <p className="text-xs text-muted-foreground mt-1">Pending</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-full bg-purple-500/10 flex items-center justify-center">
-                    <UserMinus className="h-6 w-6 text-purple-500" />
-                  </div>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">Terminations</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {terminations.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No terminations</p>
+              ) : (
+                <div className="space-y-2">
+                  {terminations.slice(0, 1).map(t => (
+                    <div key={t.id} className="p-2 bg-muted/50" data-testid={`termination-preview-${t.id}`}>
+                      <p className="text-sm font-medium truncate">{t.tenantName}</p>
+                      <p className="text-xs text-muted-foreground">{t.status}</p>
+                    </div>
+                  ))}
                 </div>
-              </CardContent>
-            </Card>
-          </Link>
+              )}
+              <Link href="/manager/terminations">
+                <Button variant="ghost" size="sm" className="w-full text-xs" data-testid="view-all-terminations">
+                  View all <ArrowRight className="h-3 w-3 ml-1" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
