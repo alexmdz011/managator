@@ -237,15 +237,15 @@ export default function Dashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {maintenance.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No requests</p>
+              {maintenance.filter(m => m.status === 'New').length === 0 ? (
+                <p className="text-sm text-muted-foreground">No new requests</p>
               ) : (
                 <div className="space-y-2">
-                  {maintenance.slice(0, 1).map(m => (
+                  {maintenance.filter(m => m.status === 'New').slice(0, 1).map(m => (
                     <Link key={m.id} href={`/manager/maintenance?action=view&id=${m.id}`}>
                       <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`maintenance-preview-${m.id}`}>
                         <p className="text-sm font-medium truncate">{m.title || m.description}</p>
-                        <p className="text-xs text-muted-foreground">{m.status} • {m.priority}</p>
+                        <p className="text-xs text-muted-foreground">{m.priority}</p>
                       </div>
                     </Link>
                   ))}
@@ -267,15 +267,15 @@ export default function Dashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {applications.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No applications</p>
+              {applications.filter(a => a.status === 'New').length === 0 ? (
+                <p className="text-sm text-muted-foreground">No new applications</p>
               ) : (
                 <div className="space-y-2">
-                  {applications.slice(0, 1).map(a => (
+                  {applications.filter(a => a.status === 'New').slice(0, 1).map(a => (
                     <Link key={a.id} href={`/manager/applications?action=view&id=${a.id}`}>
                       <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`application-preview-${a.id}`}>
                         <p className="text-sm font-medium truncate">{a.applicantName}</p>
-                        <p className="text-xs text-muted-foreground">{a.status}</p>
+                        <p className="text-xs text-muted-foreground">{a.propertyId ? 'Property assigned' : 'No property'}</p>
                       </div>
                     </Link>
                   ))}
@@ -297,15 +297,15 @@ export default function Dashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {complaints.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No complaints</p>
+              {complaints.filter(c => c.status === 'New').length === 0 ? (
+                <p className="text-sm text-muted-foreground">No new complaints</p>
               ) : (
                 <div className="space-y-2">
-                  {complaints.slice(0, 1).map(c => (
+                  {complaints.filter(c => c.status === 'New').slice(0, 1).map(c => (
                     <Link key={c.id} href={`/manager/complaints?action=view&id=${c.id}`}>
                       <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`complaint-preview-${c.id}`}>
                         <p className="text-sm font-medium truncate">{c.category}</p>
-                        <p className="text-xs text-muted-foreground">{c.status} • {c.priority}</p>
+                        <p className="text-xs text-muted-foreground">{c.priority}</p>
                       </div>
                     </Link>
                   ))}
@@ -327,15 +327,15 @@ export default function Dashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {terminations.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No terminations</p>
+              {terminations.filter(t => t.status === 'Pending').length === 0 ? (
+                <p className="text-sm text-muted-foreground">No new terminations</p>
               ) : (
                 <div className="space-y-2">
-                  {terminations.slice(0, 1).map(t => (
+                  {terminations.filter(t => t.status === 'Pending').slice(0, 1).map(t => (
                     <Link key={t.id} href={`/manager/terminations?action=view&id=${t.id}`}>
                       <div className="p-2 bg-muted/50 hover:bg-muted transition-colors cursor-pointer" data-testid={`termination-preview-${t.id}`}>
                         <p className="text-sm font-medium truncate">{t.tenantName}</p>
-                        <p className="text-xs text-muted-foreground">{t.status}</p>
+                        <p className="text-xs text-muted-foreground">{t.reason}</p>
                       </div>
                     </Link>
                   ))}
