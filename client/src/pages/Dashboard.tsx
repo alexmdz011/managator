@@ -27,12 +27,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useMaintenanceRequests, useProperties, useUnits, useTenants } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { Application, Termination, Complaint, Showing, Task } from "@shared/schema";
+import type { Application, Termination, Complaint, Showing, Task, Payment, Expense } from "@shared/schema";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -43,6 +44,7 @@ export default function Dashboard() {
 
   const [showingsDate, setShowingsDate] = useState(new Date().toISOString().split('T')[0]);
   const [tasksDate, setTasksDate] = useState(new Date().toISOString().split('T')[0]);
+  const [financialTab, setFinancialTab] = useState<'recent' | 'overdue' | 'expenses'>('recent');
 
   const { data: applications = [] } = useQuery<Application[]>({
     queryKey: ['/api/applications'],
@@ -88,6 +90,43 @@ export default function Dashboard() {
       return res.json();
     }
   });
+
+  const { data: payments = [] } = useQuery<Payment[]>({
+    queryKey: ['/api/payments'],
+    queryFn: async () => {
+      const res = await fetch('/api/payments', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
+  const { data: expenses = [] } = useQuery<Expense[]>({
+    queryKey: ['/api/expenses'],
+    queryFn: async () => {
+      const res = await fetch('/api/expenses', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
+  const recentPayments = useMemo(() => 
+    payments.slice().sort((a, b) => 
+      new Date(b.paidDate || b.createdAt || '').getTime() - new Date(a.paidDate || a.createdAt || '').getTime()
+    ).slice(0, 5),
+    [payments]
+  );
+
+  const overduePayments = useMemo(() => 
+    payments.filter(p => p.status === 'Overdue' || p.status === 'overdue'),
+    [payments]
+  );
+
+  const recentExpenses = useMemo(() => 
+    expenses.slice().sort((a, b) => 
+      new Date(b.date || b.createdAt || '').getTime() - new Date(a.date || a.createdAt || '').getTime()
+    ).slice(0, 5),
+    [expenses]
+  );
 
   const urgentMaintenance = useMemo(() => 
     maintenance.filter(m => m.status === 'Pending' || m.status === 'New'),
@@ -181,149 +220,6 @@ export default function Dashboard() {
             {getGreeting()}, {user?.firstName || 'there'}
           </h1>
           <p className="text-muted-foreground mt-1">Here's your property management overview.</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="group hover:shadow-md transition-shadow">
-            <CardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                <Wrench className="h-4 w-4 text-orange-500" />
-                <CardTitle className="text-sm font-medium">Maintenance</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-3xl font-bold">{urgentMaintenance.length}</span>
-                <span className="text-xs text-muted-foreground">open</span>
-              </div>
-              {urgentMaintenance.length === 0 ? (
-                <p className="text-xs text-muted-foreground">All caught up!</p>
-              ) : (
-                <div className="space-y-2">
-                  {urgentMaintenance.slice(0, 2).map(req => (
-                    <Link key={req.id} href="/manager/maintenance">
-                      <div className="text-xs p-2 bg-muted/50 hover:bg-muted transition-colors" data-testid={`maintenance-${req.id}`}>
-                        <p className="font-medium truncate">{req.title}</p>
-                        <p className="text-muted-foreground truncate">{req.property}</p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              <Link href="/manager/maintenance">
-                <Button variant="ghost" size="sm" className="w-full mt-3 text-xs">
-                  View all <ArrowRight className="h-3 w-3 ml-1" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          <Card className="group hover:shadow-md transition-shadow">
-            <CardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-blue-500" />
-                <CardTitle className="text-sm font-medium">Applications</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-3xl font-bold">{pendingApplications.length}</span>
-                <span className="text-xs text-muted-foreground">pending</span>
-              </div>
-              {pendingApplications.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No pending applications</p>
-              ) : (
-                <div className="space-y-2">
-                  {pendingApplications.slice(0, 2).map(app => (
-                    <Link key={app.id} href="/manager/applications">
-                      <div className="text-xs p-2 bg-muted/50 hover:bg-muted transition-colors" data-testid={`application-${app.id}`}>
-                        <p className="font-medium truncate">{app.applicantName}</p>
-                        <p className="text-muted-foreground truncate">{app.applicantEmail}</p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              <Link href="/manager/applications">
-                <Button variant="ghost" size="sm" className="w-full mt-3 text-xs">
-                  View all <ArrowRight className="h-3 w-3 ml-1" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          <Card className="group hover:shadow-md transition-shadow">
-            <CardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-purple-500" />
-                <CardTitle className="text-sm font-medium">Complaints</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-3xl font-bold">{openComplaints.length}</span>
-                <span className="text-xs text-muted-foreground">open</span>
-              </div>
-              {openComplaints.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No open complaints</p>
-              ) : (
-                <div className="space-y-2">
-                  {openComplaints.slice(0, 2).map(complaint => (
-                    <Link key={complaint.id} href="/manager/complaints">
-                      <div className="text-xs p-2 bg-muted/50 hover:bg-muted transition-colors" data-testid={`complaint-${complaint.id}`}>
-                        <p className="font-medium truncate">{complaint.category}</p>
-                        <div className="flex items-center gap-1">
-                          {complaint.priority === 'High' && <AlertTriangle className="h-3 w-3 text-red-500" />}
-                          <p className="text-muted-foreground truncate">{complaint.description?.slice(0, 30)}</p>
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              <Link href="/manager/complaints">
-                <Button variant="ghost" size="sm" className="w-full mt-3 text-xs">
-                  View all <ArrowRight className="h-3 w-3 ml-1" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          <Card className="group hover:shadow-md transition-shadow">
-            <CardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-red-500" />
-                <CardTitle className="text-sm font-medium">Terminations</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-3xl font-bold">{terminations.filter(t => t.status === 'Pending').length}</span>
-                <span className="text-xs text-muted-foreground">pending</span>
-              </div>
-              {terminations.filter(t => t.status === 'Pending').length === 0 ? (
-                <p className="text-xs text-muted-foreground">No pending terminations</p>
-              ) : (
-                <div className="space-y-2">
-                  {terminations.filter(t => t.status === 'Pending').slice(0, 2).map(term => (
-                    <Link key={term.id} href="/manager/terminations">
-                      <div className="text-xs p-2 bg-muted/50 hover:bg-muted transition-colors" data-testid={`termination-${term.id}`}>
-                        <p className="font-medium truncate">{term.tenantName || 'Tenant'}</p>
-                        <p className="text-muted-foreground truncate">
-                          {term.effectiveDate ? new Date(term.effectiveDate).toLocaleDateString() : 'No date'}
-                        </p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              <Link href="/manager/terminations">
-                <Button variant="ghost" size="sm" className="w-full mt-3 text-xs">
-                  View all <ArrowRight className="h-3 w-3 ml-1" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -558,6 +454,139 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </div>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-lg bg-green-500/10 flex items-center justify-center">
+                  <DollarSign className="h-5 w-5 text-green-500" />
+                </div>
+                <CardTitle className="text-base">Financials</CardTitle>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Tabs value={financialTab} onValueChange={(v) => setFinancialTab(v as 'recent' | 'overdue' | 'expenses')}>
+              <TabsList className="mb-4">
+                <TabsTrigger value="recent" data-testid="tab-recent-payments">Recent Payments</TabsTrigger>
+                <TabsTrigger value="overdue" data-testid="tab-overdue-payments">Overdue</TabsTrigger>
+                <TabsTrigger value="expenses" data-testid="tab-expenses">Expenses</TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="recent">
+                {recentPayments.length === 0 ? (
+                  <div className="text-center py-6">
+                    <DollarSign className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
+                    <p className="text-sm text-muted-foreground">No recent payments</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {recentPayments.map(payment => (
+                      <Link key={payment.id} href="/manager/payments">
+                        <div className="flex items-center justify-between p-3 bg-muted/50 hover:bg-muted transition-colors" data-testid={`payment-${payment.id}`}>
+                          <div>
+                            <p className="text-sm font-medium">{payment.description || payment.type}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {payment.paidDate ? new Date(payment.paidDate).toLocaleDateString() : 'No date'}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-semibold text-green-600">
+                              ${((payment.amount || 0) / 100).toFixed(2)}
+                            </p>
+                            <Badge variant="outline" className="text-xs">
+                              {payment.status}
+                            </Badge>
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                <Link href="/manager/payments">
+                  <Button variant="ghost" size="sm" className="w-full mt-3 text-xs">
+                    View all payments <ArrowRight className="h-3 w-3 ml-1" />
+                  </Button>
+                </Link>
+              </TabsContent>
+              
+              <TabsContent value="overdue">
+                {overduePayments.length === 0 ? (
+                  <div className="text-center py-6">
+                    <CheckSquare className="h-10 w-10 text-green-500/30 mx-auto mb-3" />
+                    <p className="text-sm text-muted-foreground">No overdue payments</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {overduePayments.slice(0, 5).map(payment => (
+                      <Link key={payment.id} href="/manager/payments">
+                        <div className="flex items-center justify-between p-3 bg-red-50 dark:bg-red-950/20 hover:bg-red-100 dark:hover:bg-red-950/30 transition-colors" data-testid={`overdue-payment-${payment.id}`}>
+                          <div>
+                            <p className="text-sm font-medium">{payment.description || payment.type}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Due: {payment.dueDate ? new Date(payment.dueDate).toLocaleDateString() : 'No date'}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-semibold text-red-600">
+                              ${((payment.amount || 0) / 100).toFixed(2)}
+                            </p>
+                            <Badge variant="destructive" className="text-xs">
+                              Overdue
+                            </Badge>
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                <Link href="/manager/payments?status=overdue">
+                  <Button variant="ghost" size="sm" className="w-full mt-3 text-xs">
+                    View all overdue <ArrowRight className="h-3 w-3 ml-1" />
+                  </Button>
+                </Link>
+              </TabsContent>
+              
+              <TabsContent value="expenses">
+                {recentExpenses.length === 0 ? (
+                  <div className="text-center py-6">
+                    <DollarSign className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
+                    <p className="text-sm text-muted-foreground">No recent expenses</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {recentExpenses.map(expense => (
+                      <Link key={expense.id} href="/manager/expenses">
+                        <div className="flex items-center justify-between p-3 bg-muted/50 hover:bg-muted transition-colors" data-testid={`expense-${expense.id}`}>
+                          <div>
+                            <p className="text-sm font-medium">{expense.description || expense.category}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {expense.date ? new Date(expense.date).toLocaleDateString() : 'No date'}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-semibold text-orange-600">
+                              ${((expense.amount || 0) / 100).toFixed(2)}
+                            </p>
+                            <Badge variant="outline" className="text-xs">
+                              {expense.category}
+                            </Badge>
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                <Link href="/manager/expenses">
+                  <Button variant="ghost" size="sm" className="w-full mt-3 text-xs">
+                    View all expenses <ArrowRight className="h-3 w-3 ml-1" />
+                  </Button>
+                </Link>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader className="pb-3">
