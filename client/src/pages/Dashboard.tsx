@@ -233,7 +233,7 @@ export default function Dashboard() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium flex items-center gap-2">
                 <Wrench className="h-4 w-4" />
-                Maintenance
+                New Maintenance Requests
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -263,7 +263,7 @@ export default function Dashboard() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium flex items-center gap-2">
                 <FileText className="h-4 w-4" />
-                Applications
+                New Applications
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -293,7 +293,7 @@ export default function Dashboard() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium flex items-center gap-2">
                 <MessageSquare className="h-4 w-4" />
-                Complaints
+                New Complaints
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -323,7 +323,7 @@ export default function Dashboard() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium flex items-center gap-2">
                 <UserMinus className="h-4 w-4" />
-                Terminations
+                New Terminations
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
