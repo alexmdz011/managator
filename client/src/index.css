@@ -330,3 +330,44 @@
     opacity: 0;
   }
 }
+
+/* Global cursor styles for interactive elements */
+a,
+button,
+[role="button"],
+[role="tab"],
+[role="menuitem"],
+[role="option"],
+[role="checkbox"],
+[role="radio"],
+[role="switch"],
+[role="link"],
+[data-radix-collection-item],
+[data-state][data-radix-select-trigger],
+[data-radix-dropdown-menu-trigger],
+[data-radix-popover-trigger],
+[data-radix-dialog-trigger],
+[data-radix-collapsible-trigger],
+.clickable {
+  cursor: pointer;
+}
+
+input,
+textarea,
+select {
+  cursor: text;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  cursor: pointer;
+}
+
+input[type="file"] {
+  cursor: pointer;
+}
+
+[disabled],
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
