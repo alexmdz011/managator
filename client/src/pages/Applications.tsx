@@ -394,11 +394,47 @@ export default function Applications() {
     onError: () => toast({ title: "Failed to generate fields", variant: "destructive" })
   });
 
+  const [aiTriageResult, setAiTriageResult] = useState<{
+    score: number;
+    category: string;
+    flags: string[];
+    recommendation: string;
+    summary: string;
+  } | null>(null);
+
+  const aiTriageMutation = useMutation({
+    mutationFn: async (applicationId: number) => {
+      const res = await fetch(`/api/applications/${applicationId}/ai-triage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to analyze application');
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setAiTriageResult(data);
+      queryClient.invalidateQueries({ queryKey: ['/api/applications'] });
+      toast({ title: "AI Analysis Complete", description: `Score: ${data.score}/100 - ${data.category}` });
+    },
+    onError: () => toast({ title: "Failed to analyze application", variant: "destructive" })
+  });
+
   const fetchApplicationDetail = async (id: number) => {
+    setAiTriageResult(null);
     const res = await fetch(`/api/applications/${id}`, { credentials: 'include' });
     if (res.ok) {
       const app = await res.json();
       setSelectedApplication(app);
+      if (app.aiScore !== null && app.aiScore !== undefined) {
+        setAiTriageResult({
+          score: app.aiScore,
+          category: app.aiCategory || '',
+          flags: app.aiFlags || [],
+          recommendation: app.aiRecommendation || '',
+          summary: '',
+        });
+      }
     }
   };
 
@@ -671,6 +707,84 @@ export default function Applications() {
             </div>
 
             <div className="space-y-6">
+              <Card className="glass-card">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="flex items-center gap-2">
+                      <Sparkles className="h-4 w-4" />
+                      AI Analysis
+                    </CardTitle>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => aiTriageMutation.mutate(selectedApplication.id)}
+                      disabled={aiTriageMutation.isPending}
+                      data-testid="button-ai-triage"
+                    >
+                      {aiTriageMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Analyze"}
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {aiTriageResult ? (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-muted-foreground">Score</span>
+                        <div className="flex items-center gap-2">
+                          <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
+                            <div 
+                              className={`h-full transition-all ${
+                                aiTriageResult.score >= 80 ? 'bg-green-500' : 
+                                aiTriageResult.score >= 60 ? 'bg-blue-500' : 
+                                aiTriageResult.score >= 40 ? 'bg-yellow-500' : 'bg-red-500'
+                              }`}
+                              style={{ width: `${aiTriageResult.score}%` }}
+                            />
+                          </div>
+                          <span className="font-bold text-lg">{aiTriageResult.score}</span>
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-sm text-muted-foreground">Category</span>
+                        <Badge 
+                          className={`ml-2 ${
+                            aiTriageResult.category === 'Highly Qualified' ? 'bg-green-500' :
+                            aiTriageResult.category === 'Qualified' ? 'bg-blue-500' :
+                            aiTriageResult.category === 'Needs Review' ? 'bg-yellow-500' : 'bg-red-500'
+                          }`}
+                        >
+                          {aiTriageResult.category}
+                        </Badge>
+                      </div>
+                      <div>
+                        <span className="text-sm text-muted-foreground">Recommendation</span>
+                        <p className="font-medium mt-1">{aiTriageResult.recommendation}</p>
+                      </div>
+                      {aiTriageResult.flags && aiTriageResult.flags.length > 0 && (
+                        <div>
+                          <span className="text-sm text-muted-foreground">Flags</span>
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {aiTriageResult.flags.map((flag, i) => (
+                              <Badge key={i} variant="outline" className="text-xs">{flag}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {aiTriageResult.summary && (
+                        <div>
+                          <span className="text-sm text-muted-foreground">Summary</span>
+                          <p className="text-sm mt-1">{aiTriageResult.summary}</p>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground text-center py-4">
+                      Click "Analyze" to run AI analysis on this application
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+
               <Card className="glass-card">
                 <CardHeader>
                   <CardTitle>Actions</CardTitle>

@@ -1189,6 +1189,115 @@ Create a comprehensive set of fields suitable for screening rental applicants.`;
     }
   });
 
+  // AI Application Triaging
+  app.post("/api/applications/:id/ai-triage", requireRole("manager", "superadmin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const application = await storage.getApplication(id);
+      
+      if (!application) {
+        return res.status(404).json({ error: "Application not found" });
+      }
+
+      if (!process.env.OPENAI_API_KEY) {
+        return res.status(500).json({ error: "OpenAI API key not configured" });
+      }
+
+      const property = await storage.getProperty(application.propertyId);
+      const unit = application.unitId ? await storage.getUnit(application.unitId) : null;
+      
+      let responses: any = {};
+      try {
+        responses = JSON.parse(application.responses);
+      } catch {}
+
+      const systemPrompt = `You are an AI assistant helping property managers evaluate rental applications. Analyze the application data provided and respond with a JSON object containing:
+
+1. "score": A number from 1-100 representing the overall application quality
+2. "category": One of: "Highly Qualified", "Qualified", "Needs Review", "Not Qualified"
+3. "flags": An array of strings listing any concerns or issues found (e.g., "Income below 3x rent", "Missing employment verification", "Gap in rental history")
+4. "recommendation": One of: "Approve", "Request More Info", "Schedule Interview", "Decline"
+5. "summary": A brief 2-3 sentence explanation of your assessment
+
+Scoring Guidelines:
+- 80-100: Highly Qualified - Excellent income, rental history, and references
+- 60-79: Qualified - Meets requirements with minor concerns
+- 40-59: Needs Review - Has issues requiring attention
+- Below 40: Not Qualified - Significant red flags
+
+IMPORTANT: Respond ONLY with a valid JSON object. No text before or after.`;
+
+      const applicationData = `
+Application Details:
+- Applicant Name: ${application.applicantName}
+- Email: ${application.applicantEmail}
+- Phone: ${application.applicantPhone || 'Not provided'}
+- Property: ${property?.name || 'Unknown'}
+- Unit: ${unit?.number || 'Not specified'}
+- Submitted: ${application.submittedAt}
+
+Form Responses:
+${Object.entries(responses).map(([key, value]) => `- ${key}: ${value}`).join('\n')}
+`;
+
+      const openai = new OpenAI({
+        apiKey: process.env.OPENAI_API_KEY,
+      });
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: `Please analyze this rental application:\n${applicationData}` },
+        ],
+        max_tokens: 500,
+        temperature: 0.3,
+      });
+
+      const responseText = completion.choices[0]?.message?.content || "{}";
+      
+      let analysis;
+      try {
+        analysis = JSON.parse(responseText);
+      } catch {
+        console.error("Failed to parse AI triage response:", responseText);
+        return res.status(500).json({ error: "Failed to parse AI analysis" });
+      }
+
+      const { score, category, flags, recommendation, summary } = analysis;
+
+      await storage.updateApplication(id, {
+        aiScore: score,
+        aiCategory: category,
+        aiFlags: flags || [],
+        aiRecommendation: recommendation,
+        aiAnalyzedAt: new Date(),
+      });
+
+      await storage.createApplicationActivityLog({
+        applicationId: id,
+        action: "AI Analysis Completed",
+        notes: `Score: ${score}/100, Category: ${category}, Recommendation: ${recommendation}`,
+        performedById: req.session.userId,
+      });
+
+      res.json({
+        score,
+        category,
+        flags: flags || [],
+        recommendation,
+        summary,
+        analyzedAt: new Date(),
+      });
+    } catch (error: any) {
+      console.error("AI triaging error:", error);
+      if (error?.status === 401) {
+        return res.status(500).json({ error: "Invalid OpenAI API key" });
+      }
+      res.status(500).json({ error: "Failed to analyze application" });
+    }
+  });
+
   // AI Chat Sessions CRUD
   app.get("/api/ai/sessions", requireAuth, async (req, res) => {
     try {
