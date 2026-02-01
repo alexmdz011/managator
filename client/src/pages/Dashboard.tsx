@@ -44,7 +44,7 @@ export default function Dashboard() {
 
   const [showingsDate, setShowingsDate] = useState(new Date().toISOString().split('T')[0]);
   const [tasksDate, setTasksDate] = useState(new Date().toISOString().split('T')[0]);
-  const [financialTab, setFinancialTab] = useState<'recent' | 'overdue' | 'expenses'>('recent');
+  const [financialTab, setFinancialTab] = useState<'recent' | 'expenses' | 'overdue'>('recent');
 
   const { data: applications = [] } = useQuery<Application[]>({
     queryKey: ['/api/applications'],
@@ -456,22 +456,12 @@ export default function Dashboard() {
         </div>
 
         <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-green-500/10 flex items-center justify-center">
-                  <DollarSign className="h-5 w-5 text-green-500" />
-                </div>
-                <CardTitle className="text-base">Financials</CardTitle>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Tabs value={financialTab} onValueChange={(v) => setFinancialTab(v as 'recent' | 'overdue' | 'expenses')}>
+          <CardContent className="pt-6">
+            <Tabs value={financialTab} onValueChange={(v) => setFinancialTab(v as 'recent' | 'expenses' | 'overdue')}>
               <TabsList className="mb-4">
                 <TabsTrigger value="recent" data-testid="tab-recent-payments">Recent Payments</TabsTrigger>
+                <TabsTrigger value="expenses" data-testid="tab-expenses">Recent Expenses</TabsTrigger>
                 <TabsTrigger value="overdue" data-testid="tab-overdue-payments">Overdue</TabsTrigger>
-                <TabsTrigger value="expenses" data-testid="tab-expenses">Expenses</TabsTrigger>
               </TabsList>
               
               <TabsContent value="recent">
@@ -511,43 +501,6 @@ export default function Dashboard() {
                 </Link>
               </TabsContent>
               
-              <TabsContent value="overdue">
-                {overduePayments.length === 0 ? (
-                  <div className="text-center py-6">
-                    <CheckSquare className="h-10 w-10 text-green-500/30 mx-auto mb-3" />
-                    <p className="text-sm text-muted-foreground">No overdue payments</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {overduePayments.slice(0, 5).map(payment => (
-                      <Link key={payment.id} href="/manager/payments">
-                        <div className="flex items-center justify-between p-3 bg-red-50 dark:bg-red-950/20 hover:bg-red-100 dark:hover:bg-red-950/30 transition-colors" data-testid={`overdue-payment-${payment.id}`}>
-                          <div>
-                            <p className="text-sm font-medium">{payment.description || payment.type}</p>
-                            <p className="text-xs text-muted-foreground">
-                              Due: {payment.dueDate ? new Date(payment.dueDate).toLocaleDateString() : 'No date'}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-sm font-semibold text-red-600">
-                              ${((payment.amount || 0) / 100).toFixed(2)}
-                            </p>
-                            <Badge variant="destructive" className="text-xs">
-                              Overdue
-                            </Badge>
-                          </div>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-                <Link href="/manager/payments?status=overdue">
-                  <Button variant="ghost" size="sm" className="w-full mt-3 text-xs">
-                    View all overdue <ArrowRight className="h-3 w-3 ml-1" />
-                  </Button>
-                </Link>
-              </TabsContent>
-              
               <TabsContent value="expenses">
                 {recentExpenses.length === 0 ? (
                   <div className="text-center py-6">
@@ -581,6 +534,43 @@ export default function Dashboard() {
                 <Link href="/manager/expenses">
                   <Button variant="ghost" size="sm" className="w-full mt-3 text-xs">
                     View all expenses <ArrowRight className="h-3 w-3 ml-1" />
+                  </Button>
+                </Link>
+              </TabsContent>
+              
+              <TabsContent value="overdue">
+                {overduePayments.length === 0 ? (
+                  <div className="text-center py-6">
+                    <CheckSquare className="h-10 w-10 text-green-500/30 mx-auto mb-3" />
+                    <p className="text-sm text-muted-foreground">No overdue payments</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {overduePayments.slice(0, 5).map(payment => (
+                      <Link key={payment.id} href="/manager/payments">
+                        <div className="flex items-center justify-between p-3 bg-red-50 dark:bg-red-950/20 hover:bg-red-100 dark:hover:bg-red-950/30 transition-colors" data-testid={`overdue-payment-${payment.id}`}>
+                          <div>
+                            <p className="text-sm font-medium">{payment.description || payment.type}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Due: {payment.dueDate ? new Date(payment.dueDate).toLocaleDateString() : 'No date'}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-semibold text-red-600">
+                              ${((payment.amount || 0) / 100).toFixed(2)}
+                            </p>
+                            <Badge variant="destructive" className="text-xs">
+                              Overdue
+                            </Badge>
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                <Link href="/manager/payments?status=overdue">
+                  <Button variant="ghost" size="sm" className="w-full mt-3 text-xs">
+                    View all overdue <ArrowRight className="h-3 w-3 ml-1" />
                   </Button>
                 </Link>
               </TabsContent>
