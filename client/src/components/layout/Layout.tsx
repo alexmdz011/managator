@@ -118,7 +118,6 @@ const navItems = [
       { title: "Prospects", href: "/manager/prospects", icon: Users, module: "prospects" },
       { title: "Complaints", href: "/manager/complaints", icon: FileText, module: "complaints" },
       { title: "Tasks", href: "/manager/tasks", icon: CheckSquare, module: "tasks" },
-      { title: "Inbox", href: "/manager/inbox", icon: Inbox, module: null },
       { title: "Announcements", href: "/manager/announcements", icon: Megaphone, module: "announcements" },
     ],
   },
